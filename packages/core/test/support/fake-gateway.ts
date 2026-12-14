@@ -1,7 +1,13 @@
+import { HEADER, MEDIA_TYPE } from '../../src/contract.js';
 import { type EdgeManifest } from '../../src/index.js';
 import { type AgentVisitCount } from '../../src/visit-telemetry.js';
 
 export type GatewayAnswer = (request: Request) => Promise<Response>;
+
+export type RepresentationIdentity = Pick<
+  EdgeManifest,
+  'installationId' | 'generationId'
+>;
 
 export interface TelemetryBatch {
   events: AgentVisitCount[];
@@ -23,29 +29,28 @@ export class FakeGateway {
   private isDown = false;
 
   serveManifest(manifest: EdgeManifest): void {
-    this.answers.set(MANIFEST_PATH, () =>
-      Promise.resolve(Response.json(manifest)),
-    );
+    this.respond(MANIFEST_PATH, () => Response.json(manifest));
   }
 
-  serveRepresentation(markdown: string, manifest: EdgeManifest): void {
-    this.answers.set(REPRESENTATION_PATH, () =>
-      Promise.resolve(
+  serveRepresentation(
+    markdown: string,
+    identity: RepresentationIdentity,
+  ): void {
+    this.respond(
+      REPRESENTATION_PATH,
+      () =>
         new Response(markdown, {
           headers: {
-            'content-type': 'text/markdown',
-            'x-axgrade-installation': manifest.installationId,
-            'x-axgrade-generation': manifest.generationId,
+            [HEADER.contentType]: MEDIA_TYPE.markdown,
+            [HEADER.installation]: identity.installationId,
+            [HEADER.generation]: identity.generationId,
           },
         }),
-      ),
     );
   }
 
   serveProbe(nonce: string, body: string): void {
-    this.answers.set(`${PROBE_PATH}${nonce}`, () =>
-      Promise.resolve(new Response(body)),
-    );
+    this.respond(`${PROBE_PATH}${nonce}`, () => new Response(body));
   }
 
   acceptTelemetry(): void {
@@ -57,13 +62,11 @@ export class FakeGateway {
   }
 
   answerWithStatus(path: string, status: number): void {
-    this.answers.set(path, () =>
-      Promise.resolve(new Response('gateway says no', { status })),
-    );
+    this.respond(path, () => new Response('gateway says no', { status }));
   }
 
   answerGarbage(path: string, body: string): void {
-    this.answers.set(path, () => Promise.resolve(new Response(body)));
+    this.respond(path, () => new Response(body));
   }
 
   answerWith(path: string, answer: GatewayAnswer): void {
@@ -94,8 +97,16 @@ export class FakeGateway {
     return this.requests.map((request) => new URL(request.url).pathname);
   }
 
+  callsTo(path: string): number {
+    return this.calledPaths().filter((called) => called === path).length;
+  }
+
   telemetryBatches(): readonly TelemetryBatch[] {
     return this.batches;
+  }
+
+  private respond(path: string, answer: () => Response): void {
+    this.answers.set(path, () => Promise.resolve(answer()));
   }
 
   private async receive(request: Request): Promise<Response> {

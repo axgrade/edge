@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { REPRESENTATION_PATH } from './support/fake-gateway.js';
+import { HEADER } from '../src/contract.js';
+import { MANIFEST_PATH, REPRESENTATION_PATH } from './support/fake-gateway.js';
 import {
+  contextWith,
   createHarness,
   manifestFixture,
   MARKDOWN,
@@ -8,6 +10,8 @@ import {
   ORIGIN_HTML,
   servingGateway,
   siteRequest,
+  START_PATH,
+  startRequest,
 } from './support/fixtures.js';
 
 type HeaderMap = Record<string, string>;
@@ -27,19 +31,16 @@ describe('markdown representation', () => {
   it('serves markdown with the ADR-133 headers when Accept ranks markdown first', async () => {
     const harness = createHarness(servingGateway());
 
-    const response = await harness.handler.handle(
-      markdownRequest('/docs/start'),
-      harness.context,
-    );
+    const response = await harness.serve(startRequest());
 
     expect(response.status).toBe(200);
 
     expect(Object.fromEntries(response.headers)).toEqual({
-      'content-type': 'text/markdown; charset=utf-8',
+      [HEADER.contentType]: 'text/markdown; charset=utf-8',
       'cache-control': 'private, max-age=300',
       vary: 'Accept',
       link: '<https://shop.example/docs/start>; rel="canonical"',
-      'x-axgrade-generation': 'gen_1',
+      [HEADER.generation]: 'gen_1',
     } satisfies HeaderMap);
 
     expect(await response.text()).toBe(MARKDOWN);
@@ -50,9 +51,8 @@ describe('markdown representation', () => {
     const gateway = servingGateway();
     const harness = createHarness(gateway);
 
-    const response = await harness.handler.handle(
+    const response = await harness.serve(
       siteRequest('/docs/start.md', { headers: { accept: 'text/html' } }),
-      harness.context,
     );
 
     expect(await response.text()).toBe(MARKDOWN);
@@ -70,12 +70,9 @@ describe('markdown representation', () => {
   it('answers HEAD with the markdown headers and no body', async () => {
     const harness = createHarness(servingGateway());
 
-    const response = await harness.handler.handle(
-      markdownRequest('/docs/start', { method: 'HEAD' }),
-      harness.context,
-    );
+    const response = await harness.serve(startRequest({ method: 'HEAD' }));
 
-    expect(response.headers.get('content-type')).toBe(
+    expect(response.headers.get(HEADER.contentType)).toBe(
       'text/markdown; charset=utf-8',
     );
 
@@ -84,14 +81,12 @@ describe('markdown representation', () => {
 
   it('approves a path listed by the SHA-256 hash of its normalised path', async () => {
     const pathHashes = [await sha256Hex('/pricing')];
+
     const harness = createHarness(
       servingGateway(manifestFixture({ pathHashes })),
     );
 
-    const response = await harness.handler.handle(
-      markdownRequest('/pricing/'),
-      harness.context,
-    );
+    const response = await harness.serve(markdownRequest('/pricing/'));
 
     expect(await response.text()).toBe(MARKDOWN);
   });
@@ -100,16 +95,16 @@ describe('markdown representation', () => {
     const manifest = manifestFixture({
       classifiedAgentOptIn: ['assistant_fetcher'],
     });
+
     const harness = createHarness(servingGateway(manifest));
 
-    const response = await harness.handler.handle(
-      siteRequest('/docs/start', {
+    const response = await harness.serve(
+      siteRequest(START_PATH, {
         headers: {
           accept: 'text/html',
           'user-agent': 'Mozilla/5.0 ChatGPT-User/1.0',
         },
       }),
-      harness.context,
     );
 
     expect(await response.text()).toBe(MARKDOWN);
@@ -119,11 +114,11 @@ describe('markdown representation', () => {
     const manifest = manifestFixture({
       classifiedAgentOptIn: ['agent_browser'],
     });
+
     const harness = createHarness(servingGateway(manifest));
 
-    const response = await harness.handler.handle(
-      siteRequest('/docs/start', { headers: { accept: 'text/html' } }),
-      harness.context,
+    const response = await harness.serve(
+      siteRequest(START_PATH, { headers: { accept: 'text/html' } }),
     );
 
     expect(await response.text()).toBe(ORIGIN_HTML);
@@ -133,22 +128,13 @@ describe('markdown representation', () => {
     const gateway = servingGateway();
     const harness = createHarness(gateway);
 
-    await harness.handler.handle(
-      markdownRequest('/docs/start'),
-      harness.context,
-    );
+    await harness.serve(startRequest());
 
-    const response = await harness.handler.handle(
-      markdownRequest('/docs/start'),
-      harness.context,
-    );
+    const response = await harness.serve(startRequest());
 
     expect(await response.text()).toBe(MARKDOWN);
 
-    expect(gateway.calledPaths()).toEqual([
-      '/v1/edge/manifest',
-      REPRESENTATION_PATH,
-    ]);
+    expect(gateway.calledPaths()).toEqual([MANIFEST_PATH, REPRESENTATION_PATH]);
   });
 });
 
@@ -156,9 +142,8 @@ describe('html of an approved path', () => {
   it('adds only the Link alternate header and keeps the origin body and headers', async () => {
     const harness = createHarness(servingGateway());
 
-    const response = await harness.handler.handle(
-      siteRequest('/docs/start', { headers: { accept: 'text/html' } }),
-      harness.context,
+    const response = await harness.serve(
+      siteRequest(START_PATH, { headers: { accept: 'text/html' } }),
     );
 
     expect(response.headers.get('link')).toBe(
@@ -173,13 +158,15 @@ describe('html of an approved path', () => {
   it('keeps the origin body a stream instead of buffering it', async () => {
     const harness = createHarness(servingGateway());
     const stream = new ReadableStream<Uint8Array>();
+
     const streamed = new Response(stream, {
-      headers: { 'content-type': 'text/html' },
+      headers: { [HEADER.contentType]: 'text/html' },
     });
 
-    const response = await harness.handler.handle(siteRequest('/docs/start'), {
-      next: () => Promise.resolve(streamed),
-    });
+    const response = await harness.handler.handle(
+      siteRequest(START_PATH),
+      contextWith(streamed),
+    );
 
     expect(response.body).toBe(stream);
   });
@@ -188,10 +175,7 @@ describe('html of an approved path', () => {
     const manifest = manifestFixture({ approvedPrefixes: ['/'] });
     const harness = createHarness(servingGateway(manifest));
 
-    const response = await harness.handler.handle(
-      siteRequest('/'),
-      harness.context,
-    );
+    const response = await harness.serve(siteRequest('/'));
 
     expect(response.headers.get('link')).toBe(
       '</index.md>; rel="alternate"; type="text/markdown"',
@@ -200,14 +184,16 @@ describe('html of an approved path', () => {
 
   it('leaves an origin error page without the alternate link', async () => {
     const harness = createHarness(servingGateway());
+
     const notFound = new Response('missing', {
       status: 404,
-      headers: { 'content-type': 'text/html' },
+      headers: { [HEADER.contentType]: 'text/html' },
     });
 
-    const response = await harness.handler.handle(siteRequest('/docs/gone'), {
-      next: () => Promise.resolve(notFound),
-    });
+    const response = await harness.handler.handle(
+      siteRequest('/docs/gone'),
+      contextWith(notFound),
+    );
 
     expect(response).toBe(notFound);
   });
@@ -217,12 +203,13 @@ describe('pass-through', () => {
   it('hands a POST to the origin as the same request without calling the gateway', async () => {
     const gateway = servingGateway();
     const harness = createHarness(gateway);
-    const request = markdownRequest('/docs/start', {
+
+    const request = startRequest({
       method: 'POST',
       body: 'payload',
     });
 
-    const response = await harness.handler.handle(request, harness.context);
+    const response = await harness.serve(request);
 
     expect(harness.origin.requests).toEqual([request]);
     expect(await response.text()).toBe(ORIGIN_HTML);
@@ -232,9 +219,9 @@ describe('pass-through', () => {
   it('hands an OPTIONS request to the origin without calling the gateway', async () => {
     const gateway = servingGateway();
     const harness = createHarness(gateway);
-    const request = markdownRequest('/docs/start', { method: 'OPTIONS' });
+    const request = startRequest({ method: 'OPTIONS' });
 
-    await harness.handler.handle(request, harness.context);
+    await harness.serve(request);
 
     expect(harness.origin.requests).toEqual([request]);
     expect(gateway.calledPaths()).toEqual([]);
@@ -244,13 +231,10 @@ describe('pass-through', () => {
     const gateway = servingGateway();
     const harness = createHarness(gateway);
 
-    const response = await harness.handler.handle(
-      markdownRequest('/cart'),
-      harness.context,
-    );
+    const response = await harness.serve(markdownRequest('/cart'));
 
     expect(await response.text()).toBe(ORIGIN_HTML);
     expect(response.headers.get('link')).toBeNull();
-    expect(gateway.calledPaths()).toEqual(['/v1/edge/manifest']);
+    expect(gateway.calledPaths()).toEqual([MANIFEST_PATH]);
   });
 });

@@ -1,34 +1,21 @@
-import { isSupportedContractVersion } from './contract-version.js';
 import { type EdgeManifest, GATEWAY_PATH } from './contract.js';
+import { ManifestFreshness } from './enums/manifest-freshness.enum.js';
 import { type GatewayClient } from './gateway-client.js';
 import { type EdgeConfig } from './options.js';
 import { type EdgeContext } from './ports.js';
+import { SingleFlight } from './single-flight.js';
+import { parseManifest } from './web/parse-manifest.js';
 
 export interface ManifestStoreDeps {
   config: EdgeConfig;
   gateway: GatewayClient;
 }
 
-type Freshness = 'fresh' | 'stale' | 'expired';
-
-const TEXT_FIELDS = [
-  'contractVersion',
-  'installationId',
-  'generationId',
-  'operatorDirectoryVersion',
-] as const;
-const LIST_FIELDS = [
-  'approvedPrefixes',
-  'pathHashes',
-  'classifiedAgentOptIn',
-] as const;
-const SECONDS_FIELDS = ['ttlSeconds', 'staleWindowSeconds'] as const;
-
 export class ManifestStore {
   private manifest: EdgeManifest | undefined;
   private fetchedAt = 0;
   private retryAt = 0;
-  private refreshing: Promise<void> | undefined;
+  private readonly refreshing = new SingleFlight();
 
   constructor(private readonly deps: ManifestStoreDeps) {}
 
@@ -41,30 +28,32 @@ export class ManifestStore {
 
     const freshness = this.freshness();
 
-    if (freshness === 'stale') {
+    if (freshness === ManifestFreshness.Stale) {
       this.refreshInBackground(context);
     }
 
-    if (freshness === 'expired') {
+    if (freshness === ManifestFreshness.Expired) {
       await this.refresh();
     }
 
     return this.usable();
   }
 
-  private freshness(): Freshness {
+  private freshness(): ManifestFreshness {
     if (this.manifest === undefined) {
-      return 'expired';
+      return ManifestFreshness.Expired;
     }
 
     const { ttlSeconds, staleWindowSeconds } = this.manifest;
     const ageSeconds = (this.deps.config.clock.now() - this.fetchedAt) / 1000;
 
     if (ageSeconds < ttlSeconds) {
-      return 'fresh';
+      return ManifestFreshness.Fresh;
     }
 
-    return ageSeconds < ttlSeconds + staleWindowSeconds ? 'stale' : 'expired';
+    return ageSeconds < ttlSeconds + staleWindowSeconds
+      ? ManifestFreshness.Stale
+      : ManifestFreshness.Expired;
   }
 
   private refreshInBackground(context: EdgeContext): void {
@@ -76,20 +65,18 @@ export class ManifestStore {
   private refresh(): Promise<void> {
     const isRetryDue = this.deps.config.clock.now() >= this.retryAt;
 
-    // Order: one refresh in flight; concurrent requests share it.
-    if (this.refreshing === undefined && isRetryDue) {
-      this.refreshing = this.download().finally(() => {
-        this.refreshing = undefined;
-      });
+    if (this.refreshing.isRunning() || isRetryDue) {
+      return this.refreshing.run(() => this.download());
     }
 
-    return this.refreshing ?? Promise.resolve();
+    return Promise.resolve();
   }
 
   private async download(): Promise<void> {
     const { config, gateway } = this.deps;
+
     const reply = await gateway.call({
-      path: GATEWAY_PATH.manifest,
+      route: GATEWAY_PATH.manifest,
       timeoutMs: config.gatewayTimeoutMs,
     });
 
@@ -100,7 +87,7 @@ export class ManifestStore {
       return;
     }
 
-    this.manifest = this.parse(reply.text);
+    this.manifest = parseManifest(reply.text);
     this.fetchedAt = config.clock.now();
 
     if (this.manifest !== undefined) {
@@ -109,38 +96,10 @@ export class ManifestStore {
     }
   }
 
-  private parse(text: string): EdgeManifest | undefined {
-    try {
-      const candidate: unknown = JSON.parse(text);
-
-      return this.isManifest(candidate) ? candidate : undefined;
-    } catch {
-      return undefined;
-    }
-  }
-
-  private isManifest(candidate: unknown): candidate is EdgeManifest {
-    if (typeof candidate !== 'object' || candidate === null) {
-      return false;
-    }
-
-    const fields = candidate as Record<string, unknown>;
-    const isList = (field: unknown) =>
-      Array.isArray(field) && field.every((entry) => typeof entry === 'string');
-
-    return (
-      TEXT_FIELDS.every((name) => typeof fields[name] === 'string') &&
-      LIST_FIELDS.every((name) => isList(fields[name])) &&
-      SECONDS_FIELDS.map((name) => fields[name]).every(
-        (seconds) => typeof seconds === 'number' && seconds >= 0,
-      ) &&
-      isSupportedContractVersion(String(fields['contractVersion']))
-    );
-  }
-
   private usable(): EdgeManifest | undefined {
     const isUsable =
-      !this.deps.gateway.isRevoked() && this.freshness() !== 'expired';
+      !this.deps.gateway.isRevoked() &&
+      this.freshness() !== ManifestFreshness.Expired;
 
     return isUsable ? this.manifest : undefined;
   }

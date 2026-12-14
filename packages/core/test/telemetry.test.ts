@@ -1,21 +1,27 @@
 import { describe, expect, it } from 'vitest';
+import { AgentClass } from '../src/enums/agent-class.enum.js';
+import { AgentLevel } from '../src/enums/agent-level.enum.js';
+import { RepresentationFormat } from '../src/enums/representation-format.enum.js';
+import { VisitOutcome } from '../src/enums/visit-outcome.enum.js';
 import { GatewayClient } from '../src/gateway-client.js';
 import { resolveConfig } from '../src/options.js';
 import {
-  type AgentVisit,
   type AgentVisitCount,
   VisitTelemetry,
 } from '../src/visit-telemetry.js';
-import { GATEWAY_URL, TELEMETRY_PATH } from './support/fake-gateway.js';
+import { type Negotiation } from '../src/web/negotiate.js';
+import { TELEMETRY_PATH } from './support/fake-gateway.js';
 import {
+  contextWith,
   createHarness,
   markdownRequest,
+  MINUTE_MS,
   servingGateway,
   settle,
   siteRequest,
+  testOptions,
 } from './support/fixtures.js';
 
-const MINUTE_MS = 60_000;
 const PATH_HASH = /^[0-9a-f]{64}$/;
 
 describe('telemetry', () => {
@@ -23,14 +29,14 @@ describe('telemetry', () => {
     const gateway = servingGateway();
     const harness = createHarness(gateway);
 
-    await harness.handler.handle(markdownRequest('/docs/a'), harness.context);
-    await harness.handler.handle(markdownRequest('/docs/a'), harness.context);
+    await harness.serve(markdownRequest('/docs/a'));
+    await harness.serve(markdownRequest('/docs/a'));
     await settle(harness);
     const batchesBeforeTheMinute = gateway.telemetryBatches().length;
 
     harness.clock.advance(MINUTE_MS);
 
-    await harness.handler.handle(siteRequest('/cart'), harness.context);
+    await harness.serve(siteRequest('/cart'));
     await settle(harness);
 
     const events = gateway.telemetryBatches().flatMap((batch) => batch.events);
@@ -46,9 +52,9 @@ describe('telemetry', () => {
     expect(events[0]).toMatchObject({
       type: 'agent.visit',
       minute: '2026-12-14T12:00',
-      agentClass: 'unclassified',
-      level: 'none',
-      format: 'markdown',
+      agentClass: AgentClass.Unclassified,
+      level: AgentLevel.None,
+      format: RepresentationFormat.Markdown,
     } satisfies Partial<AgentVisitCount>);
 
     expect(events[0]?.pathHash).toMatch(PATH_HASH);
@@ -58,23 +64,21 @@ describe('telemetry', () => {
     const gateway = servingGateway();
     const harness = createHarness(gateway);
 
-    await harness.handler.handle(
+    await harness.serve(
       siteRequest('/docs/a', {
         headers: { 'user-agent': 'Mozilla/5.0 (compatible; GPTBot/1.2)' },
       }),
-      harness.context,
     );
 
-    await harness.handler.handle(
+    await harness.serve(
       siteRequest('/docs/a', {
         headers: { 'user-agent': 'Mozilla/5.0 Safari' },
       }),
-      harness.context,
     );
 
     harness.clock.advance(MINUTE_MS);
 
-    await harness.handler.handle(siteRequest('/cart'), harness.context);
+    await harness.serve(siteRequest('/cart'));
     await settle(harness);
 
     const events = gateway.telemetryBatches().flatMap((batch) => batch.events);
@@ -88,19 +92,18 @@ describe('telemetry', () => {
     const gateway = servingGateway();
     const harness = createHarness(gateway);
 
-    await harness.handler.handle(
+    await harness.serve(
       markdownRequest('/docs/a', {
         headers: {
           'user-agent': 'ClaudeBot/1.0 unique-ua-marker',
           'x-forwarded-for': '198.51.100.9',
         },
       }),
-      harness.context,
     );
 
     harness.clock.advance(MINUTE_MS);
 
-    await harness.handler.handle(siteRequest('/cart'), harness.context);
+    await harness.serve(siteRequest('/cart'));
     await settle(harness);
 
     const sent = JSON.stringify(gateway.telemetryBatches());
@@ -117,14 +120,14 @@ describe('telemetry', () => {
     gateway.answerWithStatus(TELEMETRY_PATH, 500);
     const harness = createHarness(gateway);
 
-    await harness.handler.handle(markdownRequest('/docs/a'), harness.context);
+    await harness.serve(markdownRequest('/docs/a'));
     harness.clock.advance(MINUTE_MS);
-    await harness.handler.handle(siteRequest('/cart'), harness.context);
+    await harness.serve(siteRequest('/cart'));
     await settle(harness);
     gateway.acceptTelemetry();
     harness.clock.advance(MINUTE_MS);
 
-    await harness.handler.handle(siteRequest('/cart'), harness.context);
+    await harness.serve(siteRequest('/cart'));
     await settle(harness);
 
     expect(gateway.telemetryBatches()).toHaveLength(0);
@@ -140,13 +143,10 @@ describe('telemetry', () => {
 
     const harness = createHarness(gateway);
 
-    await harness.handler.handle(markdownRequest('/docs/a'), harness.context);
+    await harness.serve(markdownRequest('/docs/a'));
     harness.clock.advance(MINUTE_MS);
 
-    const response = await harness.handler.handle(
-      siteRequest('/cart'),
-      harness.context,
-    );
+    const response = await harness.serve(siteRequest('/cart'));
 
     expect(response.status).toBe(200);
     expect(harness.pending).toHaveLength(1);
@@ -156,35 +156,33 @@ describe('telemetry', () => {
 describe('VisitTelemetry', () => {
   it('drops new aggregates once full and keeps counting the existing ones', async () => {
     const gateway = servingGateway();
+
     const config = {
-      ...resolveConfig({
-        gatewayUrl: GATEWAY_URL,
-        credential: 'cred_secret',
-        runtime: 'test',
-        version: '1.2.3',
-        build: 'abc123',
-        fetch: gateway.fetch,
-      }),
+      ...resolveConfig(testOptions(gateway)),
       maxVisitAggregates: 1,
       flushIntervalMs: 0,
     };
+
     const telemetry = new VisitTelemetry({
       config,
       gateway: new GatewayClient(config),
     });
-    const visit: AgentVisit = {
+
+    const negotiation: Negotiation = {
+      htmlPath: '/docs/a',
       pathHash: 'a',
-      agentClass: 'search_crawler',
-      level: 'declared',
-      format: 'markdown',
-      outcome: 'served',
+      format: RepresentationFormat.Markdown,
+      classification: {
+        agentClass: AgentClass.SearchCrawler,
+        level: AgentLevel.Declared,
+      },
     };
 
-    telemetry.record(visit);
-    telemetry.record(visit);
-    telemetry.record({ ...visit, pathHash: 'b' });
+    telemetry.record(negotiation, VisitOutcome.Served);
+    telemetry.record(negotiation, VisitOutcome.Served);
+    telemetry.record({ ...negotiation, pathHash: 'b' }, VisitOutcome.Served);
 
-    telemetry.flushAfter({ next: () => Promise.reject(new Error('unused')) });
+    telemetry.flushAfter(contextWith(new Response()));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     const events = gateway.telemetryBatches().flatMap((batch) => batch.events);

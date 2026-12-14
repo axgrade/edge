@@ -1,8 +1,9 @@
-import { AUTH_SCHEME, HEADER, MEDIA_TYPE } from './contract.js';
+import { AUTH_SCHEME, HEADER, HTTP_METHOD, MEDIA_TYPE } from './contract.js';
 import { type EdgeConfig } from './options.js';
 
 export interface GatewayCall {
-  path: string;
+  route: string;
+  query?: Record<string, string>;
   timeoutMs: number;
   body?: string;
 }
@@ -45,8 +46,9 @@ export class GatewayClient {
     this.revoked = false;
   }
 
-  private requestFor({ path, timeoutMs, body }: GatewayCall): Request {
+  private requestFor({ route, query, timeoutMs, body }: GatewayCall): Request {
     const { gatewayUrl, credential, edgeHeader } = this.config;
+
     const headers = new Headers({
       [HEADER.authorization]: `${AUTH_SCHEME} ${credential}`,
       [HEADER.edge]: edgeHeader,
@@ -56,8 +58,12 @@ export class GatewayClient {
       headers.set(HEADER.contentType, MEDIA_TYPE.json);
     }
 
-    return new Request(gatewayUrl + path, {
-      method: body === undefined ? 'GET' : 'POST',
+    const url = new URL(gatewayUrl + route);
+
+    url.search = new URLSearchParams(query).toString();
+
+    return new Request(url, {
+      method: body === undefined ? HTTP_METHOD.get : HTTP_METHOD.post,
       headers,
       body: body ?? null,
       signal: AbortSignal.timeout(timeoutMs),

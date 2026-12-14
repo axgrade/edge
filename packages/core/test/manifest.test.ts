@@ -7,6 +7,7 @@ import {
   markdownRequest,
   ORIGIN_HTML,
   servingGateway,
+  UNKNOWN_MAJOR_MANIFEST,
 } from './support/fixtures.js';
 
 describe('manifest validation', () => {
@@ -20,10 +21,7 @@ describe('manifest validation', () => {
 
     const harness = createHarness(gateway);
 
-    const response = await harness.handler.handle(
-      markdownRequest('/docs/a'),
-      harness.context,
-    );
+    const response = await harness.serve(markdownRequest('/docs/a'));
 
     expect(await response.text()).toBe(MARKDOWN);
   });
@@ -35,20 +33,14 @@ describe('manifest validation', () => {
     ['a negative ttl', manifestFixture({ ttlSeconds: -1 })],
     ['a ttl given as text', { ...manifestFixture(), ttlSeconds: '300' }],
     ['non-string prefixes', { ...manifestFixture(), approvedPrefixes: [1] }],
-    [
-      'an unknown major',
-      manifestFixture({ contractVersion: 'edge-manifest/2' }),
-    ],
+    ['an unknown major', UNKNOWN_MAJOR_MANIFEST],
   ])('passes everything through for %s', async (_name, candidate) => {
     const gateway = servingGateway();
 
     gateway.answerGarbage(MANIFEST_PATH, JSON.stringify(candidate));
     const harness = createHarness(gateway);
 
-    const response = await harness.handler.handle(
-      markdownRequest('/docs/a'),
-      harness.context,
-    );
+    const response = await harness.serve(markdownRequest('/docs/a'));
 
     expect(await response.text()).toBe(ORIGIN_HTML);
   });
