@@ -19,4 +19,4 @@ Rules:
 - Tests read like the contract: plain `describe`/`it` blocks, one `describe` per contract section, each `it` named for the observable behaviour and following arrange → act → assert separated by blank lines. No scenario tables of `{ name, run }` objects, no hand-rolled runner, no `?? fallback` in a test to satisfy the types.
 - The conformance kit exposes `describeConformance(createAdapter)` that declares those `describe`/`it` blocks; its fixture origin and fake gateway are classes with explicit methods (`gateway.goDown()`, `gateway.serveManifest(manifest)`, `gateway.receivedRequests()`), not a mode string.
 - Never `.skip`, `.only` or delete a test to get green; fix the code or ask.
-- Run `pnpm test` (all) or `pnpm exec vitest run --project <name>`; `pnpm verify` runs the tests related to your change.
+- Run `pnpm test` (all) or `pnpm exec vitest run --project <name>`; `pnpm verify` runs the tests related to your change only in CI or with `--tests`; agents do not run tests locally.

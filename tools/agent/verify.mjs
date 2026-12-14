@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Change-scoped quality gate for humans and agents.
-// Usage: pnpm verify [--base <ref>]
+// Usage: pnpm verify [--base <ref>] [--tests]
 // Runs: integrity → agent references → prettier (changed files) → ESLint (changed files)
 //       → guardrail fixtures (when lint policy changed) → package policy → contract pin
-//       → typecheck → build → unit tests related to the change (when a package changed).
+//       → typecheck → build → unit tests related to the change (only in CI or with --tests).
 import { spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -123,6 +123,10 @@ if (packageChanged) {
   steps.push(['typecheck', () => run('pnpm', ['-s', 'typecheck'])]);
   // Order: hosts import the built core, so build before their tests.
   steps.push(['build', () => run('pnpm', ['-s', 'build'])]);
+}
+
+// Constraint: tests run in CI (or on request), not on every local or agent verify (human decision 2026-12-14).
+if (packageChanged && (process.env.CI || args.includes('--tests'))) {
   steps.push([
     'unit tests (related)',
     () =>

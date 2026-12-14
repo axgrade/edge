@@ -46,7 +46,7 @@ Find the closest existing implementation first (`rg -l`), read it and copy its s
 
 | Purpose | Command |
 | --- | --- |
-| Gate for your diff: integrity, references, format, lint, policies, typecheck, related unit tests, build | `pnpm verify` |
+| Gate for your diff: integrity, references, format, lint, policies, typecheck, build (related unit tests only in CI or with `--tests`) | `pnpm verify` |
 | Unit tests (fast, no network) | `pnpm test` · one package: `pnpm exec vitest run --project core` |
 | Whole-repo lint / typecheck / build | `pnpm lint` · `pnpm typecheck` · `pnpm build` |
 | Lint guardrail fixtures | `pnpm guardrails:test` |
@@ -57,7 +57,8 @@ Find the closest existing implementation first (`rg -l`), read it and copy its s
 ## Working style
 
 - Simple task: just do it. A change to request handling, caching, classification or the contract: state a short plan with the impact (hosts affected, conformance cases, release note) first.
-- Long or interruptible task: keep a short progress note in `.agent-state/<branch>.md` (goal, decisions, done, next; gitignored, no secrets). On resume read it first.
+- Long or interruptible task: keep a short progress note in `.agent-state/<branch>.md` (goal, decisions, done, next; gitignored, no secrets; current state only, under 3500 chars). On resume read it first.
+- Keep context small, since every tool call rereads it: read file ranges rather than whole large files, `rg -l` before `rg -n`, pipe long command output through `| tail -20`, and never paste logs or diffs into replies.
 - Never ask permission for work already requested: decide, act, and log uncertain decisions in the progress note or the Linear issue (team AXG).
 - Ask before destructive or external actions: `git push`, `reset --hard`, `clean`, publishing, deleting data. Don't commit unless asked. Never publish from a workstation: releases go through CI with provenance.
-- Done = behaviour implemented, tests written and passing, a changeset for every published package touched, `pnpm verify` green, and a conformance pass (reread each new file next to the sibling you mirrored). Reply briefly: what changed, how it was verified, what was not.
+- Done = behaviour implemented, tests written (CI runs them), a changeset for every published package touched, `pnpm verify` green, and a conformance pass (reread each new file next to the sibling you mirrored). Reply briefly: what changed, how it was verified, what was not.
