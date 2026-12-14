@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { HEADER } from '../src/contract.js';
 import {
+  AUTHORIZATION,
   createHarness,
-  markdownRequest,
   ORIGIN_HTML,
   servingGateway,
   siteRequest,
+  startRequest,
 } from './support/fixtures.js';
 
 describe('gateway calls', () => {
@@ -12,20 +14,18 @@ describe('gateway calls', () => {
     const gateway = servingGateway();
     const harness = createHarness(gateway);
 
-    await harness.handler.handle(
-      markdownRequest('/docs/start'),
-      harness.context,
-    );
+    await harness.serve(startRequest());
 
     const editions = gateway
       .receivedRequests()
-      .map((request) => request.headers.get('x-axgrade-edge'));
+      .map((request) => request.headers.get(HEADER.edge));
+
     const credentials = gateway
       .receivedRequests()
       .map((request) => request.headers.get('authorization'));
 
     expect(editions).toEqual(['test/1.2.3+abc123', 'test/1.2.3+abc123']);
-    expect(credentials).toEqual(['Bearer cred_secret', 'Bearer cred_secret']);
+    expect(credentials).toEqual([AUTHORIZATION, AUTHORIZATION]);
   });
 });
 
@@ -36,15 +36,14 @@ describe('installation probe', () => {
     gateway.serveProbe('nonce_123', 'ok');
     const harness = createHarness(gateway);
 
-    const response = await harness.handler.handle(
+    const response = await harness.serve(
       siteRequest('/_axgrade/probe/nonce_123'),
-      harness.context,
     );
 
     const [probe] = gateway.receivedRequests();
 
     expect(await response.text()).toBe('ok');
-    expect(probe?.headers.get('authorization')).toBe('Bearer cred_secret');
+    expect(probe?.headers.get('authorization')).toBe(AUTHORIZATION);
 
     expect(probe?.url).toBe(
       'https://gateway.test/v1/edge/probe/nonce_123?host=shop.example',
@@ -56,9 +55,8 @@ describe('installation probe', () => {
   it('falls back to the origin when the gateway rejects the probe', async () => {
     const harness = createHarness(servingGateway());
 
-    const response = await harness.handler.handle(
+    const response = await harness.serve(
       siteRequest('/_axgrade/probe/unknown'),
-      harness.context,
     );
 
     expect(harness.origin.requests).toHaveLength(1);

@@ -1,5 +1,6 @@
 import { DEFAULTS } from './defaults.js';
 import { type Clock, type RepresentationCache } from './ports.js';
+import { withoutTrailingSlashes } from './web/request-path.js';
 
 export interface EdgeHandlerOptions {
   gatewayUrl: string;
@@ -25,7 +26,7 @@ export function resolveConfig(options: EdgeHandlerOptions): EdgeConfig {
 
   return {
     ...DEFAULTS,
-    gatewayUrl: gatewayUrl.replace(/\/+$/, ''),
+    gatewayUrl: withoutTrailingSlashes(gatewayUrl),
     credential,
     // Constraint: ADR-287 §5 — X-AxGrade-Edge: <runtime>/<semver>+<sha256>.
     edgeHeader: `${runtime}/${version}+${build}`,

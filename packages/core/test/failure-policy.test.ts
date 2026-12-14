@@ -10,6 +10,8 @@ import {
   servingGateway,
   settle,
   siteRequest,
+  startRequest,
+  UNKNOWN_MAJOR_MANIFEST,
 } from './support/fixtures.js';
 
 describe('representation failures fall back to the origin', () => {
@@ -17,11 +19,11 @@ describe('representation failures fall back to the origin', () => {
     const gateway = servingGateway();
     const harness = createHarness(gateway);
 
-    await harness.handler.handle(siteRequest('/docs/a'), harness.context);
+    await harness.serve(siteRequest('/docs/a'));
     gateway.goDown();
-    const request = markdownRequest('/docs/start');
+    const request = startRequest();
 
-    const response = await harness.handler.handle(request, harness.context);
+    const response = await harness.serve(request);
 
     expect(harness.origin.requests).toContain(request);
     expect(await response.text()).toBe(ORIGIN_HTML);
@@ -33,10 +35,7 @@ describe('representation failures fall back to the origin', () => {
     gateway.answerWithStatus(REPRESENTATION_PATH, 503);
     const harness = createHarness(gateway);
 
-    const response = await harness.handler.handle(
-      markdownRequest('/docs/start'),
-      harness.context,
-    );
+    const response = await harness.serve(startRequest());
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(ORIGIN_HTML);
@@ -48,10 +47,7 @@ describe('representation failures fall back to the origin', () => {
     gateway.answerWithStatus(REPRESENTATION_PATH, 404);
     const harness = createHarness(gateway);
 
-    const response = await harness.handler.handle(
-      markdownRequest('/docs/start'),
-      harness.context,
-    );
+    const response = await harness.serve(startRequest());
 
     expect(await response.text()).toBe(ORIGIN_HTML);
   });
@@ -62,10 +58,7 @@ describe('representation failures fall back to the origin', () => {
     gateway.answerSlowly(REPRESENTATION_PATH);
     const harness = createHarness(gateway);
 
-    const response = await harness.handler.handle(
-      markdownRequest('/docs/start'),
-      harness.context,
-    );
+    const response = await harness.serve(startRequest());
 
     expect(await response.text()).toBe(ORIGIN_HTML);
   });
@@ -78,10 +71,7 @@ describe('representation failures fall back to the origin', () => {
       },
     });
 
-    const response = await harness.handler.handle(
-      markdownRequest('/docs/start'),
-      harness.context,
-    );
+    const response = await harness.serve(startRequest());
 
     expect(await response.text()).toBe(ORIGIN_HTML);
   });
@@ -94,10 +84,7 @@ describe('manifest failures pass everything through', () => {
     gateway.goDown();
     const harness = createHarness(gateway);
 
-    const response = await harness.handler.handle(
-      markdownRequest('/docs/start'),
-      harness.context,
-    );
+    const response = await harness.serve(startRequest());
 
     expect(await response.text()).toBe(ORIGIN_HTML);
     expect(gateway.calledPaths()).toEqual([MANIFEST_PATH]);
@@ -109,10 +96,7 @@ describe('manifest failures pass everything through', () => {
     gateway.answerWithStatus(MANIFEST_PATH, 500);
     const harness = createHarness(gateway);
 
-    const response = await harness.handler.handle(
-      markdownRequest('/docs/start'),
-      harness.context,
-    );
+    const response = await harness.serve(startRequest());
 
     expect(await response.text()).toBe(ORIGIN_HTML);
   });
@@ -123,10 +107,7 @@ describe('manifest failures pass everything through', () => {
     gateway.answerGarbage(MANIFEST_PATH, '{not json');
     const harness = createHarness(gateway);
 
-    const response = await harness.handler.handle(
-      markdownRequest('/docs/start'),
-      harness.context,
-    );
+    const response = await harness.serve(startRequest());
 
     expect(await response.text()).toBe(ORIGIN_HTML);
   });
@@ -134,16 +115,11 @@ describe('manifest failures pass everything through', () => {
   it('passes through when the manifest has an unknown contract major', async () => {
     const gateway = servingGateway();
 
-    gateway.serveManifest(
-      manifestFixture({ contractVersion: 'edge-manifest/2' }),
-    );
+    gateway.serveManifest(UNKNOWN_MAJOR_MANIFEST);
 
     const harness = createHarness(gateway);
 
-    const response = await harness.handler.handle(
-      markdownRequest('/docs/start'),
-      harness.context,
-    );
+    const response = await harness.serve(startRequest());
 
     expect(await response.text()).toBe(ORIGIN_HTML);
     expect(gateway.calledPaths()).toEqual([MANIFEST_PATH]);
@@ -155,9 +131,9 @@ describe('manifest failures pass everything through', () => {
     gateway.answerWithStatus(MANIFEST_PATH, 500);
     const harness = createHarness(gateway);
 
-    await harness.handler.handle(markdownRequest('/docs/a'), harness.context);
+    await harness.serve(markdownRequest('/docs/a'));
 
-    await harness.handler.handle(markdownRequest('/docs/b'), harness.context);
+    await harness.serve(markdownRequest('/docs/b'));
 
     expect(gateway.calledPaths()).toEqual([MANIFEST_PATH]);
   });
@@ -169,21 +145,16 @@ describe('revoked credential', () => {
     const gateway = servingGateway(manifest);
     const harness = createHarness(gateway);
 
-    await harness.handler.handle(markdownRequest('/docs/a'), harness.context);
+    await harness.serve(markdownRequest('/docs/a'));
     gateway.answerWithStatus(REPRESENTATION_PATH, 401);
-    await harness.handler.handle(markdownRequest('/docs/b'), harness.context);
+    await harness.serve(markdownRequest('/docs/b'));
     gateway.serveRepresentation(MARKDOWN, manifest);
 
-    const whileRevoked = await harness.handler.handle(
-      siteRequest('/docs/a'),
-      harness.context,
-    );
+    const whileRevoked = await harness.serve(siteRequest('/docs/a'));
 
     await settle(harness);
-    const afterRefresh = await harness.handler.handle(
-      markdownRequest('/docs/b'),
-      harness.context,
-    );
+
+    const afterRefresh = await harness.serve(markdownRequest('/docs/b'));
 
     expect(whileRevoked.headers.get('link')).toBeNull();
     expect(await afterRefresh.text()).toBe(MARKDOWN);
@@ -195,13 +166,10 @@ describe('revoked credential', () => {
     gateway.answerWithStatus(MANIFEST_PATH, 401);
     const harness = createHarness(gateway);
 
-    await harness.handler.handle(markdownRequest('/docs/a'), harness.context);
+    await harness.serve(markdownRequest('/docs/a'));
     harness.clock.advance(60 * SECOND_MS);
 
-    const response = await harness.handler.handle(
-      markdownRequest('/docs/a'),
-      harness.context,
-    );
+    const response = await harness.serve(markdownRequest('/docs/a'));
 
     await settle(harness);
 

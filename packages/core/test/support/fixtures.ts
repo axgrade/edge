@@ -1,3 +1,4 @@
+import { HEADER, MEDIA_TYPE } from '../../src/contract.js';
 import {
   createEdgeHandler,
   EDGE_MANIFEST_CONTRACT,
@@ -24,9 +25,16 @@ export interface Harness {
   clock: MutableClock;
   pending: Promise<unknown>[];
   context: EdgeContext;
+  serve: (request: Request) => Promise<Response>;
 }
 
 export const SITE = 'https://shop.example';
+export const START_PATH = '/docs/start';
+export const CREDENTIAL = 'cred_secret';
+export const AUTHORIZATION = `Bearer ${CREDENTIAL}`;
+export const MARKDOWN = '# Docs\n\nAgent-ready page.\n';
+export const SECOND_MS = 1000;
+export const MINUTE_MS = 60 * SECOND_MS;
 export const ORIGIN_HTML = '<html><body>origin page</body></html>';
 
 export function manifestFixture(
@@ -44,6 +52,29 @@ export function manifestFixture(
     operatorDirectoryVersion: 'dir_1',
     ...overrides,
   };
+}
+
+export const UNKNOWN_MAJOR_MANIFEST = manifestFixture({
+  contractVersion: 'edge-manifest/2',
+});
+
+export function testOptions(
+  gateway: FakeGateway,
+  overrides: Partial<EdgeHandlerOptions> = {},
+): EdgeHandlerOptions {
+  return {
+    gatewayUrl: GATEWAY_URL,
+    credential: CREDENTIAL,
+    runtime: 'test',
+    version: '1.2.3',
+    build: 'abc123',
+    fetch: gateway.fetch,
+    ...overrides,
+  };
+}
+
+export function contextWith(response: Response): EdgeContext {
+  return { next: () => Promise.resolve(response) };
 }
 
 export function createClock(
@@ -69,7 +100,7 @@ export function createOrigin(): Origin {
         new Response(ORIGIN_HTML, {
           status: 200,
           headers: {
-            'content-type': 'text/html; charset=utf-8',
+            [HEADER.contentType]: `${MEDIA_TYPE.html}; charset=utf-8`,
             'set-cookie': 'session=abc',
             'x-origin': 'yes',
           },
@@ -88,28 +119,25 @@ export function createHarness(
   const clock = createClock();
   const origin = createOrigin();
   const pending: Promise<unknown>[] = [];
-  const handler = createEdgeHandler({
-    gatewayUrl: GATEWAY_URL,
-    credential: 'cred_secret',
-    runtime: 'test',
-    version: '1.2.3',
-    build: 'abc123',
-    clock,
-    fetch: gateway.fetch,
-    ...overrides,
-  });
+
+  const handler = createEdgeHandler(
+    testOptions(gateway, { clock, ...overrides }),
+  );
+
+  const context: EdgeContext = {
+    next: origin.next,
+    waitUntil: (work) => {
+      pending.push(work);
+    },
+  };
 
   return {
     handler,
     origin,
     clock,
     pending,
-    context: {
-      next: origin.next,
-      waitUntil: (work) => {
-        pending.push(work);
-      },
-    },
+    context,
+    serve: (request) => handler.handle(request, context),
   };
 }
 
@@ -120,19 +148,23 @@ export function siteRequest(path: string, init: RequestInit = {}): Request {
 export function markdownRequest(path: string, init: RequestInit = {}): Request {
   const headers = new Headers(init.headers);
 
-  if (!headers.has('accept')) {
-    headers.set('accept', 'text/markdown, text/html;q=0.8');
+  if (!headers.has(HEADER.accept)) {
+    headers.set(
+      HEADER.accept,
+      `${MEDIA_TYPE.markdown}, ${MEDIA_TYPE.html};q=0.8`,
+    );
   }
 
   return siteRequest(path, { ...init, headers });
 }
 
+export function startRequest(init: RequestInit = {}): Request {
+  return markdownRequest(START_PATH, init);
+}
+
 export async function settle(harness: Harness): Promise<void> {
   await Promise.all(harness.pending.splice(0));
 }
-
-export const MARKDOWN = '# Docs\n\nAgent-ready page.\n';
-export const SECOND_MS = 1000;
 
 export function servingGateway(manifest = manifestFixture()): FakeGateway {
   const gateway = new FakeGateway();
