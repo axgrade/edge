@@ -1,5 +1,15 @@
+export { type EdgeManifest } from './contract.js';
 export {
   EDGE_MANIFEST_CONTRACT,
   SUPPORTED_CONTRACT_MAJOR,
   isSupportedContractVersion,
 } from './contract-version.js';
+export { createEdgeHandler } from './create-edge-handler.js';
+export { type EdgeHandler } from './edge-handler.js';
+export { MemoryRepresentationCache } from './memory-cache.js';
+export { type EdgeHandlerOptions } from './options.js';
+export {
+  type Clock,
+  type EdgeContext,
+  type RepresentationCache,
+} from './ports.js';
