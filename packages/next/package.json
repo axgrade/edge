@@ -1,0 +1,47 @@
+{
+  "name": "@axgrade/edge-next",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Next.js middleware host of the AxGrade edge core: serves negotiated markdown on the customer's own domain.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/axgrade/edge.git",
+    "directory": "packages/next"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "@axgrade/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "dependencies": {
+    "@axgrade/edge-core": "workspace:^"
+  },
+  "peerDependencies": {
+    "next": "^13.5.9 || ^14.2.25 || >=15.2.3"
+  },
+  "devDependencies": {
+    "@axgrade/edge-conformance": "workspace:^",
+    "next": "^15.5.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

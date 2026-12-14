@@ -20,6 +20,7 @@ import {
   PAGE,
   PROBE_NONCE,
 } from '../defaults.js';
+import { ConformanceProfile } from '../enums/conformance-profile.enum.js';
 import { manifestFor } from '../fixture-text.js';
 import { manifestEtag } from '../gateway-answers.js';
 import { waitForManifestExpiry } from '../manifest-expiry.js';
@@ -30,12 +31,9 @@ import {
 } from '../visitor-requests.js';
 import { type ConformanceSuite } from './suite.js';
 
-export function describeMarkdown({
-  gatewayServer,
-  adapter,
-  checks,
-  siteUrl,
-}: ConformanceSuite): void {
+export function describeMarkdown(suite: ConformanceSuite): void {
+  const { gatewayServer, adapter, checks, siteUrl } = suite;
+
   describe('markdown representation of an approved path', () => {
     it('serves the representation to GET with Accept: text/markdown', async () => {
       await checks.servesMarkdownAt(GUIDE_PATH);
@@ -77,16 +75,7 @@ export function describeMarkdown({
       );
     });
 
-    it("appends the Link alternate after the origin's own Link header", async () => {
-      const [exchange] = await checks.passesThrough(
-        [htmlRequest(ORIGIN_PATH.linked)],
-        ADDED_LINK,
-      );
-
-      expect(exchange?.response.headers.get(HEADER.link)).toBe(
-        `${ORIGIN_LINK}, ${alternateLink(ORIGIN_PATH.linked)}`,
-      );
-    });
+    describeOriginLink(suite);
   });
 
   describe('installation probe', () => {
@@ -136,5 +125,29 @@ export function describeMarkdown({
 
       checks.gatewayCallsAreClean();
     });
+  });
+}
+
+function describeOriginLink({ checks, profile }: ConformanceSuite): void {
+  const linked = (): Promise<string | null> =>
+    checks
+      .passesThrough([htmlRequest(ORIGIN_PATH.linked)], ADDED_LINK)
+      .then(
+        ([exchange]) => exchange?.response.headers.get(HEADER.link) ?? null,
+      );
+
+  if (profile === ConformanceProfile.Middleware) {
+    // Constraint: documented middleware behaviour; the origin's configured Link is replaced, not kept.
+    it("replaces the origin's own Link header with the Link alternate (middleware profile)", async () => {
+      expect(await linked()).toBe(alternateLink(ORIGIN_PATH.linked));
+    });
+
+    return;
+  }
+
+  it("appends the Link alternate after the origin's own Link header", async () => {
+    expect(await linked()).toBe(
+      `${ORIGIN_LINK}, ${alternateLink(ORIGIN_PATH.linked)}`,
+    );
   });
 }

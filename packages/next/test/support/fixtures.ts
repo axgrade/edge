@@ -1,0 +1,108 @@
+import {
+  createEdgeHandler,
+  EDGE_MANIFEST_CONTRACT,
+  type Clock,
+  type EdgeManifest,
+} from '@axgrade/edge-core';
+import { NextFetchEvent } from 'next/dist/server/web/spec-extension/fetch-event.js';
+import { type NextMiddleware, NextRequest } from 'next/server.js';
+import { AxgradeMiddleware } from '../../src/axgrade-middleware.js';
+
+export interface HostInput {
+  middleware?: NextMiddleware;
+  clock?: Clock;
+}
+
+export interface VisitInit {
+  method?: string;
+  headers: Record<string, string>;
+}
+
+export interface MiddlewareCall {
+  request: NextRequest;
+  event: NextFetchEvent;
+}
+
+export const SITE_HOST = 'shop.example.test';
+export const SITE = `https://${SITE_HOST}`;
+export const APPROVED_PATH = '/docs/guide';
+export const OUTSIDE_PATH = '/blog/post';
+export const MARKDOWN = '# Guide';
+export const KEY = 'axge_00000000000000000000000000000000_test';
+export const ALTERNATE_LINK = `<${APPROVED_PATH}.md>; rel="alternate"; type="text/markdown"`;
+
+const MANIFEST: EdgeManifest = {
+  contractVersion: EDGE_MANIFEST_CONTRACT,
+  installationId: 'installation-a',
+  generationId: 'generation-1',
+  approvedPrefixes: ['/docs'],
+  pathHashes: [],
+  ttlSeconds: 300,
+  staleWindowSeconds: 60,
+  classifiedAgentOptIn: [],
+  operatorDirectoryVersion: 'directory-1',
+  files: [],
+  stepAside: { quotaExhausted: false, renewsAt: null },
+};
+
+const gatewayFetch: typeof fetch = (input, init) => {
+  return Promise.resolve(gatewayAnswer(new Request(input, init)));
+};
+
+function gatewayAnswer(request: Request): Response {
+  const { pathname, searchParams } = new URL(request.url);
+
+  // Constraint: the gateway binds the edge key to one site host and refuses any other.
+  if (searchParams.has('host') && searchParams.get('host') !== SITE_HOST) {
+    return new Response(null, { status: 403 });
+  }
+
+  if (pathname === '/v1/edge/manifest') {
+    return Response.json(MANIFEST);
+  }
+
+  if (pathname.startsWith('/v1/edge/representations/')) {
+    return new Response(MARKDOWN, {
+      headers: {
+        'content-type': 'text/markdown',
+        'x-axgrade-installation': MANIFEST.installationId,
+        'x-axgrade-generation': MANIFEST.generationId,
+      },
+    });
+  }
+
+  return new Response(null);
+}
+
+export function hostWith(input: HostInput = {}): AxgradeMiddleware {
+  const { middleware, clock = Date } = input;
+
+  const edge = createEdgeHandler({
+    key: KEY,
+    runtime: 'nextjs',
+    version: '0.0.0',
+    build: '0'.repeat(64),
+    fetch: gatewayFetch,
+    clock,
+  });
+
+  return new AxgradeMiddleware({ edge, middleware });
+}
+
+export function visit(path: string, init: VisitInit): MiddlewareCall {
+  const request = new NextRequest(new URL(path, SITE), init);
+
+  const event = new NextFetchEvent({
+    request,
+    page: '/middleware',
+    context: undefined,
+  });
+
+  return { request, event };
+}
+
+export const htmlVisit = (path: string): MiddlewareCall =>
+  visit(path, { headers: { accept: 'text/html' } });
+
+export const markdownVisit = (path: string): MiddlewareCall =>
+  visit(path, { headers: { accept: 'text/markdown, text/html;q=0.5' } });

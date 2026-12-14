@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DISCOVERY_FILE, HEADER, MEDIA_TYPE, UCP_PATH } from '../contract.js';
 import { ORIGIN_PATH, UCP_PROFILE, WARM_UP_PATH } from '../defaults.js';
+import { ConformanceProfile } from '../enums/conformance-profile.enum.js';
 import { GatewayFault } from '../enums/gateway-fault.enum.js';
 import { discoveryFileBody } from '../fixture-text.js';
 import { htmlRequest } from '../visitor-requests.js';
@@ -22,11 +23,9 @@ const EXPECTED_FILES = new Map<string, ServedFile>([
   [UCP_PATH, { status: 200, contentType: MEDIA_TYPE.json, body: UCP_PROFILE }],
 ]);
 
-export function describeDiscoveryFiles({
-  gateway,
-  adapter,
-  checks,
-}: ConformanceSuite): void {
+export function describeDiscoveryFiles(suite: ConformanceSuite): void {
+  const { adapter, checks } = suite;
+
   describe('discovery files on the customer host', () => {
     it('serves each listed file and the UCP profile the origin lacks, with the backend content type', async () => {
       const served = await Promise.all(
@@ -48,11 +47,44 @@ export function describeDiscoveryFiles({
       await checks.passesThrough([htmlRequest(ORIGIN_PATH.ownDiscoveryFile)]);
     });
 
-    it("answers the origin's own 404 when the backend file cannot be fetched", async () => {
-      await checks.servesMarkdownAt(WARM_UP_PATH);
-      gateway.fail(GatewayFault.Down);
+    describeBackendFileFailure(suite);
+  });
+}
 
-      await checks.passesThrough([htmlRequest(DISCOVERY_FILE.agentCard.path)]);
+function describeBackendFileFailure({
+  gateway,
+  adapter,
+  checks,
+  profile,
+}: ConformanceSuite): void {
+  const failBackendFiles = async (): Promise<void> => {
+    await checks.servesMarkdownAt(WARM_UP_PATH);
+    gateway.fail(GatewayFault.Down);
+  };
+
+  if (profile === ConformanceProfile.Middleware) {
+    // Constraint: a middleware host serves these files from its own route, which Next reaches only when the
+    // origin has no such file, so a failure answers that route's empty 404, not the origin's 404 page.
+    it('answers a 404 without a file when the backend file cannot be fetched (middleware profile)', async () => {
+      await failBackendFiles();
+
+      const response = await adapter.send(
+        htmlRequest(DISCOVERY_FILE.agentCard.path),
+      );
+
+      expect(response.status).toBe(404);
+
+      expect(await response.text()).not.toBe(
+        discoveryFileBody(DISCOVERY_FILE.agentCard.fileName),
+      );
     });
+
+    return;
+  }
+
+  it("answers the origin's own 404 when the backend file cannot be fetched", async () => {
+    await failBackendFiles();
+
+    await checks.passesThrough([htmlRequest(DISCOVERY_FILE.agentCard.path)]);
   });
 }
