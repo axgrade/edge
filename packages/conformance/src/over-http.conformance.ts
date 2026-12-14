@@ -6,5 +6,5 @@ defineConformance({
   siteUrl: process.env[HTTP_RUN.adapterUrlVariable] ?? '',
   originPort: HTTP_RUN.originPort,
   gatewayPort: HTTP_RUN.gatewayPort,
-  isLongLived: true,
+  resetUrl: process.env[HTTP_RUN.resetUrlVariable] ?? '',
 });

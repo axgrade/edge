@@ -12,3 +12,13 @@ export function isTelemetryBatch(body: unknown): body is TelemetryBatch {
     Array.isArray(body.events)
   );
 }
+
+export function parseTelemetryBatch(body: string): TelemetryBatch {
+  const batch: unknown = JSON.parse(body);
+
+  if (!isTelemetryBatch(batch)) {
+    throw new Error(`the adapter sent a malformed telemetry body: ${body}`);
+  }
+
+  return batch;
+}

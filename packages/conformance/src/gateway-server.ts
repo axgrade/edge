@@ -1,5 +1,5 @@
 import { type IncomingHttpHeaders, type ServerResponse } from 'node:http';
-import { HEADER } from './contract.js';
+import { GATEWAY_PATH, GATEWAY_QUERY, HEADER } from './contract.js';
 import { GatewayDelivery } from './enums/gateway-delivery.enum.js';
 import { type FakeGateway } from './fake-gateway.js';
 import { FixtureServer, type ReceivedRequest } from './fixture-server.js';
@@ -7,6 +7,7 @@ import { FixtureServer, type ReceivedRequest } from './fixture-server.js';
 export interface GatewayCall {
   url: URL;
   headers: IncomingHttpHeaders;
+  body: string;
 }
 
 export interface GatewayServerDeps {
@@ -33,14 +34,21 @@ export class GatewayServer {
   }
 
   calls(): GatewayCall[] {
-    return this.requests.map(({ path, headers }) => ({
+    return this.requests.map(({ path, headers, body }) => ({
       url: new URL(path, this.url()),
       headers,
+      body: body.toString(),
     }));
   }
 
   callsTo(pathname: string): GatewayCall[] {
     return this.calls().filter(({ url }) => url.pathname === pathname);
+  }
+
+  representationPathsAsked(): (string | null)[] {
+    return this.callsTo(GATEWAY_PATH.representation).map(({ url }) =>
+      url.searchParams.get(GATEWAY_QUERY.path),
+    );
   }
 
   reset(): void {

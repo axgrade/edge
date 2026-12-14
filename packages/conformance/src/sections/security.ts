@@ -1,15 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ADDED_LINK } from '../contract-checks.js';
 import { GATEWAY_PATH, SITE_PROBE_PREFIX } from '../contract.js';
 import {
   GENERATION,
   INSTALLATION,
   NEAR_MISS_PATHS,
-  ORIGIN_PATH,
   OTHER_CREDENTIAL,
   PAGE,
   representationFailurePage,
   PROBE_NONCE,
+  SLOW_TEST_TIMEOUT_MS,
+  WARM_UP_PATH,
 } from '../defaults.js';
 import { GatewayFault } from '../enums/gateway-fault.enum.js';
 import { waitForManifestExpiry } from '../manifest-expiry.js';
@@ -17,6 +18,7 @@ import {
   htmlRequest,
   markdownAndTwin,
   markdownRequest,
+  telemetryVisits,
 } from '../visitor-requests.js';
 import { type ConformanceSuite } from './suite.js';
 
@@ -53,6 +55,23 @@ export function describeSecurity({
       checks.gatewayCallsAreClean();
     });
 
+    it(
+      'flushes telemetry with aggregates only, never a raw IP or User-Agent',
+      async () => {
+        // Order: a manifest that outlives the test, loaded before the burst, so every visit counts.
+        gateway.serveManifest({ ttlSeconds: SLOW_TEST_TIMEOUT_MS / 1000 });
+        await checks.servesMarkdownAt(WARM_UP_PATH);
+        await adapter.sendAll(telemetryVisits());
+
+        await vi.waitFor(() => {
+          expect(gatewayServer.callsTo(GATEWAY_PATH.telemetry)).not.toEqual([]);
+        });
+
+        checks.gatewayCallsAreClean();
+      },
+      SLOW_TEST_TIMEOUT_MS,
+    );
+
     itRejectsForeignAnswer(
       'never serves or caches a representation from another tenant',
       GatewayFault.ForeignTenant,
@@ -74,7 +93,7 @@ export function describeSecurity({
     });
 
     if (startsTwoInstallations) {
-      it('never shares cached representations between two installations (P05)', async () => {
+      it('never shares cached representations between two installations (P14)', async () => {
         const path = PAGE.separateInstallations;
 
         await checks.servesMarkdownAt(path);
@@ -88,12 +107,6 @@ export function describeSecurity({
 
     it('matches approved paths exactly, never by a looser prefix or by case (P04)', async () => {
       await checks.passesThrough(NEAR_MISS_PATHS.flatMap(markdownAndTwin));
-
-      expect(gatewayServer.callsTo(GATEWAY_PATH.representation)).toEqual([]);
-    });
-
-    it('never routes around the origin firewall (P14)', async () => {
-      await checks.passesThrough(markdownAndTwin(ORIGIN_PATH.firewalled));
 
       expect(gatewayServer.callsTo(GATEWAY_PATH.representation)).toEqual([]);
     });

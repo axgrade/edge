@@ -1,6 +1,8 @@
 import { HEADER, markdownTwinOf, MEDIA_TYPE } from './contract.js';
 import {
   ACCEPT,
+  PAGE,
+  TELEMETRY_FLUSH_VISITS,
   VISITOR_FORM_BODY,
   VISITOR_FORM_QUERY,
   VISITOR_HEADERS,
@@ -37,6 +39,12 @@ export function headRequest(path: string): VisitorRequest {
 
 export function markdownAndTwin(path: string): VisitorRequest[] {
   return [markdownRequest(path), htmlRequest(markdownTwinOf(path))];
+}
+
+export function telemetryVisits(): VisitorRequest[] {
+  return Array.from({ length: TELEMETRY_FLUSH_VISITS }, (_, index) =>
+    markdownRequest(`${PAGE.telemetry}-${String(index)}`),
+  );
 }
 
 export function formRequest(method: HttpMethod, path: string): VisitorRequest {

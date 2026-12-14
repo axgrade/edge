@@ -15,14 +15,20 @@ describeConformance((environment) => createHostAdapter(environment));
 
 `AdapterFactory = (environment: AdapterEnvironment) => EdgeAdapter`, where the environment carries `originUrl`, `gatewayUrl` and `credential`, and an `EdgeAdapter` has `fetch(request: Request): Promise<Response>`. Requests arrive for `http://shop.example.test`; the adapter forwards pass-through requests to `originUrl`.
 
-## Non-JS adapters (WordPress plugin, reverse proxies)
+## Non-JS adapters (WordPress plugin)
 
 ```sh
 pnpm --filter @axgrade/edge-conformance build
-node packages/conformance/dist/cli.js <adapter-url>
+node packages/conformance/dist/cli.js <adapter-url> <reset-url>
 ```
 
-Configure the adapter first: origin `http://127.0.0.1:4801`, gateway `http://127.0.0.1:4802`, credential `conformance-credential-a`. The same `describe`/`it` blocks run through Vitest over HTTP. Each test waits about 1 s for the adapter's cached manifest (ttl 1 s) to age out, and the two-installation cache test (P05) runs only for JS adapters.
+Configure the adapter first: origin `http://127.0.0.1:4801`, gateway `http://127.0.0.1:4802`, credential `conformance-credential-a`. The same `describe`/`it` blocks run through Vitest over HTTP. Before each test the suite sends `POST <reset-url>` and expects a 2xx once the adapter has dropped all its state: cached manifest, revocation, manifest retry delay, cached representations and telemetry buffer. Expose that endpoint only in the test deployment. The two-installation cache test (P14) runs only for JS adapters.
+
+Reverse proxies are not run here: their configuration is rendered by the backend (ADR-287 §5) and holds no manifest, so the manifest-dependent cases do not apply to them.
+
+## Telemetry
+
+The suite sends visits to 500 distinct approved paths and expects at least one telemetry batch, without visitor identity in its URL, headers or body. An adapter must flush its visit aggregates by then.
 
 ## Gateway API the fake serves
 
