@@ -4,14 +4,15 @@ import { MANIFEST_PATH, REPRESENTATION_PATH } from './support/fake-gateway.js';
 import {
   AUTHORIZATION,
   createHarness,
+  expectOriginAnswer,
   manifestFixture,
   markdownRequest,
-  ORIGIN_HTML,
   SECOND_MS,
   servingGateway,
   settle,
   siteRequest,
   startRequest,
+  ORIGIN_HTML,
 } from './support/fixtures.js';
 
 describe('security', () => {
@@ -62,7 +63,7 @@ describe('security', () => {
       markdownRequest('/docs-private/secret'),
     );
 
-    expect(await response.text()).toBe(ORIGIN_HTML);
+    await expectOriginAnswer(response);
     expect(gateway.calledPaths()).toEqual([MANIFEST_PATH]);
   });
 
@@ -80,7 +81,7 @@ describe('security', () => {
 
     const response = await harness.serve(startRequest());
 
-    expect(await response.text()).toBe(ORIGIN_HTML);
+    await expectOriginAnswer(response);
 
     expect(gateway.calledPaths()).toEqual([
       MANIFEST_PATH,

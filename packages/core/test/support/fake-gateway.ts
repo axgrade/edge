@@ -1,6 +1,6 @@
 import { HEADER, MEDIA_TYPE } from '../../src/contract.js';
 import { type EdgeManifest } from '../../src/index.js';
-import { type AgentVisitCount } from '../../src/visit-telemetry.js';
+import { isTelemetryBatch, type TelemetryBatch } from './telemetry-batch.js';
 
 export type GatewayAnswer = (request: Request) => Promise<Response>;
 
@@ -8,10 +8,6 @@ export type RepresentationIdentity = Pick<
   EdgeManifest,
   'installationId' | 'generationId'
 >;
-
-export interface TelemetryBatch {
-  events: AgentVisitCount[];
-}
 
 export const GATEWAY_URL = 'https://gateway.test';
 export const MANIFEST_PATH = '/v1/edge/manifest';
@@ -55,7 +51,11 @@ export class FakeGateway {
 
   acceptTelemetry(): void {
     this.answers.set(TELEMETRY_PATH, async (request) => {
-      this.batches.push((await request.json()) as TelemetryBatch);
+      const batch: unknown = await request.json();
+
+      if (isTelemetryBatch(batch)) {
+        this.batches.push(batch);
+      }
 
       return new Response(null, { status: 200 });
     });
