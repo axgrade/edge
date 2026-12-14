@@ -1,0 +1,45 @@
+{
+  "name": "@axgrade/edge-vercel",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Vercel Routing Middleware host of the AxGrade edge core for static sites and SPAs.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/axgrade/edge.git",
+    "directory": "packages/vercel"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "@axgrade/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "dependencies": {
+    "@axgrade/edge-core": "workspace:^"
+  },
+  "peerDependencies": {
+    "@vercel/functions": "^3.0.0 || ^4.0.0"
+  },
+  "devDependencies": {
+    "@axgrade/edge-conformance": "workspace:^",
+    "@vercel/functions": "4.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

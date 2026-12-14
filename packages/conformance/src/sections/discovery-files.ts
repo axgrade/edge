@@ -62,7 +62,7 @@ function describeBackendFileFailure({
     gateway.fail(GatewayFault.Down);
   };
 
-  if (profile === ConformanceProfile.Middleware) {
+  if (profile !== ConformanceProfile.Default) {
     // Constraint: a middleware host serves these files from its own route, which Next reaches only when the
     // origin has no such file, so a failure answers that route's empty 404, not the origin's 404 page.
     it('answers a 404 without a file when the backend file cannot be fetched (middleware profile)', async () => {

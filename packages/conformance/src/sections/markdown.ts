@@ -145,6 +145,16 @@ function describeOriginLink({ checks, profile }: ConformanceSuite): void {
     return;
   }
 
+  if (profile === ConformanceProfile.MiddlewareOriginLink) {
+    // Constraint: the origin's own Link wins over the middleware's; a page without one still gets the
+    // alternate ('adds only the Link alternate' above).
+    it("keeps the origin's own Link header and leaves the Link alternate out (middleware origin-link profile)", async () => {
+      expect(await linked()).toBe(ORIGIN_LINK);
+    });
+
+    return;
+  }
+
   it("appends the Link alternate after the origin's own Link header", async () => {
     expect(await linked()).toBe(
       `${ORIGIN_LINK}, ${alternateLink(ORIGIN_PATH.linked)}`,

@@ -76,8 +76,8 @@ Caching, agent classification, installation verification and telemetry are speci
 | Cloudflare Workers                                   | `@axgrade/edge-cloudflare`                                  | in development |
 | Node.js (Express, Fastify, Koa)                      | `@axgrade/edge-node`                                        | in development |
 | Next.js middleware (App and Pages Router)            | `@axgrade/edge-next`                                        | in development |
-| Vercel Routing Middleware                            | `@axgrade/edge-vercel`                                      | planned        |
-| Netlify Edge Functions                               | `@axgrade/edge-netlify`                                     | planned        |
+| Vercel Routing Middleware                            | `@axgrade/edge-vercel`                                      | in development |
+| Netlify Edge Functions                               | `@axgrade/edge-netlify`                                     | in development |
 | WordPress plugin                                     | wordpress.org                                               | planned        |
 | nginx, Apache, Caddy                                 | configuration generated in the Axgrade dashboard            | planned        |
 | Wix, Shopify, Squarespace and other closed platforms | no code: head tag and hosted files, guided in the dashboard | planned        |

@@ -1,0 +1,37 @@
+// Constraint: ADR-287 §5 — runtime id of this host in X-AxGrade-Edge.
+export const RUNTIME = 'netlify';
+
+// Workaround: the release pipeline does not stamp the version and bundle hash yet.
+export const VERSION = '0.0.0';
+export const BUILD = '0'.repeat(64);
+
+// Constraint: AXG-588 — the install probe is answered on every site.
+export const PROBE_PATH = '/_axgrade/probe/*';
+
+// Constraint: the core serves these discovery files when the origin answers 404 (contract §7).
+export const DISCOVERY_PATHS = [
+  '/llms.txt',
+  '/agents.md',
+  '/.well-known/*',
+] as const;
+
+export const PATH_WILDCARD = '/*';
+export const MARKDOWN_TWIN_SUFFIX = '.md';
+
+// Constraint: a prefix becomes a URLPattern, so it may hold only plain path characters, no pattern syntax.
+export const PLAIN_PREFIX = /^\/[\w\-.~%/]*$/;
+
+// Constraint: ADR-133 — never store a response in Netlify's shared cache; a failing function is skipped;
+// only GET and HEAD enter the function, so no other method is ever handled or retried.
+export const FUNCTION_CONFIG = {
+  cache: 'off',
+  onError: 'bypass',
+  method: ['GET', 'HEAD'],
+} as const;
+
+export const NOT_A_PLAIN_PREFIX =
+  'is not a plain path prefix (letters, digits, - . _ ~ % /)';
+
+// Constraint: the only variables this host reads; without the gateway URL the core uses its default.
+export const KEY_VARIABLE = 'AXGRADE_EDGE_KEY';
+export const GATEWAY_URL_VARIABLE = 'AXGRADE_EDGE_GATEWAY_URL';

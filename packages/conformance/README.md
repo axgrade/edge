@@ -37,6 +37,8 @@ It changes two cases to the documented middleware behaviour; every other case is
 | HTML of an approved path whose origin sends its own `Link`   | the Link alternate is appended after the origin's `Link` | the Link alternate replaces the origin's configured `Link` (Next.js applies `next.config.js` headers before the middleware's) |
 | a listed discovery file whose backend copy cannot be fetched | the origin's own `404`, byte for byte                    | a `404` without the file: the host's discovery route answers it, because the middleware cannot see the origin's 404           |
 
+`ConformanceProfile.MiddlewareOriginLink` is the same as `Middleware` except for the `Link` case: the origin's own `Link` is kept and the Link alternate is absent, because the platform applies the origin's headers over the middleware's. A page without its own `Link` still gets the alternate. Vercel Routing Middleware uses it, as modelled from the `vercel dev` source; a check on a real deployment (AXG-599) decides which of the two middleware profiles Vercel belongs to.
+
 ## Non-JS adapters (WordPress plugin)
 
 ```sh
