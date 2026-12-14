@@ -74,8 +74,8 @@ Caching, agent classification, installation verification and telemetry are speci
 | ---------------------------------------------------- | ----------------------------------------------------------- | -------------- |
 | Shared core (Fetch API, zero dependencies)           | `@axgrade/edge-core`                                        | in development |
 | Cloudflare Workers                                   | `@axgrade/edge-cloudflare`                                  | in development |
-| Node.js (Express, Fastify, Koa)                      | `@axgrade/edge-node`                                        | planned        |
-| Next.js middleware (App and Pages Router)            | `@axgrade/edge-next`                                        | planned        |
+| Node.js (Express, Fastify, Koa)                      | `@axgrade/edge-node`                                        | in development |
+| Next.js middleware (App and Pages Router)            | `@axgrade/edge-next`                                        | in development |
 | Vercel Routing Middleware                            | `@axgrade/edge-vercel`                                      | planned        |
 | Netlify Edge Functions                               | `@axgrade/edge-netlify`                                     | planned        |
 | WordPress plugin                                     | wordpress.org                                               | planned        |

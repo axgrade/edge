@@ -1,0 +1,62 @@
+{
+  "name": "@axgrade/edge-node",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Node middleware host of the AxGrade edge core for Express, Fastify and Koa.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/axgrade/edge.git",
+    "directory": "packages/node"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "@axgrade/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "dependencies": {
+    "@axgrade/edge-core": "workspace:^"
+  },
+  "peerDependencies": {
+    "express": "^4.17.0 || ^5.0.0",
+    "fastify": "^4.0.0 || ^5.0.0",
+    "koa": "^2.13.0"
+  },
+  "peerDependenciesMeta": {
+    "express": {
+      "optional": true
+    },
+    "fastify": {
+      "optional": true
+    },
+    "koa": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@axgrade/edge-conformance": "workspace:*",
+    "@types/express": "^5.0.0",
+    "@types/koa": "^2.15.0",
+    "express": "^5.1.0",
+    "fastify": "^5.4.0",
+    "koa": "^2.16.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

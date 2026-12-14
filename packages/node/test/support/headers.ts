@@ -1,0 +1,15 @@
+export const HEADER_NAME = {
+  accept: 'accept',
+  authorization: 'authorization',
+  forwardedFor: 'x-forwarded-for',
+  userAgent: 'user-agent',
+  contentType: 'content-type',
+  cookie: 'cookie',
+  forwardedHost: 'x-forwarded-host',
+  forwardedProto: 'x-forwarded-proto',
+  generation: 'x-axgrade-generation',
+  host: 'host',
+  installation: 'x-axgrade-installation',
+  link: 'link',
+  path: 'path',
+} as const;
