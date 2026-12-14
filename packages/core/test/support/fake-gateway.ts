@@ -1,6 +1,6 @@
 import { HEADER, MEDIA_TYPE } from '../../src/contract.js';
 import { type EdgeManifest } from '../../src/index.js';
-import { isTelemetryBatch, type TelemetryBatch } from './telemetry-batch.js';
+import { parseTelemetryBatch, type TelemetryBatch } from './telemetry-batch.js';
 
 export type GatewayAnswer = (request: Request) => Promise<Response>;
 
@@ -21,7 +21,7 @@ export class FakeGateway {
 
   private readonly requests: Request[] = [];
   private readonly answers = new Map<string, GatewayAnswer>();
-  private readonly batches: TelemetryBatch[] = [];
+  private readonly telemetryBodies: string[] = [];
   private isDown = false;
 
   serveManifest(manifest: EdgeManifest): void {
@@ -51,11 +51,7 @@ export class FakeGateway {
 
   acceptTelemetry(): void {
     this.answers.set(TELEMETRY_PATH, async (request) => {
-      const batch: unknown = await request.json();
-
-      if (isTelemetryBatch(batch)) {
-        this.batches.push(batch);
-      }
+      this.telemetryBodies.push(await request.text());
 
       return new Response(null, { status: 200 });
     });
@@ -78,9 +74,15 @@ export class FakeGateway {
       path,
       (request) =>
         new Promise<Response>((_resolve, reject) => {
-          request.signal.addEventListener('abort', () => {
+          const abort = (): void => {
             reject(new Error('aborted by the adapter timeout'));
-          });
+          };
+
+          if (request.signal.aborted) {
+            abort();
+          }
+
+          request.signal.addEventListener('abort', abort);
         }),
     );
   }
@@ -101,8 +103,8 @@ export class FakeGateway {
     return this.calledPaths().filter((called) => called === path).length;
   }
 
-  telemetryBatches(): readonly TelemetryBatch[] {
-    return this.batches;
+  telemetryBatches(): TelemetryBatch[] {
+    return this.telemetryBodies.map(parseTelemetryBatch);
   }
 
   private respond(path: string, answer: () => Response): void {

@@ -1,6 +1,5 @@
 import { HEADER, MEDIA_TYPE } from './contract.js';
 import {
-  FIREWALL_PREFIX,
   ORIGIN_ASSET_BYTES,
   ORIGIN_COOKIES,
   ORIGIN_LINK,
@@ -56,9 +55,7 @@ export function originResponse({
     };
   }
 
-  const status = path.startsWith(FIREWALL_PREFIX)
-    ? 403
-    : (STATUS_BY_PATH.get(path) ?? 200);
+  const status = STATUS_BY_PATH.get(path) ?? 200;
 
   return {
     status,

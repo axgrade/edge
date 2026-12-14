@@ -8,9 +8,10 @@ import {
   SITE_PROBE_PREFIX,
   TWIN_SUFFIX,
 } from '../../src/contract.js';
-import { type EdgeManifest, VISITOR_REDIRECT } from '../../src/defaults.js';
+import { type EdgeManifest } from '../../src/defaults.js';
 import { HttpMethod } from '../../src/enums/http-method.enum.js';
 import { type AdapterEnvironment, type EdgeAdapter } from '../../src/index.js';
+import { forwardToOrigin } from './origin-forward.js';
 import {
   htmlPathOf,
   isApproved,
@@ -19,6 +20,7 @@ import {
   withAlternateLink,
 } from './reference-http.js';
 import { parseManifest } from './reference-manifest.js';
+import { ReferenceTelemetry } from './reference-telemetry.js';
 
 interface CachedManifest {
   manifest: EdgeManifest;
@@ -33,6 +35,9 @@ const EDGE_BUILD = `conformance-reference/0.0.0+${'0'.repeat(64)}`;
 export class ReferenceAdapter implements EdgeAdapter {
   private cached: CachedManifest | undefined;
   private readonly representations = new Map<string, string>();
+  private readonly telemetry = new ReferenceTelemetry({
+    send: (body) => this.callGateway(GATEWAY_PATH.telemetry, body),
+  });
 
   constructor(private readonly environment: AdapterEnvironment) {}
 
@@ -56,6 +61,10 @@ export class ReferenceAdapter implements EdgeAdapter {
     const markdown = wantsMarkdown
       ? await this.representation(manifest, url)
       : undefined;
+
+    if (wantsMarkdown) {
+      await this.telemetry.record(path);
+    }
 
     if (markdown !== undefined) {
       return markdownResponse(request, {
@@ -147,9 +156,14 @@ export class ReferenceAdapter implements EdgeAdapter {
     return this.representations.get(key);
   }
 
-  private async callGateway(path: string): Promise<Response | undefined> {
+  private async callGateway(
+    path: string,
+    body?: string,
+  ): Promise<Response | undefined> {
     try {
       const answer = await fetch(new URL(path, this.environment.gatewayUrl), {
+        method: body === undefined ? HttpMethod.Get : HttpMethod.Post,
+        body: body ?? null,
         headers: {
           [HEADER.authorization]: authorizationFor(this.environment.credential),
           [HEADER.edge]: EDGE_BUILD,
@@ -169,17 +183,6 @@ export class ReferenceAdapter implements EdgeAdapter {
   }
 
   private passThrough(request: Request): Promise<Response> {
-    const { pathname, search } = new URL(request.url);
-    const target = new URL(`${pathname}${search}`, this.environment.originUrl);
-
-    return fetch(
-      new Request(target, {
-        method: request.method,
-        headers: request.headers,
-        body: request.body,
-        redirect: VISITOR_REDIRECT,
-        duplex: 'half',
-      }),
-    );
+    return forwardToOrigin(request, this.environment.originUrl);
   }
 }

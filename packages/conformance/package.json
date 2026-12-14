@@ -31,6 +31,9 @@
     "access": "public",
     "provenance": true
   },
+  "devDependencies": {
+    "@axgrade/edge-core": "workspace:^"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"

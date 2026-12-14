@@ -29,8 +29,9 @@ export const HTTP_RUN = {
   originPort: 4801,
   gatewayPort: 4802,
   adapterUrlVariable: 'EDGE_CONFORMANCE_ADAPTER_URL',
+  resetUrlVariable: 'EDGE_CONFORMANCE_RESET_URL',
   suiteFile: 'src/over-http.conformance.ts',
-  usage: 'Usage: run-edge-conformance <adapter-url>\n',
+  usage: 'Usage: run-edge-conformance <adapter-url> <reset-url>\n',
   packageRootFromCli: '..',
 } as const;
 
@@ -39,6 +40,8 @@ export const SLOW_TEST_TIMEOUT_MS = 10_000;
 export const MANIFEST_TTL_SECONDS = 1;
 // Order: the manifest has no stale window, so it ages out just after its ttl.
 export const MANIFEST_EXPIRY_WAIT_MS = 1100;
+// Constraint: the core's batch threshold; the suite requires every adapter to flush its visit aggregates by then.
+export const TELEMETRY_FLUSH_VISITS = 500;
 
 export const CREDENTIAL = 'conformance-credential-a';
 export const OTHER_CREDENTIAL = 'conformance-credential-b';
@@ -69,6 +72,7 @@ export const PAGE = {
   leak: '/docs/leak',
   newGeneration: '/docs/generation-check',
   separateInstallations: '/docs/shared-cache-check',
+  telemetry: '/docs/telemetry',
 } as const;
 // Constraint: P04 — each one only resembles an approved path.
 export const NEAR_MISS_PATHS = [
@@ -78,15 +82,12 @@ export const NEAR_MISS_PATHS = [
   '/pricing-old',
   '/DOCS/guide',
 ];
-// Constraint: P14 — the origin firewall blocks this prefix.
-export const FIREWALL_PREFIX = '/admin';
 export const ORIGIN_PATH = {
   outside: '/blog/post?utm_source=x&b=2',
   redirect: '/moved',
   notFound: '/missing',
   serverError: '/broken',
   asset: '/assets/logo.png',
-  firewalled: '/admin/users',
   redirectTarget: '/',
   linked: '/docs/linked',
 } as const;
@@ -102,9 +103,7 @@ export const ORIGIN_PAGE = {
 export const ORIGIN_ASSET_BYTES = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff, 0xfe, 0x80,
 ]);
-export const VISITOR_FORM_BODY = Buffer.from([
-  0x61, 0x3d, 0x31, 0x00, 0xff, 0xc3, 0x28,
-]);
+export const VISITOR_FORM_BODY = Buffer.from('613d3100ffc328', 'hex');
 export const VISITOR_FORM_QUERY = '?draft=1';
 export const PROBE_NONCE = 'conformance-nonce-7f3a';
 

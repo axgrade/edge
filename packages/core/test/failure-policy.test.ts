@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { DEFAULTS } from '../src/defaults.js';
 import { MANIFEST_PATH, REPRESENTATION_PATH } from './support/fake-gateway.js';
 import {
   createHarness,
@@ -56,11 +57,25 @@ describe('representation failures fall back to the origin', () => {
   it('falls back when the representation exceeds its timeout', async () => {
     const gateway = servingGateway();
 
+    // Order: only the representation timer elapses, at once, so the test never waits for real time.
+    const timeouts = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockImplementation((ms) =>
+        ms === DEFAULTS.representationTimeoutMs
+          ? AbortSignal.abort()
+          : new AbortController().signal,
+      );
+
+    onTestFinished(() => {
+      timeouts.mockRestore();
+    });
+
     gateway.answerSlowly(REPRESENTATION_PATH);
     const harness = createHarness(gateway);
 
     const response = await harness.serve(startRequest());
 
+    expect(timeouts).toHaveBeenCalledWith(DEFAULTS.representationTimeoutMs);
     expect(await response.text()).toBe(ORIGIN_HTML);
   });
 

@@ -109,9 +109,12 @@ export class ContractChecks {
   gatewayCallsAreClean(): void {
     const calls = this.deps.gatewayServer.calls();
 
-    const headerValues = calls.flatMap(({ headers }) =>
-      Object.values(headers).flat().map(String),
-    );
+    const sentTexts = calls.flatMap(({ url, headers, body }) => [
+      url.href,
+      ...url.searchParams.values(),
+      body,
+      ...Object.values(headers).flat().map(String),
+    ]);
 
     expect(calls.length).toBeGreaterThan(0);
 
@@ -129,7 +132,7 @@ export class ContractChecks {
 
     expect(
       VISITOR_SECRETS.filter((secret) =>
-        headerValues.some((header) => header.includes(secret)),
+        sentTexts.some((sent) => sent.includes(secret)),
       ),
     ).toEqual([]);
   }

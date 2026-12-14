@@ -1,6 +1,7 @@
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ADDED_LINK } from '../contract-checks.js';
 import {
+  GATEWAY_PATH,
   SITE_PROBE_PREFIX,
   UNKNOWN_MAJOR_CONTRACT_VERSION,
 } from '../contract.js';
@@ -23,6 +24,7 @@ import { type ConformanceSuite } from './suite.js';
 
 export function describeGatewayFailures({
   gateway,
+  gatewayServer,
   adapter,
   checks,
 }: ConformanceSuite): void {
@@ -43,6 +45,8 @@ export function describeGatewayFailures({
         gateway.fail(fault);
 
         await checks.passesThrough(markdownAndTwin(manifestFailurePage(fault)));
+
+        expect(gatewayServer.callsTo(GATEWAY_PATH.manifest)).not.toEqual([]);
       },
       SLOW_TEST_TIMEOUT_MS,
     );
@@ -55,12 +59,13 @@ export function describeGatewayFailures({
     it(
       title,
       async () => {
+        const page = representationFailurePage(fault);
+
         await failAfterManifestLoaded(fault);
 
-        await checks.passesThrough(
-          [markdownRequest(representationFailurePage(fault))],
-          ADDED_LINK,
-        );
+        await checks.passesThrough([markdownRequest(page)], ADDED_LINK);
+
+        expect(gatewayServer.representationPathsAsked()).toContain(page);
       },
       SLOW_TEST_TIMEOUT_MS,
     );
@@ -93,6 +98,8 @@ export function describeGatewayFailures({
       });
 
       await checks.passesThrough(markdownAndTwin(PAGE.unknownMajor));
+
+      expect(gatewayServer.callsTo(GATEWAY_PATH.manifest)).not.toEqual([]);
     });
 
     it('passes the probe through to the origin when the gateway is down', async () => {
@@ -142,6 +149,10 @@ export function describeGatewayFailures({
         ...markdownAndTwin(WARM_UP_PATH),
         htmlRequest(WARM_UP_PATH),
       ]);
+
+      expect(gatewayServer.representationPathsAsked()).toContain(
+        PAGE.afterRevocation,
+      );
     });
   });
 }

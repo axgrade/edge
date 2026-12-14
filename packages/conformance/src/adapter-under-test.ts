@@ -1,4 +1,5 @@
 import { CREDENTIAL } from './defaults.js';
+import { HttpMethod } from './enums/http-method.enum.js';
 import { type FixtureOrigin } from './fixture-origin.js';
 import { type GatewayServer } from './gateway-server.js';
 import { toRequest, type VisitorRequest } from './visitor-requests.js';
@@ -20,6 +21,7 @@ export interface AdapterUnderTestDeps {
   origin: FixtureOrigin;
   gatewayServer: GatewayServer;
   siteUrl: string;
+  resetUrl: string | undefined;
 }
 
 export interface VisitorExchange {
@@ -57,7 +59,21 @@ export class AdapterUnderTest {
     );
   }
 
-  restart(): void {
+  async restart(): Promise<void> {
+    const { resetUrl } = this.deps;
+
     this.adapters.clear();
+
+    if (resetUrl === undefined) {
+      return;
+    }
+
+    const response = await fetch(resetUrl, { method: HttpMethod.Post });
+
+    if (!response.ok) {
+      throw new Error(
+        `the adapter reset at ${resetUrl} answered ${String(response.status)}`,
+      );
+    }
   }
 }
