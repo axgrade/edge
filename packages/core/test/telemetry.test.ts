@@ -5,11 +5,9 @@ import { RepresentationFormat } from '../src/enums/representation-format.enum.js
 import { VisitOutcome } from '../src/enums/visit-outcome.enum.js';
 import { GatewayClient } from '../src/gateway-client.js';
 import { resolveConfig } from '../src/options.js';
-import {
-  type AgentVisitCount,
-  VisitTelemetry,
-} from '../src/visit-telemetry.js';
+import { VisitTelemetry } from '../src/visit-telemetry.js';
 import { type Negotiation } from '../src/web/negotiate.js';
+import { hashPath } from '../src/web/request-path.js';
 import { TELEMETRY_PATH } from './support/fake-gateway.js';
 import {
   contextWith,
@@ -21,8 +19,6 @@ import {
   siteRequest,
   testOptions,
 } from './support/fixtures.js';
-
-const PATH_HASH = /^[0-9a-f]{64}$/;
 
 describe('telemetry', () => {
   it('aggregates agent visits and sends them in one batch once a minute has passed', async () => {
@@ -39,25 +35,25 @@ describe('telemetry', () => {
     await harness.serve(siteRequest('/cart'));
     await settle(harness);
 
-    const events = gateway.telemetryBatches().flatMap((batch) => batch.events);
-
     expect(batchesBeforeTheMinute).toBe(0);
-    expect(gateway.telemetryBatches()).toHaveLength(1);
 
-    expect(events.map((event) => [event.outcome, event.count])).toEqual([
-      ['served', 1],
-      ['cached', 1],
+    expect(gateway.telemetryBatches()).toMatchObject([
+      {
+        events: [
+          {
+            type: 'agent.visit',
+            minute: '2026-12-14T12:00',
+            pathHash: await hashPath('/docs/a'),
+            agentClass: AgentClass.Unclassified,
+            level: AgentLevel.None,
+            format: RepresentationFormat.Markdown,
+            outcome: VisitOutcome.Served,
+            count: 1,
+          },
+          { outcome: VisitOutcome.Cached, count: 1 },
+        ],
+      },
     ]);
-
-    expect(events[0]).toMatchObject({
-      type: 'agent.visit',
-      minute: '2026-12-14T12:00',
-      agentClass: AgentClass.Unclassified,
-      level: AgentLevel.None,
-      format: RepresentationFormat.Markdown,
-    } satisfies Partial<AgentVisitCount>);
-
-    expect(events[0]?.pathHash).toMatch(PATH_HASH);
   });
 
   it('records a declared crawler reading html but not a plain browser', async () => {
@@ -81,11 +77,17 @@ describe('telemetry', () => {
     await harness.serve(siteRequest('/cart'));
     await settle(harness);
 
-    const events = gateway.telemetryBatches().flatMap((batch) => batch.events);
-
-    expect(
-      events.map((event) => [event.agentClass, event.level, event.format]),
-    ).toEqual([['training_crawler', 'declared', 'html']]);
+    expect(gateway.telemetryBatches()).toMatchObject([
+      {
+        events: [
+          {
+            agentClass: AgentClass.TrainingCrawler,
+            level: AgentLevel.Declared,
+            format: RepresentationFormat.Html,
+          },
+        ],
+      },
+    ]);
   });
 
   it('sends no raw IP or User-Agent', async () => {
@@ -185,10 +187,8 @@ describe('VisitTelemetry', () => {
     telemetry.flushAfter(contextWith(new Response()));
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    const events = gateway.telemetryBatches().flatMap((batch) => batch.events);
-
-    expect(events.map((event) => [event.pathHash, event.count])).toEqual([
-      ['a', 2],
+    expect(gateway.telemetryBatches()).toMatchObject([
+      { events: [{ pathHash: 'a', count: 2 }] },
     ]);
   });
 });
