@@ -2,16 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { MANIFEST_PATH, REPRESENTATION_PATH } from './support/fake-gateway.js';
 import {
   createHarness,
+  expectOriginAnswer,
   manifestFixture,
   MARKDOWN,
   markdownRequest,
-  ORIGIN_HTML,
   SECOND_MS,
   servingGateway,
   settle,
   siteRequest,
   startRequest,
   UNKNOWN_MAJOR_MANIFEST,
+  ORIGIN_HTML,
 } from './support/fixtures.js';
 
 describe('representation failures fall back to the origin', () => {
@@ -26,7 +27,7 @@ describe('representation failures fall back to the origin', () => {
     const response = await harness.serve(request);
 
     expect(harness.origin.requests).toContain(request);
-    expect(await response.text()).toBe(ORIGIN_HTML);
+    await expectOriginAnswer(response);
   });
 
   it('falls back when the gateway answers 5xx, and never answers 503 itself', async () => {
@@ -38,7 +39,7 @@ describe('representation failures fall back to the origin', () => {
     const response = await harness.serve(startRequest());
 
     expect(response.status).toBe(200);
-    expect(await response.text()).toBe(ORIGIN_HTML);
+    await expectOriginAnswer(response);
   });
 
   it('falls back when the gateway answers 404', async () => {
@@ -86,7 +87,7 @@ describe('manifest failures pass everything through', () => {
 
     const response = await harness.serve(startRequest());
 
-    expect(await response.text()).toBe(ORIGIN_HTML);
+    await expectOriginAnswer(response);
     expect(gateway.calledPaths()).toEqual([MANIFEST_PATH]);
   });
 
@@ -121,7 +122,7 @@ describe('manifest failures pass everything through', () => {
 
     const response = await harness.serve(startRequest());
 
-    expect(await response.text()).toBe(ORIGIN_HTML);
+    await expectOriginAnswer(response);
     expect(gateway.calledPaths()).toEqual([MANIFEST_PATH]);
   });
 
@@ -173,7 +174,7 @@ describe('revoked credential', () => {
 
     await settle(harness);
 
-    expect(await response.text()).toBe(ORIGIN_HTML);
+    await expectOriginAnswer(response);
     expect(gateway.calledPaths()).toEqual([MANIFEST_PATH, MANIFEST_PATH]);
   });
 });

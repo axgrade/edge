@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import { HEADER, MEDIA_TYPE } from '../../src/contract.js';
 import {
   createEdgeHandler,
@@ -174,4 +175,8 @@ export function servingGateway(manifest = manifestFixture()): FakeGateway {
   gateway.acceptTelemetry();
 
   return gateway;
+}
+
+export async function expectOriginAnswer(response: Response): Promise<void> {
+  expect(await response.text()).toBe(ORIGIN_HTML);
 }

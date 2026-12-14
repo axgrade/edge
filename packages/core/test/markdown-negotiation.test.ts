@@ -4,14 +4,15 @@ import { MANIFEST_PATH, REPRESENTATION_PATH } from './support/fake-gateway.js';
 import {
   contextWith,
   createHarness,
+  expectOriginAnswer,
   manifestFixture,
   MARKDOWN,
   markdownRequest,
-  ORIGIN_HTML,
   servingGateway,
   siteRequest,
   START_PATH,
   startRequest,
+  ORIGIN_HTML,
 } from './support/fixtures.js';
 
 type HeaderMap = Record<string, string>;
@@ -152,7 +153,7 @@ describe('html of an approved path', () => {
 
     expect(response.headers.get('set-cookie')).toBe('session=abc');
     expect(response.headers.get('x-origin')).toBe('yes');
-    expect(await response.text()).toBe(ORIGIN_HTML);
+    await expectOriginAnswer(response);
   });
 
   it('keeps the origin body a stream instead of buffering it', async () => {
@@ -212,7 +213,7 @@ describe('pass-through', () => {
     const response = await harness.serve(request);
 
     expect(harness.origin.requests).toEqual([request]);
-    expect(await response.text()).toBe(ORIGIN_HTML);
+    await expectOriginAnswer(response);
     expect(gateway.calledPaths()).toEqual([]);
   });
 
@@ -233,7 +234,7 @@ describe('pass-through', () => {
 
     const response = await harness.serve(markdownRequest('/cart'));
 
-    expect(await response.text()).toBe(ORIGIN_HTML);
+    await expectOriginAnswer(response);
     expect(response.headers.get('link')).toBeNull();
     expect(gateway.calledPaths()).toEqual([MANIFEST_PATH]);
   });

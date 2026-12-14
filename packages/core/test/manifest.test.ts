@@ -5,9 +5,9 @@ import {
   manifestFixture,
   MARKDOWN,
   markdownRequest,
-  ORIGIN_HTML,
   servingGateway,
   UNKNOWN_MAJOR_MANIFEST,
+  ORIGIN_HTML,
 } from './support/fixtures.js';
 
 describe('manifest validation', () => {

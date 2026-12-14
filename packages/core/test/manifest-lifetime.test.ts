@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { MANIFEST_PATH } from './support/fake-gateway.js';
 import {
   createHarness,
+  expectOriginAnswer,
   MARKDOWN,
   markdownRequest,
-  ORIGIN_HTML,
   SECOND_MS,
   servingGateway,
   settle,
   siteRequest,
   UNKNOWN_MAJOR_MANIFEST,
+  ORIGIN_HTML,
 } from './support/fixtures.js';
 
 describe('manifest lifetime', () => {
@@ -66,7 +67,7 @@ describe('manifest lifetime', () => {
 
     const response = await harness.serve(markdownRequest('/docs/a'));
 
-    expect(await response.text()).toBe(ORIGIN_HTML);
+    await expectOriginAnswer(response);
     expect(response.headers.get('link')).toBeNull();
   });
 

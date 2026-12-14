@@ -3,7 +3,7 @@ import { HEADER } from '../src/contract.js';
 import {
   AUTHORIZATION,
   createHarness,
-  ORIGIN_HTML,
+  expectOriginAnswer,
   servingGateway,
   siteRequest,
   startRequest,
@@ -60,6 +60,6 @@ describe('installation probe', () => {
     );
 
     expect(harness.origin.requests).toHaveLength(1);
-    expect(await response.text()).toBe(ORIGIN_HTML);
+    await expectOriginAnswer(response);
   });
 });

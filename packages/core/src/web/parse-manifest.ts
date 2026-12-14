@@ -6,19 +6,21 @@ function isManifest(candidate: unknown): candidate is EdgeManifest {
     return false;
   }
 
-  const fields = candidate as Record<string, unknown>;
+  const fields = new Map<string, unknown>(Object.entries(candidate));
   const { text, lists, seconds } = MANIFEST_FIELDS;
 
   const isList = (field: unknown) =>
     Array.isArray(field) && field.every((entry) => typeof entry === 'string');
 
   return (
-    text.every((name) => typeof fields[name] === 'string') &&
-    lists.every((name) => isList(fields[name])) &&
+    text.every((name) => typeof fields.get(name) === 'string') &&
+    lists.every((name) => isList(fields.get(name))) &&
     seconds
-      .map((name) => fields[name])
+      .map((name) => fields.get(name))
       .every((field) => typeof field === 'number' && field >= 0) &&
-    isSupportedContractVersion(String(fields[MANIFEST_FIELDS.contractVersion]))
+    isSupportedContractVersion(
+      String(fields.get(MANIFEST_FIELDS.contractVersion)),
+    )
   );
 }
 
