@@ -73,7 +73,7 @@ Caching, agent classification, installation verification and telemetry are speci
 | Runtime                                              | Package                                                     | Status         |
 | ---------------------------------------------------- | ----------------------------------------------------------- | -------------- |
 | Shared core (Fetch API, zero dependencies)           | `@axgrade/edge-core`                                        | in development |
-| Cloudflare Workers                                   | `@axgrade/edge-cloudflare`                                  | planned        |
+| Cloudflare Workers                                   | `@axgrade/edge-cloudflare`                                  | in development |
 | Node.js (Express, Fastify, Koa)                      | `@axgrade/edge-node`                                        | planned        |
 | Next.js middleware (App and Pages Router)            | `@axgrade/edge-next`                                        | planned        |
 | Vercel Routing Middleware                            | `@axgrade/edge-vercel`                                      | planned        |

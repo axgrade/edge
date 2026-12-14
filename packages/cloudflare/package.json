@@ -1,0 +1,43 @@
+{
+  "name": "@axgrade/edge-cloudflare",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Cloudflare Worker host of the AxGrade edge core: serves the agent-ready version of a proxied zone.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/axgrade/edge.git",
+    "directory": "packages/cloudflare"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "@axgrade/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/bundle.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@axgrade/edge-core": "workspace:^"
+  },
+  "devDependencies": {
+    "@axgrade/edge-conformance": "workspace:^",
+    "@cloudflare/workers-types": "^5.20261209.1",
+    "rolldown": "1.4.0"
+  }
+}

@@ -1,0 +1,85 @@
+import { createEdgeHandler, type EdgeHandler } from '@axgrade/edge-core';
+import {
+  CacheApiRepresentationCache,
+  type EdgeCache,
+} from './cache-api-cache.js';
+import { EDGE_BUILD } from './contract.js';
+import { OriginForwarder } from './origin-forwarder.js';
+
+export interface WorkerEnv {
+  AXGRADE_EDGE_KEY: string;
+  AXGRADE_EDGE_GATEWAY_URL?: string;
+}
+
+// Constraint: the Workers runtime calls fetch(request, env, ctx) positionally.
+export type WorkerInvocation = [Request, WorkerEnv, WorkerContext];
+
+export interface WorkerContext {
+  waitUntil(work: Promise<unknown>): void;
+}
+
+export interface AxGradeWorkerDeps {
+  fetch: typeof fetch;
+  cache: () => Promise<EdgeCache>;
+}
+
+export class AxGradeWorker {
+  private handler: Promise<EdgeHandler> | undefined;
+
+  constructor(private readonly deps: AxGradeWorkerDeps) {}
+
+  async fetch([request, env, ctx]: WorkerInvocation): Promise<Response> {
+    const origin = new OriginForwarder(this.deps.fetch);
+
+    try {
+      const handler = await this.handlerFor(env);
+
+      return await handler.handle(request, {
+        next: origin.send,
+        waitUntil: (work) => {
+          ctx.waitUntil(work);
+        },
+      });
+    } catch (error) {
+      // Constraint: an origin that already failed is not asked twice; the visitor gets its error, as without the Worker.
+      if (origin.wasCalled()) {
+        throw error;
+      }
+
+      // Constraint: never break the customer's site; any other failure, missing bindings included, goes to the origin.
+      return origin.send(request);
+    }
+  }
+
+  private async handlerFor(env: WorkerEnv): Promise<EdgeHandler> {
+    // Order: one handler per isolate, so the manifest, cache and telemetry buffer outlive a request.
+    const setup = this.handler ?? this.createHandler(env);
+
+    this.handler = setup;
+
+    try {
+      return await setup;
+    } catch (error) {
+      // Constraint: a failed setup is not kept; the next request retries it.
+      if (this.handler === setup) {
+        this.handler = undefined;
+      }
+
+      throw error;
+    }
+  }
+
+  private async createHandler(env: WorkerEnv): Promise<EdgeHandler> {
+    const { fetch, cache } = this.deps;
+    const { AXGRADE_EDGE_KEY: key, AXGRADE_EDGE_GATEWAY_URL: gatewayUrl } = env;
+
+    // Constraint: the core owns the default gateway and refuses a URL that is neither https nor loopback.
+    return createEdgeHandler({
+      ...EDGE_BUILD,
+      key,
+      ...(gatewayUrl === undefined ? {} : { gatewayUrl }),
+      cache: new CacheApiRepresentationCache(await cache()),
+      fetch,
+    });
+  }
+}

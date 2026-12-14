@@ -75,6 +75,22 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
 
+  packages/cloudflare:
+    dependencies:
+      '@axgrade/edge-core':
+        specifier: workspace:^
+        version: link:../core
+    devDependencies:
+      '@axgrade/edge-conformance':
+        specifier: workspace:^
+        version: link:../conformance
+      '@cloudflare/workers-types':
+        specifier: ^5.20261209.1
+        version: 5.20261209.1
+      rolldown:
+        specifier: 1.4.0
+        version: 1.4.0
+
   packages/conformance:
     devDependencies:
       '@axgrade/edge-core':
@@ -184,6 +200,9 @@ packages:
   '@clack/prompts@1.9.0':
     resolution: {integrity: sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ==}
     engines: {node: '>= 20.12.0'}
+
+  '@cloudflare/workers-types@5.20261209.1':
+    resolution: {integrity: sha512-lyB8jCoYY+hnnM3XbPmey85OtcSvzPdsakwi5ry5BYhoFUKAijYEncYPtzLYaRj1wYFrMzzozr6DzcGDsN0KAA==}
 
   '@commitlint/cli@21.3.0':
     resolution: {integrity: sha512-64hJOwbVJJHG22QtHtJyyvksh9cvNN8fS6LhazEayjaR0vY20uug9RL5wMqyA7FV5sqfXC5PunyPMsxHqATRPA==}
@@ -1742,6 +1761,8 @@ snapshots:
       fast-string-width: 3.0.2
       fast-wrap-ansi: 0.2.4
       sisteransi: 2.0.1
+
+  '@cloudflare/workers-types@5.20261209.1': {}
 
   '@commitlint/cli@21.3.0(conventional-commits-parser@7.1.5)(typescript@6.0.3)':
     dependencies:
