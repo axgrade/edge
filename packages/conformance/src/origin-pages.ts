@@ -1,0 +1,73 @@
+import { HEADER, MEDIA_TYPE } from './contract.js';
+import {
+  FIREWALL_PREFIX,
+  ORIGIN_ASSET_BYTES,
+  ORIGIN_COOKIES,
+  ORIGIN_LINK,
+  ORIGIN_PAGE,
+  ORIGIN_PATH,
+} from './defaults.js';
+import { HttpMethod } from './enums/http-method.enum.js';
+import { type ReceivedRequest } from './fixture-server.js';
+
+export interface OriginResponse {
+  status: number;
+  headers: Record<string, string | string[]>;
+  body: Buffer;
+}
+
+const STATUS_BY_PATH = new Map<string, number>([
+  [ORIGIN_PATH.redirect, 302],
+  [ORIGIN_PATH.notFound, 404],
+  [ORIGIN_PATH.serverError, 500],
+]);
+
+const EXTRA_HEADERS_BY_PATH = new Map<string, Record<string, string>>([
+  [ORIGIN_PATH.redirect, { [HEADER.location]: ORIGIN_PATH.redirectTarget }],
+  [ORIGIN_PATH.linked, { [HEADER.link]: ORIGIN_LINK }],
+]);
+
+const READ_METHODS = new Set<string>([HttpMethod.Get, HttpMethod.Head]);
+
+export function originResponse({
+  method,
+  path,
+  headers,
+  body,
+}: ReceivedRequest): OriginResponse {
+  if (!READ_METHODS.has(method)) {
+    const contentType = headers[HEADER.contentType] ?? MEDIA_TYPE.octetStream;
+
+    return {
+      status: 201,
+      headers: {
+        [HEADER.contentType]: contentType,
+        [HEADER.setCookie]: ORIGIN_COOKIES,
+      },
+      body,
+    };
+  }
+
+  if (path === ORIGIN_PATH.asset) {
+    return {
+      status: 200,
+      headers: { [HEADER.contentType]: MEDIA_TYPE.png },
+      body: ORIGIN_ASSET_BYTES,
+    };
+  }
+
+  const status = path.startsWith(FIREWALL_PREFIX)
+    ? 403
+    : (STATUS_BY_PATH.get(path) ?? 200);
+
+  return {
+    status,
+    headers: {
+      [HEADER.contentType]: ORIGIN_PAGE.contentType,
+      [HEADER.cacheControl]: ORIGIN_PAGE.cacheControl,
+      [HEADER.setCookie]: ORIGIN_COOKIES,
+      ...EXTRA_HEADERS_BY_PATH.get(path),
+    },
+    body: Buffer.from(`<h1>Origin ${path}</h1>`),
+  };
+}

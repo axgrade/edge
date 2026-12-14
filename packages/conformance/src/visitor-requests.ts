@@ -1,0 +1,63 @@
+import { HEADER, markdownTwinOf, MEDIA_TYPE } from './contract.js';
+import {
+  ACCEPT,
+  VISITOR_FORM_BODY,
+  VISITOR_FORM_QUERY,
+  VISITOR_HEADERS,
+  VISITOR_REDIRECT,
+} from './defaults.js';
+import { HttpMethod } from './enums/http-method.enum.js';
+
+export interface VisitorRequest {
+  method: HttpMethod;
+  path: string;
+  headers: Record<string, string>;
+  body?: Buffer;
+}
+
+export function markdownRequest(path: string): VisitorRequest {
+  return {
+    method: HttpMethod.Get,
+    path,
+    headers: { ...VISITOR_HEADERS, [HEADER.accept]: ACCEPT.markdown },
+  };
+}
+
+export function htmlRequest(path: string): VisitorRequest {
+  return {
+    method: HttpMethod.Get,
+    path,
+    headers: { ...VISITOR_HEADERS, [HEADER.accept]: ACCEPT.html },
+  };
+}
+
+export function headRequest(path: string): VisitorRequest {
+  return { ...markdownRequest(path), method: HttpMethod.Head };
+}
+
+export function markdownAndTwin(path: string): VisitorRequest[] {
+  return [markdownRequest(path), htmlRequest(markdownTwinOf(path))];
+}
+
+export function formRequest(method: HttpMethod, path: string): VisitorRequest {
+  const { headers } = markdownRequest(path);
+
+  return {
+    method,
+    path: `${path}${VISITOR_FORM_QUERY}`,
+    headers: { ...headers, [HEADER.contentType]: MEDIA_TYPE.form },
+    body: VISITOR_FORM_BODY,
+  };
+}
+
+export function toRequest(
+  siteUrl: string,
+  { method, path, headers, body }: VisitorRequest,
+): Request {
+  return new Request(new URL(path, siteUrl), {
+    method,
+    headers,
+    body: body ?? null,
+    redirect: VISITOR_REDIRECT,
+  });
+}

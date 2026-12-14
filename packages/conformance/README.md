@@ -1,8 +1,29 @@
-# @axgrade/edge-conformance (planned, private)
+# @axgrade/edge-conformance (private)
 
-The behaviour suite every adapter must pass: a fixture origin and a fake gateway that can be down, slow or return garbage. Every JS host runs it in CI; the WordPress plugin and rendered reverse-proxy configs run it over HTTP.
+The behaviour suite every adapter must pass before release (AXG-589): a fixture origin and a fake gateway that can be down, slow, return garbage, revoke the credential or answer for another tenant or generation. Never published: it stays `private`.
 
-- Never published: it stays `private`.
-- Tracked in AXG-589.
+## JS hosts
 
-Create it with `pnpm new:package conformance "<description>" --node` (keeps this README).
+Call it from the host's own test file; each test gets a fresh adapter:
+
+```ts
+import { describeConformance } from '@axgrade/edge-conformance';
+import { createHostAdapter } from './support/host-adapter.js';
+
+describeConformance((environment) => createHostAdapter(environment));
+```
+
+`AdapterFactory = (environment: AdapterEnvironment) => EdgeAdapter`, where the environment carries `originUrl`, `gatewayUrl` and `credential`, and an `EdgeAdapter` has `fetch(request: Request): Promise<Response>`. Requests arrive for `http://shop.example.test`; the adapter forwards pass-through requests to `originUrl`.
+
+## Non-JS adapters (WordPress plugin, reverse proxies)
+
+```sh
+pnpm --filter @axgrade/edge-conformance build
+node packages/conformance/dist/cli.js <adapter-url>
+```
+
+Configure the adapter first: origin `http://127.0.0.1:4801`, gateway `http://127.0.0.1:4802`, credential `conformance-credential-a`. The same `describe`/`it` blocks run through Vitest over HTTP. Each test waits about 1 s for the adapter's cached manifest (ttl 1 s) to age out, and the two-installation cache test (P05) runs only for JS adapters.
+
+## Gateway API the fake serves
+
+`GET /v1/edge/manifest`, `GET /v1/edge/representation?host=&path=&format=markdown` (answers carry `x-axgrade-installation` and `x-axgrade-generation`), `GET /v1/edge/probe/<nonce>?host=`, `POST /v1/edge/telemetry`; credential as `Authorization: Bearer <credential>`. `src/contract.ts` is the suite's own copy of these values, kept apart from the core on purpose: it is the oracle.

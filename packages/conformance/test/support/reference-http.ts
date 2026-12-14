@@ -1,0 +1,68 @@
+import {
+  alternateLink,
+  canonicalLink,
+  HEADER,
+  MARKDOWN_CACHE_CONTROL,
+  MARKDOWN_CONTENT_TYPE,
+  MEDIA_TYPE,
+  TWIN_SUFFIX,
+} from '../../src/contract.js';
+import { type EdgeManifest, sha256Hex } from '../../src/defaults.js';
+import { HttpMethod } from '../../src/enums/http-method.enum.js';
+
+export interface Representation {
+  markdown: string;
+  generationId: string;
+}
+
+export function isApproved(manifest: EdgeManifest, path: string): boolean {
+  return (
+    manifest.approvedPrefixes.some(
+      (prefix) => path === prefix || path.startsWith(`${prefix}/`),
+    ) || manifest.pathHashes.includes(sha256Hex(path))
+  );
+}
+
+export function prefersMarkdown(headers: Headers): boolean {
+  const accept = headers.get(HEADER.accept) ?? '';
+  const markdownAt = accept.indexOf(MEDIA_TYPE.markdown);
+  const htmlAt = accept.indexOf(MEDIA_TYPE.html);
+
+  return markdownAt >= 0 && (htmlAt < 0 || markdownAt < htmlAt);
+}
+
+export function markdownResponse(
+  request: Request,
+  { markdown, generationId }: Representation,
+): Response {
+  const url = new URL(request.url);
+  const path = htmlPathOf(url.pathname);
+
+  return new Response(
+    request.method === HttpMethod.Head.valueOf() ? null : markdown,
+    {
+      headers: {
+        [HEADER.contentType]: MARKDOWN_CONTENT_TYPE,
+        [HEADER.cacheControl]: MARKDOWN_CACHE_CONTROL,
+        [HEADER.vary]: HEADER.accept,
+        [HEADER.link]: canonicalLink(`${url.origin}${path}`),
+        [HEADER.generation]: generationId,
+      },
+    },
+  );
+}
+
+export function withAlternateLink(origin: Response, path: string): Response {
+  const response = new Response(origin.body, origin);
+
+  // Constraint: append, never replace: the origin's own Link header survives.
+  response.headers.append(HEADER.link, alternateLink(path));
+
+  return response;
+}
+
+export function htmlPathOf(pathname: string): string {
+  return pathname.endsWith(TWIN_SUFFIX)
+    ? pathname.slice(0, -TWIN_SUFFIX.length)
+    : pathname;
+}
