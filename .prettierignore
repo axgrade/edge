@@ -1,0 +1,11 @@
+dist
+coverage
+pnpm-lock.yaml
+CHANGELOG.md
+.changeset/*.md
+contracts/*.schema.json
+
+# Agent instructions: keep tables unpadded (token budget)
+AGENTS.md
+CLAUDE.md
+.agents/**/*.md

@@ -1,0 +1,6 @@
+{
+  "contractVersion": "edge-manifest/1",
+  "schema": "contracts/edge-manifest-1.schema.json",
+  "source": "AxGrade backend OpenAPI contracts (published with AXG-223)",
+  "sha256": null
+}

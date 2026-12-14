@@ -1,0 +1,28 @@
+version: 2
+updates:
+  - package-ecosystem: 'npm'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+    open-pull-requests-limit: 10
+    # Constraint: matches minimumReleaseAge in pnpm-workspace.yaml, so an update is installable when proposed.
+    cooldown:
+      default-days: 3
+    labels: ['dependencies']
+    commit-message:
+      prefix: 'chore'
+      include: 'scope'
+    groups:
+      development-dependencies:
+        dependency-type: 'development'
+        update-types: ['minor', 'patch']
+    ignore:
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: 'github-actions'
+    directory: '/'
+    schedule:
+      interval: 'monthly'
+    labels: ['dependencies']

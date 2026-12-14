@@ -1,0 +1,3 @@
+pnpm guardrails:test || exit $?
+node tools/agent/integrity.mjs --staged || exit $?
+pnpm exec lint-staged

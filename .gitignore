@@ -1,0 +1,19 @@
+node_modules
+dist
+coverage
+*.tsbuildinfo
+*.log
+.DS_Store
+.idea
+.vscode/*
+!.vscode/settings.json
+.eslintcache
+
+# Agent progress notes (local only)
+.agent-state/
+.claude/settings.local.json
+
+# Secrets never live in the repository
+.env
+.env.*
+!.env.example

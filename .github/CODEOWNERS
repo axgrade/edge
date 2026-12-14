@@ -1,0 +1,11 @@
+# Every change needs a maintainer's review; the paths below are listed so that
+# protections and the contract can never be reviewed by a path-specific owner alone.
+* @axgrade/edge-maintainers
+
+/.github/ @axgrade/edge-maintainers
+/tools/ @axgrade/edge-maintainers
+/contracts/ @axgrade/edge-maintainers
+/eslint.config.mjs @axgrade/edge-maintainers
+/pnpm-workspace.yaml @axgrade/edge-maintainers
+/.npmrc @axgrade/edge-maintainers
+/plugins/wordpress/ @axgrade/edge-maintainers
