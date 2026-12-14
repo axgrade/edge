@@ -87,14 +87,57 @@ export const readabilityRules = {
   'max-statements': ['error', 10],
   'max-lines': [
     'error',
-    { max: 400, skipBlankLines: true, skipComments: true },
+    { max: 150, skipBlankLines: true, skipComments: true },
   ],
   complexity: ['error', 10],
   'no-await-in-loop': 'error',
   'sonarjs/cognitive-complexity': ['error', 15],
   'sonarjs/no-all-duplicated-branches': 'error',
+  'sonarjs/no-duplicated-branches': 'error',
+  'sonarjs/no-identical-functions': ['error', 3],
+  'sonarjs/no-identical-expressions': 'error',
+  'sonarjs/no-duplicate-string': ['error', { threshold: 3 }],
   'security/detect-non-literal-regexp': 'error',
   'edge/named-object-contracts': 'error',
+  'no-param-reassign': ['error', { props: true }],
+  'max-classes-per-file': ['error', 1],
+  '@typescript-eslint/prefer-readonly': 'error',
+  '@typescript-eslint/class-methods-use-this': 'error',
+  'no-void': 'error',
+  '@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }],
+  '@typescript-eslint/consistent-type-assertions': [
+    'error',
+    { assertionStyle: 'never' },
+  ],
+  'padding-line-between-statements': [
+    'error',
+    { blankLine: 'always', prev: '*', next: 'return' },
+    { blankLine: 'always', prev: ['const', 'let'], next: '*' },
+    { blankLine: 'any', prev: ['const', 'let'], next: ['const', 'let'] },
+    {
+      blankLine: 'always',
+      prev: '*',
+      next: ['if', 'for', 'while', 'do', 'switch', 'try', 'throw'],
+    },
+    { blankLine: 'always', prev: 'block-like', next: '*' },
+    { blankLine: 'always', prev: 'multiline-expression', next: '*' },
+    { blankLine: 'always', prev: '*', next: 'multiline-expression' },
+    {
+      blankLine: 'always',
+      prev: ['multiline-const', 'multiline-let'],
+      next: '*',
+    },
+    {
+      blankLine: 'always',
+      prev: '*',
+      next: ['multiline-const', 'multiline-let'],
+    },
+  ],
+  'lines-between-class-members': [
+    'error',
+    'always',
+    { exceptAfterSingleLine: true },
+  ],
 };
 
 // Code-shape conventions shared with the AxGrade backend (convention-guardrails.mjs).
@@ -127,7 +170,10 @@ export const importRules = {
 };
 
 export const testRules = {
-  'vitest/expect-expect': 'error',
+  'vitest/expect-expect': [
+    'error',
+    { assertFunctionNames: ['expect', 'expect*'] },
+  ],
   'vitest/no-disabled-tests': 'error',
   'vitest/no-focused-tests': 'error',
   'vitest/no-identical-title': 'error',
@@ -143,4 +189,60 @@ export const testRelaxations = {
 
 export const telemetryRules = {
   'edge/no-visitor-identity-in-telemetry': 'error',
+};
+
+// Protocol values live in contract.ts and tunables in defaults.ts; elsewhere they are imported by name.
+export const PROTOCOL_VALUE_FILES = [
+  'packages/*/src/contract.ts',
+  'packages/*/src/defaults.ts',
+  'packages/*/src/enums/*.enum.ts',
+];
+
+export const protocolLiteralRules = {
+  'no-restricted-syntax': [
+    'error',
+    {
+      selector:
+        'CallExpression[callee.property.name=/^(get|set|has|append|delete)$/] > Literal.arguments:first-child',
+      message:
+        'Name the key (header, cache key part) in contract.ts and import it.',
+    },
+    {
+      selector: "NewExpression[callee.name='Headers'] Property > Literal.key",
+      message: 'Name the header in contract.ts and import it.',
+    },
+    {
+      selector: 'Literal[value=/^(text|application|image)\\/[a-z]/]',
+      message: 'Name the media type in contract.ts and import it.',
+    },
+    {
+      selector: 'Literal[value=/^\\/[a-z_]/]',
+      message: 'Name the path in contract.ts and import it.',
+    },
+    {
+      selector:
+        'TemplateLiteral > TemplateElement[value.raw=/^(\\/[a-z_]|Bearer )/]',
+      message: 'Name the path or scheme in contract.ts and import it.',
+    },
+    {
+      selector: 'TSLiteralType > Literal[raw=/^[\'"]/]',
+      message:
+        'A closed set of string values is a string enum in enums/<name>.enum.ts, not a literal union.',
+    },
+    {
+      selector:
+        "BinaryExpression[operator=/^[!=]==$/][left.type!='UnaryExpression'] > Literal[raw=/^['\"]/]",
+      message: 'Compare against an enum member or a named constant.',
+    },
+    {
+      selector: 'SwitchCase > Literal.test[raw=/^[\'"]/]',
+      message: 'Switch over enum members.',
+    },
+    {
+      selector:
+        ':matches(Property > Literal.value, ReturnStatement > Literal, ConditionalExpression > Literal, ArrayExpression > Literal, CallExpression:not([callee.name=/^(describe|it|test)$/]) > Literal.arguments, AssignmentPattern > Literal.right)[raw=/^[\'"]/]',
+      message:
+        'Use an enum member (value sets) or a constant named in contract.ts/defaults.ts (protocol values, tunables).',
+    },
+  ],
 };

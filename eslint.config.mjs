@@ -12,6 +12,8 @@ import edgeGuardrails from './tools/eslint/edge-guardrails.mjs';
 import {
   conventionRules,
   importRules,
+  PROTOCOL_VALUE_FILES,
+  protocolLiteralRules,
   readabilityRules,
   restrictedImports,
   runtimeNeutralRules,
@@ -67,6 +69,11 @@ export default defineConfig(
   {
     files: ['packages/core/src/**/*.ts'],
     rules: runtimeNeutralRules,
+  },
+  {
+    files: [PACKAGE_SOURCES],
+    ignores: PROTOCOL_VALUE_FILES,
+    rules: protocolLiteralRules,
   },
   {
     files: ['packages/*/src/**/telemetry/**/*.ts'],
