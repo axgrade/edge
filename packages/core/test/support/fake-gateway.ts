@@ -1,6 +1,5 @@
 import { HEADER, MEDIA_TYPE } from '../../src/contract.js';
 import { type EdgeManifest } from '../../src/index.js';
-import { isTelemetryBatch, type TelemetryBatch } from './telemetry-batch.js';
 
 export type GatewayAnswer = (request: Request) => Promise<Response>;
 
@@ -21,7 +20,7 @@ export class FakeGateway {
 
   private readonly requests: Request[] = [];
   private readonly answers = new Map<string, GatewayAnswer>();
-  private readonly batches: TelemetryBatch[] = [];
+  private readonly batches: unknown[] = [];
   private isDown = false;
 
   serveManifest(manifest: EdgeManifest): void {
@@ -51,11 +50,7 @@ export class FakeGateway {
 
   acceptTelemetry(): void {
     this.answers.set(TELEMETRY_PATH, async (request) => {
-      const batch: unknown = await request.json();
-
-      if (isTelemetryBatch(batch)) {
-        this.batches.push(batch);
-      }
+      this.batches.push(await request.json());
 
       return new Response(null, { status: 200 });
     });
@@ -101,7 +96,7 @@ export class FakeGateway {
     return this.calledPaths().filter((called) => called === path).length;
   }
 
-  telemetryBatches(): readonly TelemetryBatch[] {
+  telemetryBatches(): readonly unknown[] {
     return this.batches;
   }
 
