@@ -225,7 +225,8 @@ export const protocolLiteralRules = {
       message: 'Name the path or scheme in contract.ts and import it.',
     },
     {
-      selector: 'TSLiteralType > Literal[raw=/^[\'"]/]',
+      selector:
+        ':not(TSIndexedAccessType) > TSLiteralType > Literal[raw=/^[\'"]/]',
       message:
         'A closed set of string values is a string enum in enums/<name>.enum.ts, not a literal union.',
     },
@@ -240,7 +241,7 @@ export const protocolLiteralRules = {
     },
     {
       selector:
-        ':matches(Property > Literal.value, ReturnStatement > Literal, ConditionalExpression > Literal, ArrayExpression > Literal, CallExpression:not([callee.name=/^(describe|it|test)$/]) > Literal.arguments, AssignmentPattern > Literal.right)[raw=/^[\'"]/]',
+        ':matches(Property > Literal.value, ReturnStatement > Literal, ConditionalExpression > Literal, ArrayExpression > Literal, CallExpression:not([callee.name=/^(describe|it|test)([A-Z]|$)/]) > Literal.arguments, AssignmentPattern > Literal.right)[raw=/^[\'"]/]',
       message:
         'Use an enum member (value sets) or a constant named in contract.ts/defaults.ts (protocol values, tunables).',
     },
