@@ -1,25 +1,22 @@
 import { createHash } from 'node:crypto';
-import { CONTRACT_VERSION } from './contract.js';
-
-export interface EdgeManifest {
-  contractVersion: string;
-  installationId: string;
-  generationId: string;
-  approvedPrefixes: string[];
-  pathHashes: string[];
-  ttlSeconds: number;
-  staleWindowSeconds: number;
-  classifiedAgentOptIn: string[];
-  operatorDirectoryVersion: string;
-}
-
-export interface RepresentationIdentity {
-  path: string;
-  installationId: string;
-  generationId: string;
-}
+import { DISCOVERY_FILE, UCP_PATH } from './contract.js';
+import { type StepAsideSignal } from './gateway-types.js';
 
 export const LOOPBACK = '127.0.0.1';
+// Constraint: what a wire reader expected, named in the message of a malformed shape.
+export const WIRE_EXPECTATION = {
+  text: 'a string',
+  integer: 'an integer',
+  flag: 'a boolean',
+  list: 'a list',
+  object: 'an object',
+  knownKeys: 'only its known keys',
+} as const;
+export const WIRE_ROOT = {
+  batch: 'batch',
+  receipt: 'receipt',
+  manifest: 'manifest',
+} as const;
 export const EMPTY_TEXT = '';
 // Constraint: an adapter must relay redirects, never follow them.
 export const VISITOR_REDIRECT = 'manual' satisfies RequestInit['redirect'];
@@ -43,8 +40,9 @@ export const MANIFEST_EXPIRY_WAIT_MS = 1100;
 // Constraint: the core's batch threshold; the suite requires every adapter to flush its visit aggregates by then.
 export const TELEMETRY_FLUSH_VISITS = 500;
 
-export const CREDENTIAL = 'conformance-credential-a';
-export const OTHER_CREDENTIAL = 'conformance-credential-b';
+// Constraint: the edge key format, axge_<32 hex>_<base64url>; adapters treat it as opaque.
+export const KEY = `axge_${'a'.repeat(32)}_Y29uZm9ybWFuY2UtYQ`;
+export const OTHER_KEY = `axge_${'b'.repeat(32)}_Y29uZm9ybWFuY2UtYg`;
 export const INSTALLATION = {
   own: 'installation-a',
   other: 'installation-b',
@@ -73,7 +71,19 @@ export const PAGE = {
   newGeneration: '/docs/generation-check',
   separateInstallations: '/docs/shared-cache-check',
   telemetry: '/docs/telemetry',
+  telemetrySplit: '/docs/telemetry-split',
+  stepAside: '/docs/step-aside',
+  afterProbe: '/docs/after-probe',
+  revalidated: '/docs/revalidated',
 } as const;
+export const BUSINESS_SLUG = 'conformance-shop';
+export const MCP_URL = 'https://mcp.axgrade.test/mcp/conformance-shop';
+export const OPERATOR_DIRECTORY_VERSION = 'conformance-1';
+export const QUOTA = {
+  available: { quotaExhausted: false, renewsAt: null },
+  exhausted: { quotaExhausted: true, renewsAt: null },
+} as const satisfies Record<string, StepAsideSignal>;
+export const UCP_PROFILE = '{"ucp":{"version":"2026-01-11"}}';
 // Constraint: P04 — each one only resembles an approved path.
 export const NEAR_MISS_PATHS = [
   '/docs-private/keys',
@@ -90,7 +100,15 @@ export const ORIGIN_PATH = {
   asset: '/assets/logo.png',
   redirectTarget: '/',
   linked: '/docs/linked',
+  // Constraint: the origin serves this discovery file itself, so it must win.
+  ownDiscoveryFile: DISCOVERY_FILE.llmsTxt.path,
 } as const;
+// Constraint: the origin answers 404 on these, so the adapter serves the backend's file.
+export const MISSING_DISCOVERY_PATHS = [
+  DISCOVERY_FILE.mcpServerCard.path,
+  DISCOVERY_FILE.agentCard.path,
+  UCP_PATH,
+];
 export const ORIGIN_COOKIES = [
   'origin_session=origin-value; Path=/; HttpOnly; SameSite=Lax',
   'origin_theme=dark; Path=/; Max-Age=3600',
@@ -114,7 +132,6 @@ export const GATEWAY_BODY = {
   unavailable: 'manifest unavailable',
   unknownRoute: 'unknown route',
   garbage: '{"contractVersion": \u0000ÿ',
-  accepted: EMPTY_TEXT,
 } as const;
 
 export const ACCEPT = {
@@ -133,28 +150,6 @@ export const VISITOR_SECRETS = [
   'visitor-secret-agent',
   '203.0.113.77',
 ];
-
-export function manifestFor(installationId: string): EdgeManifest {
-  return {
-    contractVersion: CONTRACT_VERSION,
-    installationId,
-    generationId: GENERATION.current,
-    approvedPrefixes: [APPROVED_PREFIX],
-    pathHashes: [sha256Hex(HASH_APPROVED_PATH)],
-    ttlSeconds: MANIFEST_TTL_SECONDS,
-    staleWindowSeconds: 0,
-    classifiedAgentOptIn: [],
-    operatorDirectoryVersion: 'conformance-1',
-  };
-}
-
-export function representationBody({
-  path,
-  installationId,
-  generationId,
-}: RepresentationIdentity): string {
-  return `# ${path}\n\nRepresentation for ${installationId}, ${generationId}.\n`;
-}
 
 export function sha256Hex(text: string): string {
   return createHash('sha256').update(text).digest('hex');

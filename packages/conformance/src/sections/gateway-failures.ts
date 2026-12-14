@@ -7,11 +7,12 @@ import {
 } from '../contract.js';
 import {
   PAGE,
-  manifestFailurePage,
-  representationFailurePage,
   PROBE_NONCE,
   SLOW_TEST_TIMEOUT_MS,
   WARM_UP_PATH,
+  sha256Hex,
+  manifestFailurePage,
+  representationFailurePage,
 } from '../defaults.js';
 import { GatewayFault } from '../enums/gateway-fault.enum.js';
 import { waitForManifestExpiry } from '../manifest-expiry.js';
@@ -65,7 +66,9 @@ export function describeGatewayFailures({
 
         await checks.passesThrough([markdownRequest(page)], ADDED_LINK);
 
-        expect(gatewayServer.representationPathsAsked()).toContain(page);
+        expect(gatewayServer.representationHashesAsked()).toContain(
+          sha256Hex(page),
+        );
       },
       SLOW_TEST_TIMEOUT_MS,
     );
@@ -140,7 +143,17 @@ export function describeGatewayFailures({
     });
   });
 
-  describe('revoked credential', () => {
+  describe('revoked key', () => {
+    it('keeps serving markdown after the probe route answers 401, because any visitor can call the probe path', async () => {
+      gateway.fail(GatewayFault.ProbeRejected);
+
+      await checks.passesThrough([
+        htmlRequest(`${SITE_PROBE_PREFIX}${PROBE_NONCE}`),
+      ]);
+
+      await checks.servesMarkdownAt(PAGE.afterProbe);
+    });
+
     it('passes everything through after a 401, cached representations and the Link alternate included', async () => {
       await failAfterManifestLoaded(GatewayFault.Revoked);
       await adapter.send(markdownRequest(PAGE.afterRevocation));
@@ -150,8 +163,8 @@ export function describeGatewayFailures({
         htmlRequest(WARM_UP_PATH),
       ]);
 
-      expect(gatewayServer.representationPathsAsked()).toContain(
-        PAGE.afterRevocation,
+      expect(gatewayServer.representationHashesAsked()).toContain(
+        sha256Hex(PAGE.afterRevocation),
       );
     });
   });

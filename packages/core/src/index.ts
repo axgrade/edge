@@ -1,4 +1,4 @@
-export { type EdgeManifest } from './contract.js';
+export { type EdgeManifest, type StepAsideSignal } from './contract.js';
 export {
   EDGE_MANIFEST_CONTRACT,
   SUPPORTED_CONTRACT_MAJOR,

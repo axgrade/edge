@@ -1,6 +1,6 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { DEFAULTS } from '../src/defaults.js';
-import { MANIFEST_PATH, REPRESENTATION_PATH } from './support/fake-gateway.js';
+import { MANIFEST_PATH, REPRESENTATIONS_PATH } from './support/fake-gateway.js';
 import {
   createHarness,
   expectOriginAnswer,
@@ -34,7 +34,7 @@ describe('representation failures fall back to the origin', () => {
   it('falls back when the gateway answers 5xx, and never answers 503 itself', async () => {
     const gateway = servingGateway();
 
-    gateway.answerWithStatus(REPRESENTATION_PATH, 503);
+    gateway.answerWithStatus(REPRESENTATIONS_PATH, 503);
     const harness = createHarness(gateway);
 
     const response = await harness.serve(startRequest());
@@ -46,7 +46,7 @@ describe('representation failures fall back to the origin', () => {
   it('falls back when the gateway answers 404', async () => {
     const gateway = servingGateway();
 
-    gateway.answerWithStatus(REPRESENTATION_PATH, 404);
+    gateway.answerWithStatus(REPRESENTATIONS_PATH, 404);
     const harness = createHarness(gateway);
 
     const response = await harness.serve(startRequest());
@@ -70,7 +70,7 @@ describe('representation failures fall back to the origin', () => {
       timeouts.mockRestore();
     });
 
-    gateway.answerSlowly(REPRESENTATION_PATH);
+    gateway.answerSlowly(REPRESENTATIONS_PATH);
     const harness = createHarness(gateway);
 
     const response = await harness.serve(startRequest());
@@ -162,7 +162,7 @@ describe('revoked credential', () => {
     const harness = createHarness(gateway);
 
     await harness.serve(markdownRequest('/docs/a'));
-    gateway.answerWithStatus(REPRESENTATION_PATH, 401);
+    gateway.answerWithStatus(REPRESENTATIONS_PATH, 401);
     await harness.serve(markdownRequest('/docs/b'));
     gateway.serveRepresentation(MARKDOWN, manifest);
 

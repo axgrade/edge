@@ -10,7 +10,7 @@ The core never imports a runtime API, and nothing in this repository imports AxG
 
 ## The manifest
 
-Each installation has one credential, scoped to one site host and its approved path prefixes. With it the adapter downloads the manifest:
+Each installation has one edge key (`axge_<32 hex>_<base64url>`, opaque to the adapter), scoped to one site host and its approved path prefixes. With it the adapter downloads the manifest from `GET /v1/edge/manifest`:
 
 | Field                              | Meaning                                                                                |
 | ---------------------------------- | -------------------------------------------------------------------------------------- |
@@ -20,8 +20,11 @@ Each installation has one credential, scoped to one site host and its approved p
 | `ttlSeconds`, `staleWindowSeconds` | how long the manifest is fresh, and how long a stale copy may be used while refreshing |
 | `classifiedAgentOptIn`             | which classified agent kinds receive markdown without asking for it (off by default)   |
 | `operatorDirectoryVersion`         | which version of the verified agent operator directory to use                          |
+| `mcpUrl`                           | the hosted MCP URL of the business                                                     |
+| `files`                            | discovery files to serve on the site: `{ path, url, contentType }`                     |
+| `stepAside`                        | `{ quotaExhausted, renewsAt }`: whether the agent answers quota is used up (ADR-380)   |
 
-A manifest that is missing, invalid or older than `ttlSeconds + staleWindowSeconds` means pass-through for every request.
+A manifest that is missing, invalid or older than `ttlSeconds + staleWindowSeconds` means pass-through for every request. The adapter sends `If-None-Match` with the last `ETag`; a `304` keeps the manifest and resets its age.
 
 ## Request handling
 
@@ -29,11 +32,17 @@ A manifest that is missing, invalid or older than `ttlSeconds + staleWindowSecon
 request ─▶ GET/HEAD? ─no──────────────────────────────────────────▶ origin
               │yes
               ▼
+         discovery file of the manifest? ─yes─▶ origin, or ours when the origin answers 404
+              │no
+              ▼
          approved path? ─no──────────────────────────────────────▶ origin
               │yes
               ▼
          asks for markdown (Accept or .md twin)? ─no─▶ origin + Link alternate header
               │yes
+              ▼
+         quota used up (step-aside)? ─yes────────────────────────▶ origin
+              │no
               ▼
          representation from cache or gateway ─any failure──────▶ origin
               │ok
@@ -43,9 +52,24 @@ request ─▶ GET/HEAD? ─no────────────────�
 
 Markdown responses carry `Content-Type: text/markdown; charset=utf-8`, `Cache-Control: private, max-age=300`, `Vary: Accept`, a canonical `Link` to the HTML page and `X-AxGrade-Generation`.
 
+## Discovery files
+
+The adapter serves each entry of `files` at its `path` on the site (for example `/llms.txt`, `/agents.md`, `/.well-known/mcp/server-card.json` or `/.well-known/ucp`). It asks the origin first: the origin's own file always wins, and the adapter's file replaces only a `404`. The file comes from the entry's `url`, an absolute public URL the backend builds from its own public base, fetched without the edge key, with a short timeout, and served with the entry's `contentType`; it is cached per content generation. The adapter knows no backend route or host for these files. Any failure answers the origin's response.
+
+## Step-aside when the quota is used up
+
+Agent answers count on the site's monthly quota (ADR-380). The manifest's `stepAside` and every telemetry receipt carry `{ quotaExhausted, renewsAt }`. While the quota is exhausted the adapter serves no markdown: agent requests go to the origin and are still counted. The Link alternate header and the discovery files are not agent answers and keep being served. The state lasts until `renewsAt` passes, or until a later receipt or manifest lifts it; a null `renewsAt` lasts until such a signal.
+
 ## Calls to the gateway
 
-Every call carries the installation credential and `X-AxGrade-Edge: <runtime>/<semver>+<sha256>`, so AxGrade knows the exact build running and can turn representation off for versions below a supported minimum. Nothing from the visitor's request is forwarded. Timeouts are short; any error, timeout or non-200 answer means pass-through. A `401` means the credential was revoked.
+| Call                                                            | Used for                                                       |
+| --------------------------------------------------------------- | -------------------------------------------------------------- |
+| `GET /v1/edge/manifest`                                         | the manifest, revalidated with `If-None-Match`                 |
+| `GET /v1/edge/representations/<pathHash>?host=&format=markdown` | the markdown of an approved path                               |
+| `GET /v1/edge/probe/<nonce>?host=`                              | installation verification                                      |
+| `POST /v1/edge/agent-visits`                                    | the telemetry batch; its receipt carries the step-aside signal |
+
+Every call carries `Authorization: Bearer <edge key>` and `X-AxGrade-Edge: <runtime>/<semver>+<sha256>`, so AxGrade knows the exact build running and can turn representation off for versions below a supported minimum. Nothing from the visitor's request is forwarded. Timeouts are short; any error, timeout or non-2xx answer means pass-through. A `401` on the manifest or a representation means the key was revoked; a `401` on the probe does not, because any visitor can call the probe path.
 
 ## Caching
 
@@ -57,11 +81,15 @@ Where code runs, the adapter verifies [Web Bot Auth](https://datatracker.ietf.or
 
 ## Installation verification
 
-AxGrade requests `https://<your-host>/_axgrade/probe/<nonce>` on your production hostname. The adapter forwards it to the gateway with its credential; representation is turned on only after the gateway receives that nonce, from that credential, for that host, within 10 seconds.
+AxGrade requests `https://<your-host>/_axgrade/probe/<nonce>` on your production hostname. The adapter forwards it to the gateway with its edge key; representation is turned on only after the gateway receives that nonce, from that key, for that host, within 10 seconds.
 
 ## Telemetry
 
-Adapters count `agent.visit` per minute by path hash, agent class and level, format and outcome, in a bounded buffer, and send the aggregates after the response has been delivered. A failed send is dropped. No raw IP address and no raw User-Agent leave the adapter.
+Adapters count `agent.visit` per minute by path template, agent class, representation (`markdown`, `origin` or `file`) and response status, in a bounded buffer, and post the aggregates after the response has been delivered: `{ adapterVersion, events: [{ eventId, occurredAt, payload }] }`, at most 500 events per batch. The payload is the collector's: `class`, `confidence`, `pathTemplate`, `representation`, `status`, `bytes`, `count` and `windowSeconds` (60).
+
+The path template is the normalised path of an approved public page or discovery file: a segment of digits becomes `:n`, a UUID or 16 or more hex characters becomes `:id`, with no query, no fragment and no trailing slash, a `.md` twin reported as its HTML path, at most 512 characters. Visitors who ask for markdown without declaring an agent are counted as class `other` with confidence `declared`, because the request itself declares agent intent.
+
+Agent answers are billed at ingest, so a batch that fails with a network error, a timeout, a `429` or a `5xx` is resent once, with the same `eventId`s, next to the next flush; the backend dedupes an event it already received. `Retry-After` delays that flush. Another `4xx`, or a second failure, drops the events. No raw IP address, query or User-Agent leaves the adapter.
 
 ## Runtime-specific limits
 

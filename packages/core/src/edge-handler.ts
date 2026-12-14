@@ -1,19 +1,24 @@
-import { ANSWERED_METHODS } from './contract.js';
-import { type EdgeDecision, passThrough, responseFor } from './decision.js';
-import { DecisionKind } from './enums/decision-kind.enum.js';
+import { ANSWERED_METHODS, type EdgeManifest } from './contract.js';
+import {
+  alternateFor,
+  type EdgeDecision,
+  passThrough,
+  responseFor,
+} from './decision.js';
+import { type DiscoveryResponder } from './discovery-responder.js';
 import { PassThroughReason } from './enums/pass-through-reason.enum.js';
 import { RepresentationFormat } from './enums/representation-format.enum.js';
-import { VisitOutcome } from './enums/visit-outcome.enum.js';
 import { type ManifestStore } from './manifest-store.js';
 import { type MarkdownResponder } from './markdown-responder.js';
 import { type EdgeContext } from './ports.js';
 import { type ProbeResponder } from './probe-responder.js';
 import { type VisitTelemetry } from './visit-telemetry.js';
-import { negotiate, type Negotiation } from './web/negotiate.js';
+import { negotiate } from './web/negotiate.js';
 
 export interface EdgeHandlerDeps {
   manifests: ManifestStore;
   probe: ProbeResponder;
+  discovery: DiscoveryResponder;
   markdown: MarkdownResponder;
   telemetry: VisitTelemetry;
 }
@@ -37,7 +42,11 @@ export class EdgeHandler {
 
     const response = await responseFor(decision, { request, context });
 
-    this.deps.telemetry.flushAfter(context);
+    this.deps.telemetry.afterResponse({
+      visit: decision.visit,
+      status: response.status,
+      context,
+    });
 
     return response;
   }
@@ -58,6 +67,18 @@ export class EdgeHandler {
       return passThrough(PassThroughReason.NoManifest);
     }
 
+    const file = await this.deps.discovery.answer(request, {
+      manifest,
+      context,
+    });
+
+    return file ?? this.pageAnswer(request, manifest);
+  }
+
+  private async pageAnswer(
+    request: Request,
+    manifest: EdgeManifest,
+  ): Promise<EdgeDecision> {
     const negotiation = await negotiate(request, manifest);
 
     if (negotiation === undefined) {
@@ -65,13 +86,7 @@ export class EdgeHandler {
     }
 
     return negotiation.format === RepresentationFormat.Html
-      ? this.alternate(negotiation)
+      ? alternateFor(negotiation)
       : this.deps.markdown.answer(request, { manifest, negotiation });
-  }
-
-  private alternate(negotiation: Negotiation): EdgeDecision {
-    this.deps.telemetry.record(negotiation, VisitOutcome.Served);
-
-    return { kind: DecisionKind.Alternate, htmlPath: negotiation.htmlPath };
   }
 }

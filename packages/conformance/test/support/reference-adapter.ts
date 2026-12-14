@@ -8,10 +8,15 @@ import {
   SITE_PROBE_PREFIX,
   TWIN_SUFFIX,
 } from '../../src/contract.js';
-import { type EdgeManifest } from '../../src/defaults.js';
+import { sha256Hex } from '../../src/defaults.js';
 import { HttpMethod } from '../../src/enums/http-method.enum.js';
+import {
+  type DiscoveryFileEntry,
+  type EdgeManifest,
+} from '../../src/gateway-types.js';
 import { type AdapterEnvironment, type EdgeAdapter } from '../../src/index.js';
 import { forwardToOrigin } from './origin-forward.js';
+import { discoveryFileAt } from './reference-discovery.js';
 import {
   htmlPathOf,
   isApproved,
@@ -19,24 +24,44 @@ import {
   prefersMarkdown,
   withAlternateLink,
 } from './reference-http.js';
-import { parseManifest } from './reference-manifest.js';
+import { isQuotaExhausted, parseManifest } from './reference-manifest.js';
 import { ReferenceTelemetry } from './reference-telemetry.js';
+
+interface GatewayOptions {
+  body?: string;
+  timeoutMs?: number;
+  isPublic?: boolean;
+  etag?: string | null | undefined;
+}
 
 interface CachedManifest {
   manifest: EdgeManifest;
   fetchedAt: number;
+  etag: string | null;
 }
 
 // Constraint: test-only adapter proving the suite can be passed; the real decisions live in the core.
 const GATEWAY_TIMEOUT_MS = 300;
+// Constraint: a telemetry batch may be held by the suite until it releases it.
+const TELEMETRY_TIMEOUT_MS = 10_000;
 const READ_METHODS = new Set<string>([HttpMethod.Get, HttpMethod.Head]);
 const EDGE_BUILD = `conformance-reference/0.0.0+${'0'.repeat(64)}`;
 
 export class ReferenceAdapter implements EdgeAdapter {
   private cached: CachedManifest | undefined;
+  private isExhausted = false;
   private readonly representations = new Map<string, string>();
   private readonly telemetry = new ReferenceTelemetry({
-    send: (body) => this.callGateway(GATEWAY_PATH.telemetry, body),
+    adapterVersion: EDGE_BUILD,
+    send: async (body) => {
+      const answer = await this.callGateway(GATEWAY_PATH.telemetry, {
+        body,
+        timeoutMs: TELEMETRY_TIMEOUT_MS,
+      });
+
+      this.isExhausted ||=
+        answer?.ok === true && isQuotaExhausted(await answer.text());
+    },
   });
 
   constructor(private readonly environment: AdapterEnvironment) {}
@@ -49,35 +74,79 @@ export class ReferenceAdapter implements EdgeAdapter {
     }
 
     const manifest = await this.manifestFor(request.method);
-    const isTwin = url.pathname.endsWith(TWIN_SUFFIX);
-    const path = htmlPathOf(url.pathname);
+    const file = manifest && discoveryFileAt(manifest, url.pathname);
 
-    if (manifest === undefined || !isApproved(manifest, path)) {
+    if (file !== undefined) {
+      return this.discoveryFile(request, file);
+    }
+
+    return manifest === undefined
+      ? this.passThrough(request)
+      : this.page(request, manifest);
+  }
+
+  private async page(
+    request: Request,
+    manifest: EdgeManifest,
+  ): Promise<Response> {
+    const { pathname } = new URL(request.url);
+    const isTwin = pathname.endsWith(TWIN_SUFFIX);
+    const path = htmlPathOf(pathname);
+
+    if (!isApproved(manifest, path)) {
       return this.passThrough(request);
     }
 
-    const wantsMarkdown = isTwin || prefersMarkdown(request.headers);
-
-    const markdown = wantsMarkdown
-      ? await this.representation(manifest, url)
-      : undefined;
-
-    if (wantsMarkdown) {
-      await this.telemetry.record(path);
-    }
-
-    if (markdown !== undefined) {
-      return markdownResponse(request, {
-        markdown,
-        generationId: manifest.generationId,
-      });
+    if (isTwin || prefersMarkdown(request.headers)) {
+      return this.markdownPage(request, manifest);
     }
 
     const origin = await this.passThrough(request);
 
-    return isTwin || this.cached === undefined
-      ? origin
-      : withAlternateLink(origin, path);
+    return this.cached === undefined ? origin : withAlternateLink(origin, path);
+  }
+
+  private async markdownPage(
+    request: Request,
+    manifest: EdgeManifest,
+  ): Promise<Response> {
+    const url = new URL(request.url);
+    const path = htmlPathOf(url.pathname);
+    const isStepAside = this.isExhausted || manifest.stepAside.quotaExhausted;
+
+    const markdown = isStepAside
+      ? undefined
+      : await this.representation(manifest, url);
+
+    this.telemetry.record(path, markdown === undefined ? 'origin' : 'markdown');
+
+    return markdown === undefined
+      ? this.passThrough(request)
+      : markdownResponse(request, {
+          markdown,
+          generationId: manifest.generationId,
+        });
+  }
+
+  private async discoveryFile(
+    request: Request,
+    { url, contentType }: DiscoveryFileEntry,
+  ): Promise<Response> {
+    const origin = await this.passThrough(request);
+
+    if (origin.status !== 404) {
+      return origin;
+    }
+
+    const answer = await this.callGateway(url, { isPublic: true });
+
+    if (answer?.status !== 200) {
+      return origin;
+    }
+
+    return new Response(await answer.text(), {
+      headers: { [HEADER.contentType]: contentType },
+    });
   }
 
   private async probe(request: Request, url: URL): Promise<Response> {
@@ -100,21 +169,38 @@ export class ReferenceAdapter implements EdgeAdapter {
       return undefined;
     }
 
+    const cached = this.cached;
+
     if (
-      this.cached !== undefined &&
-      Date.now() - this.cached.fetchedAt <=
-        this.cached.manifest.ttlSeconds * 1000
+      cached !== undefined &&
+      Date.now() - cached.fetchedAt <= cached.manifest.ttlSeconds * 1000
     ) {
-      return this.cached.manifest;
+      return cached.manifest;
     }
 
-    const answer = await this.callGateway(GATEWAY_PATH.manifest);
+    return this.refreshManifest(cached);
+  }
+
+  private async refreshManifest(
+    cached: CachedManifest | undefined,
+  ): Promise<EdgeManifest | undefined> {
+    const answer = await this.callGateway(GATEWAY_PATH.manifest, {
+      etag: cached?.etag,
+    });
+
+    if (answer?.status === 304 && cached !== undefined) {
+      this.cached = { ...cached, fetchedAt: Date.now() };
+
+      return cached.manifest;
+    }
 
     const manifest = answer?.ok
       ? parseManifest(await answer.text())
       : undefined;
 
-    this.cached = manifest && { manifest, fetchedAt: Date.now() };
+    const etag = answer?.headers.get(HEADER.etag) ?? null;
+
+    this.cached = manifest && { manifest, fetchedAt: Date.now(), etag };
 
     return manifest;
   }
@@ -134,14 +220,13 @@ export class ReferenceAdapter implements EdgeAdapter {
 
     const query = new URLSearchParams({
       [GATEWAY_QUERY.host]: url.host,
-      [GATEWAY_QUERY.path]: path,
       [GATEWAY_QUERY.format]: MARKDOWN_FORMAT,
     });
 
     const answer = this.representations.has(key)
       ? undefined
       : await this.callGateway(
-          `${GATEWAY_PATH.representation}?${query.toString()}`,
+          `${GATEWAY_PATH.representations}${sha256Hex(path)}?${query.toString()}`,
         );
 
     const isOwn =
@@ -158,21 +243,33 @@ export class ReferenceAdapter implements EdgeAdapter {
 
   private async callGateway(
     path: string,
-    body?: string,
+    {
+      body,
+      isPublic,
+      etag,
+      timeoutMs = GATEWAY_TIMEOUT_MS,
+    }: GatewayOptions = {},
   ): Promise<Response | undefined> {
+    const headers = new Headers({ [HEADER.edge]: EDGE_BUILD });
+
+    if (isPublic !== true) {
+      headers.set(HEADER.authorization, authorizationFor(this.environment.key));
+    }
+
+    if (etag) {
+      headers.set(HEADER.ifNoneMatch, etag);
+    }
+
     try {
       const answer = await fetch(new URL(path, this.environment.gatewayUrl), {
         method: body === undefined ? HttpMethod.Get : HttpMethod.Post,
         body: body ?? null,
-        headers: {
-          [HEADER.authorization]: authorizationFor(this.environment.credential),
-          [HEADER.edge]: EDGE_BUILD,
-        },
-        signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS),
+        headers,
+        signal: AbortSignal.timeout(timeoutMs),
       });
 
-      if (answer.status === 401) {
-        // Constraint: a revoked credential passes everything through until a manifest refresh succeeds.
+      // Constraint: a revoked key passes everything through until a manifest refresh succeeds; the probe never revokes.
+      if (answer.status === 401 && !path.startsWith(GATEWAY_PATH.probe)) {
         this.cached = undefined;
       }
 

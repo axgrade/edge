@@ -9,6 +9,8 @@ export const HEADER = {
   contentType: 'content-type',
   cookie: 'cookie',
   edge: 'x-axgrade-edge',
+  etag: 'etag',
+  ifNoneMatch: 'if-none-match',
   forwardedFor: 'x-forwarded-for',
   generation: 'x-axgrade-generation',
   installation: 'x-axgrade-installation',
@@ -45,26 +47,65 @@ export const TWIN_SUFFIX = '.md';
 
 export const GATEWAY_PATH = {
   manifest: '/v1/edge/manifest',
-  representation: '/v1/edge/representation',
+  representations: '/v1/edge/representations/',
   probe: '/v1/edge/probe/',
-  telemetry: '/v1/edge/telemetry',
+  telemetry: '/v1/edge/agent-visits',
+  agentSurface: '/v1/agent-surface/',
+  ucp: '/v1/ucp/',
 } as const;
 export const GATEWAY_QUERY = {
   host: 'host',
-  path: 'path',
   format: 'format',
 } as const;
+
+// Constraint: the backend's DISCOVERY_FILE_FORMATS: file name, public path and content type.
+export const DISCOVERY_FILE = {
+  llmsTxt: {
+    fileName: 'llms.txt',
+    path: '/llms.txt',
+    contentType: 'text/plain; charset=utf-8',
+  },
+  mcpServerCard: {
+    fileName: 'mcp-server-card.json',
+    path: '/.well-known/mcp/server-card.json',
+    contentType: 'application/json; charset=utf-8',
+  },
+  agentCard: {
+    fileName: 'agent-card.json',
+    path: '/.well-known/agent-card.json',
+    contentType: 'application/json; charset=utf-8',
+  },
+} as const;
+export const UCP_PATH = '/.well-known/ucp';
+
+// Constraint: edge-agent-visit-batch.schema.ts and agentVisitPayloadV1Schema of the backend collector.
+export const TELEMETRY_LIMITS = {
+  maxBatchEvents: 500,
+  maxEventIdLength: 83,
+} as const;
+export const PATH_TEMPLATE_SYNTAX = /^\/[^\s?#]{0,511}$/;
+export const VISIT_REPRESENTATIONS = ['markdown', 'origin', 'file'];
+export const VISIT_WINDOW_SECONDS = 60;
+// Constraint: occurredAt is the ISO datetime of the minute the visits were counted in.
+export const ISO_MINUTE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00(?:\.000)?Z$/;
 export const MARKDOWN_FORMAT = 'markdown';
 export const PROBE_CACHE_CONTROL = 'no-store';
 export const SITE_PROBE_PREFIX = '/_axgrade/probe/';
 
-export const CREDENTIAL_SCHEME = 'Bearer';
+export const KEY_SCHEME = 'Bearer';
 // Constraint: ADR-287 — `<runtime>/<semver>+<sha256>` on every gateway call.
 export const EDGE_HEADER_VALUE =
   /^[a-z0-9-]+\/\d+\.\d+\.\d+(?:-[0-9a-z.-]+)?\+[0-9a-f]{64}$/;
 
-export function authorizationFor(credential: string): string {
-  return `${CREDENTIAL_SCHEME} ${credential}`;
+export function authorizationFor(key: string): string {
+  return `${KEY_SCHEME} ${key}`;
+}
+
+export function isPublicRoute({ pathname }: URL): boolean {
+  return (
+    pathname.startsWith(GATEWAY_PATH.agentSurface) ||
+    pathname.startsWith(GATEWAY_PATH.ucp)
+  );
 }
 
 export function canonicalLink(url: string): string {
@@ -78,3 +119,39 @@ export function alternateLink(path: string): string {
 export function markdownTwinOf(path: string): string {
   return `${path}${TWIN_SUFFIX}`;
 }
+
+// Constraint: the wire field names of the manifest, the receipt and the telemetry batch the suite reads.
+export const WIRE_FIELD = {
+  class: 'class',
+  operator: 'operator',
+  agent: 'agent',
+  confidence: 'confidence',
+  pathTemplate: 'pathTemplate',
+  representation: 'representation',
+  status: 'status',
+  bytes: 'bytes',
+  count: 'count',
+  windowSeconds: 'windowSeconds',
+  eventId: 'eventId',
+  occurredAt: 'occurredAt',
+  payload: 'payload',
+  adapterVersion: 'adapterVersion',
+  events: 'events',
+  quotaExhausted: 'quotaExhausted',
+  renewsAt: 'renewsAt',
+  path: 'path',
+  url: 'url',
+  contentType: 'contentType',
+  contractVersion: 'contractVersion',
+  installationId: 'installationId',
+  generationId: 'generationId',
+  approvedPrefixes: 'approvedPrefixes',
+  pathHashes: 'pathHashes',
+  ttlSeconds: 'ttlSeconds',
+  staleWindowSeconds: 'staleWindowSeconds',
+  classifiedAgentOptIn: 'classifiedAgentOptIn',
+  operatorDirectoryVersion: 'operatorDirectoryVersion',
+  mcpUrl: 'mcpUrl',
+  files: 'files',
+  stepAside: 'stepAside',
+} as const;

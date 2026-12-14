@@ -32,8 +32,64 @@ const contracts = only(readabilityRules, 'edge/named-object-contracts');
 const params = only(readabilityRules, 'max-params');
 const rule = (rules, name) => only(rules, name);
 const TEST_FILE = 'fixture.test.ts';
+const narrowing = only(readabilityRules, 'edge/no-hand-rolled-narrowing');
 
 const fixtures = [
+  fixture(
+    'an unknown value is not narrowed with a negative typeof/null chain',
+    narrowing,
+    "function read(batch: unknown) { if (typeof batch !== 'object' || batch === null) { throw new Error('no'); } return batch; }",
+    1,
+  ),
+  fixture(
+    'an unknown value is not narrowed with a positive typeof/null chain, in either order',
+    narrowing,
+    "const a = (x: unknown) => typeof x === 'object' && x !== null && 'events' in x; const b = (y: unknown) => y !== null && typeof y === 'object';",
+    2,
+  ),
+  fixture(
+    'a primitive typeof check and a lone null check are not narrowing chains',
+    narrowing,
+    "const text = (x: unknown) => (typeof x === 'string' ? x : undefined); const isNone = (y: unknown) => y === null || y === undefined;",
+  ),
+  fixture(
+    'checks on two different values are not a narrowing chain',
+    narrowing,
+    "const both = (x: unknown, y: unknown) => typeof x === 'object' && y !== null;",
+  ),
+  {
+    ...fixture(
+      'the parse-json boundary may narrow an unknown value',
+      narrowing,
+      "export const isObject = (x: unknown) => typeof x === 'object' && x !== null;",
+    ),
+    filename: 'packages/core/src/web/parse-json.ts',
+  },
+  {
+    ...fixture(
+      'the conformance wire readers may narrow an unknown value',
+      narrowing,
+      "export const isObject = (x: unknown) => typeof x !== 'object' || x === null;",
+    ),
+    filename: 'packages/conformance/src/wire-readers.ts',
+  },
+  {
+    ...fixture(
+      'a file elsewhere named like a boundary is not exempt',
+      narrowing,
+      "export const isObject = (x: unknown) => typeof x !== 'object' || x === null;",
+    ),
+    filename: 'packages/node/src/parse-json.ts',
+    failures: 1,
+  },
+  {
+    ...fixture(
+      'the portOf helper may narrow a server address',
+      narrowing,
+      "export const hasPort = (address: unknown) => typeof address !== 'object' || address === null;",
+    ),
+    filename: 'packages/conformance/src/server-port.ts',
+  },
   fixture(
     'core may not import a Node builtin',
     runtimeNeutralRules,

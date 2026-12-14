@@ -4,7 +4,7 @@ import { RepresentationFormat } from '../enums/representation-format.enum.js';
 import { prefersMarkdown } from './accept.js';
 import { type AgentClassification, classifyAgent } from './classify-agent.js';
 import { headerText } from './headers.js';
-import { hashPath, isUnderPrefix, requestPathOf } from './request-path.js';
+import { sha256Hex, isUnderPrefix, requestPathOf } from './request-path.js';
 
 export interface Negotiation {
   htmlPath: string;
@@ -18,7 +18,7 @@ export async function negotiate(
   manifest: EdgeManifest,
 ): Promise<Negotiation | undefined> {
   const { htmlPath, isMarkdownTwin } = requestPathOf(new URL(request.url));
-  const pathHash = await hashPath(htmlPath);
+  const pathHash = await sha256Hex(htmlPath);
 
   const isApproved =
     manifest.pathHashes.includes(pathHash) ||

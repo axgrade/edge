@@ -1,23 +1,22 @@
 import { CONTRACT_VERSION } from '../../src/contract.js';
-import { type EdgeManifest } from '../../src/defaults.js';
+import { type EdgeManifest } from '../../src/gateway-types.js';
+import { manifestOf, receiptOf } from '../../src/wire-shapes.js';
 
-export function parseManifest(text: string): EdgeManifest | undefined {
+export function parseManifest(body: string): EdgeManifest | undefined {
+  // Constraint: an invalid manifest or an unknown contract passes everything through.
   try {
-    const manifest: unknown = JSON.parse(text);
+    const manifest = manifestOf({ body });
 
-    return isManifest(manifest) ? manifest : undefined;
+    return manifest.contractVersion === CONTRACT_VERSION ? manifest : undefined;
   } catch {
     return undefined;
   }
 }
 
-function isManifest(candidate: unknown): candidate is EdgeManifest {
-  return (
-    typeof candidate === 'object' &&
-    candidate !== null &&
-    'contractVersion' in candidate &&
-    candidate.contractVersion === CONTRACT_VERSION &&
-    'approvedPrefixes' in candidate &&
-    Array.isArray(candidate.approvedPrefixes)
-  );
+export function isQuotaExhausted(body: string): boolean {
+  try {
+    return receiptOf({ body }).quotaExhausted;
+  } catch {
+    return false;
+  }
 }

@@ -99,6 +99,17 @@ export const readabilityRules = {
   'sonarjs/no-duplicate-string': ['error', { threshold: 3 }],
   'security/detect-non-literal-regexp': 'error',
   'edge/named-object-contracts': 'error',
+  // Constraint: the boundary readers and portOf are the only places an unknown value is narrowed to an object.
+  'edge/no-hand-rolled-narrowing': [
+    'error',
+    {
+      boundaries: [
+        'core/src/web/parse-json.ts',
+        'conformance/src/wire-readers.ts',
+        'conformance/src/server-port.ts',
+      ],
+    },
+  ],
   'no-param-reassign': ['error', { props: true }],
   'max-classes-per-file': ['error', 1],
   '@typescript-eslint/prefer-readonly': 'error',

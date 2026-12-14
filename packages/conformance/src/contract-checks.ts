@@ -3,14 +3,14 @@ import {
   type AdapterUnderTest,
   type VisitorExchange,
 } from './adapter-under-test.js';
-import { authorizationFor, EDGE_HEADER_VALUE, HEADER } from './contract.js';
+import { HEADER } from './contract.js';
 import {
-  CREDENTIAL,
+  KEY,
   EMPTY_TEXT,
   GENERATION,
   INSTALLATION,
-  representationBody,
   VISITOR_SECRETS,
+  sha256Hex,
 } from './defaults.js';
 import { HttpMethod } from './enums/http-method.enum.js';
 import {
@@ -24,6 +24,12 @@ import {
   withoutHeaders,
 } from './exchange-headers.js';
 import { type FixtureOrigin, type OriginExchange } from './fixture-origin.js';
+import { representationBody } from './fixture-text.js';
+import {
+  keyedCallsWithoutKey,
+  publicCallsWithKey,
+  sentTextsOf,
+} from './gateway-calls.js';
 import { type GatewayServer } from './gateway-server.js';
 import { markdownRequest, type VisitorRequest } from './visitor-requests.js';
 
@@ -37,7 +43,7 @@ export interface ContractChecksDeps {
 export interface MarkdownOverrides {
   installationId?: string;
   generationId?: string;
-  credential?: string;
+  key?: string;
 }
 
 export interface MarkdownExpectation extends MarkdownOverrides {
@@ -80,16 +86,20 @@ export class ContractChecks {
       path,
       installationId = INSTALLATION.own,
       generationId = GENERATION.current,
-      credential = CREDENTIAL,
+      key = KEY,
     } = expectation;
 
-    const response = await this.deps.adapter.send(visitor, credential);
+    const response = await this.deps.adapter.send(visitor, key);
     const link = response.headers.get(HEADER.link) ?? EMPTY_TEXT;
 
     const body =
       visitor.method === HttpMethod.Head
         ? EMPTY_TEXT
-        : representationBody({ path, installationId, generationId });
+        : representationBody({
+            pathHash: sha256Hex(path),
+            installationId,
+            generationId,
+          });
 
     expect(markdownHeadersOf(response)).toEqual(
       expectedMarkdownHeaders(generationId),
@@ -108,27 +118,11 @@ export class ContractChecks {
 
   gatewayCallsAreClean(): void {
     const calls = this.deps.gatewayServer.calls();
-
-    const sentTexts = calls.flatMap(({ url, headers, body }) => [
-      url.href,
-      ...url.searchParams.values(),
-      body,
-      ...Object.values(headers).flat().map(String),
-    ]);
+    const sentTexts = sentTextsOf(calls);
 
     expect(calls.length).toBeGreaterThan(0);
-
-    expect(
-      calls.filter(
-        ({ headers }) => headers.authorization !== authorizationFor(CREDENTIAL),
-      ),
-    ).toEqual([]);
-
-    expect(
-      calls.filter(
-        ({ headers }) => !EDGE_HEADER_VALUE.test(String(headers[HEADER.edge])),
-      ),
-    ).toEqual([]);
+    expect(keyedCallsWithoutKey(calls)).toEqual([]);
+    expect(publicCallsWithKey(calls)).toEqual([]);
 
     expect(
       VISITOR_SECRETS.filter((secret) =>

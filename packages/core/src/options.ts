@@ -1,10 +1,12 @@
+import { DEFAULT_GATEWAY_URL } from './contract.js';
 import { DEFAULTS } from './defaults.js';
 import { type Clock, type RepresentationCache } from './ports.js';
+import { trustedUrlOf } from './web/gateway-input.js';
 import { withoutTrailingSlashes } from './web/request-path.js';
 
 export interface EdgeHandlerOptions {
-  gatewayUrl: string;
-  credential: string;
+  key: string;
+  gatewayUrl?: string;
   runtime: string;
   version: string;
   build: string;
@@ -15,19 +17,22 @@ export interface EdgeHandlerOptions {
 
 export interface EdgeConfig extends Readonly<typeof DEFAULTS> {
   gatewayUrl: string;
-  credential: string;
+  key: string;
   edgeHeader: string;
   clock: Clock;
   fetch: typeof fetch;
 }
 
 export function resolveConfig(options: EdgeHandlerOptions): EdgeConfig {
-  const { gatewayUrl, credential, runtime, version, build } = options;
+  const { key, gatewayUrl, runtime, version, build } = options;
 
   return {
     ...DEFAULTS,
-    gatewayUrl: withoutTrailingSlashes(gatewayUrl),
-    credential,
+    // Constraint: a gatewayUrl that is neither https nor loopback is ignored, so the key never travels in clear.
+    gatewayUrl: withoutTrailingSlashes(
+      trustedUrlOf(gatewayUrl) ?? DEFAULT_GATEWAY_URL,
+    ),
+    key,
     // Constraint: ADR-287 §5 — X-AxGrade-Edge: <runtime>/<semver>+<sha256>.
     edgeHeader: `${runtime}/${version}+${build}`,
     clock: options.clock ?? Date,

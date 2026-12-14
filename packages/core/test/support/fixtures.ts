@@ -31,8 +31,8 @@ export interface Harness {
 
 export const SITE = 'https://shop.example';
 export const START_PATH = '/docs/start';
-export const CREDENTIAL = 'cred_secret';
-export const AUTHORIZATION = `Bearer ${CREDENTIAL}`;
+export const KEY = `axge_${'a'.repeat(32)}_c2VjcmV0`;
+export const AUTHORIZATION = `Bearer ${KEY}`;
 export const MARKDOWN = '# Docs\n\nAgent-ready page.\n';
 export const SECOND_MS = 1000;
 export const MINUTE_MS = 60 * SECOND_MS;
@@ -51,6 +51,9 @@ export function manifestFixture(
     staleWindowSeconds: 600,
     classifiedAgentOptIn: [],
     operatorDirectoryVersion: 'dir_1',
+    mcpUrl: 'https://mcp.axgrade.test/mcp/acme-shop',
+    files: [],
+    stepAside: { quotaExhausted: false, renewsAt: null },
     ...overrides,
   };
 }
@@ -65,7 +68,7 @@ export function testOptions(
 ): EdgeHandlerOptions {
   return {
     gatewayUrl: GATEWAY_URL,
-    credential: CREDENTIAL,
+    key: KEY,
     runtime: 'test',
     version: '1.2.3',
     build: 'abc123',

@@ -11,6 +11,22 @@ export interface EdgeManifest {
   staleWindowSeconds: number;
   classifiedAgentOptIn: readonly string[];
   operatorDirectoryVersion: string;
+  mcpUrl?: string | undefined;
+  files: readonly DiscoveryFileEntry[];
+  stepAside: StepAsideSignal;
+}
+
+// Constraint: the backend builds each url from its own public base; the edge serves `path` on the customer host.
+export interface DiscoveryFileEntry {
+  path: string;
+  url: string;
+  contentType: string;
+}
+
+// Constraint: ADR-380 — the quota signal, in the manifest and in every telemetry receipt.
+export interface StepAsideSignal {
+  quotaExhausted: boolean;
+  renewsAt: string | null;
 }
 
 export const HEADER = {
@@ -19,9 +35,12 @@ export const HEADER = {
   cacheControl: 'cache-control',
   contentType: 'content-type',
   edge: 'x-axgrade-edge',
+  etag: 'etag',
+  ifNoneMatch: 'if-none-match',
   generation: 'x-axgrade-generation',
   installation: 'x-axgrade-installation',
   link: 'link',
+  retryAfter: 'retry-after',
   userAgent: 'user-agent',
   vary: 'vary',
 } as const;
@@ -36,14 +55,30 @@ export const MARKDOWN_CONTENT_TYPE = 'text/markdown; charset=utf-8';
 export const MARKDOWN_CACHE_CONTROL = 'private, max-age=300';
 export const PROBE_CACHE_CONTROL = 'no-store';
 export const AUTH_SCHEME = 'Bearer';
-export const VISIT_EVENT = 'agent.visit';
+// Constraint: occurredAt is the ISO datetime of the minute the visits were counted in.
+export const ISO_MINUTE_START = ':00.000Z';
+export const VISIT_WINDOW_SECONDS = 60;
+export const AGENT_CONFIDENCE = 'declared';
 
+// Constraint: agent.visit pathTemplate — digits become :n, a UUID or 16+ hex characters :id, at most 512 characters.
+export const PATH_TEMPLATE = {
+  number: ':n',
+  identifier: ':id',
+  maxLength: 512,
+} as const;
+
+export const DEFAULT_GATEWAY_URL = 'https://edge.axgrade.info';
+
+// Constraint: one route per resource; the edge key identifies the installation.
 export const GATEWAY_PATH = {
   manifest: '/v1/edge/manifest',
-  representation: '/v1/edge/representation',
+  representations: '/v1/edge/representations/',
   probe: '/v1/edge/probe/',
-  telemetry: '/v1/edge/telemetry',
+  agentVisits: '/v1/edge/agent-visits',
 } as const;
+
+// Constraint: the collector accepts at most 500 events per batch (edge-agent-visit-batch.schema.ts).
+export const MAX_BATCH_EVENTS = 500;
 
 export const PROBE_PATH = /^\/_axgrade\/probe\/(?<nonce>[\w-]{1,128})$/;
 
@@ -73,16 +108,11 @@ export const ACCEPT_SYNTAX = {
   anyType: '*/*',
 } as const;
 
-export const MANIFEST_FIELDS = {
-  text: [
-    'contractVersion',
-    'installationId',
-    'generationId',
-    'operatorDirectoryVersion',
-  ],
-  lists: ['approvedPrefixes', 'pathHashes', 'classifiedAgentOptIn'],
-  seconds: ['ttlSeconds', 'staleWindowSeconds'],
-  contractVersion: 'contractVersion',
+export const SECURE_URL = {
+  https: 'https:',
+  http: 'http:',
+  loopbackHosts: new Set<string>(['localhost', '[::1]']),
+  loopbackIpv4: /^127(?:\.\d{1,3}){3}$/,
 } as const;
 
 // Constraint: User-Agent tokens published by each operator, matched case-insensitively.
@@ -93,7 +123,7 @@ export const DECLARED_AGENT_TOKENS: Readonly<Record<string, AgentClass>> = {
   'oai-searchbot': AgentClass.SearchCrawler,
   'claude-searchbot': AgentClass.SearchCrawler,
   perplexitybot: AgentClass.SearchCrawler,
-  'chatgpt-user': AgentClass.AssistantFetcher,
-  'claude-user': AgentClass.AssistantFetcher,
-  'perplexity-user': AgentClass.AssistantFetcher,
+  'chatgpt-user': AgentClass.AssistantUser,
+  'claude-user': AgentClass.AssistantUser,
+  'perplexity-user': AgentClass.AssistantUser,
 };

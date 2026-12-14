@@ -7,4 +7,6 @@ export enum GatewayFault {
   ManifestUnavailable = 'manifest-unavailable',
   ForeignTenant = 'foreign-tenant',
   ForeignGeneration = 'foreign-generation',
+  ProbeRejected = 'probe-rejected',
+  TelemetrySlow = 'telemetry-slow',
 }

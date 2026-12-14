@@ -11,14 +11,18 @@ import {
   SITE_PROBE_PREFIX,
 } from '../contract.js';
 import {
-  CREDENTIAL,
+  KEY,
   GUIDE_PATH,
   HASH_APPROVED_PATH,
+  INSTALLATION,
   ORIGIN_LINK,
   ORIGIN_PATH,
   PAGE,
   PROBE_NONCE,
 } from '../defaults.js';
+import { manifestFor } from '../fixture-text.js';
+import { manifestEtag } from '../gateway-answers.js';
+import { waitForManifestExpiry } from '../manifest-expiry.js';
 import {
   headRequest,
   htmlRequest,
@@ -86,7 +90,7 @@ export function describeMarkdown({
   });
 
   describe('installation probe', () => {
-    it('forwards /_axgrade/probe/<nonce> to the gateway with the installation credential and answers no-store', async () => {
+    it('forwards /_axgrade/probe/<nonce> to the gateway with the edge key and answers no-store', async () => {
       const response = await adapter.send(
         htmlRequest(`${SITE_PROBE_PREFIX}${PROBE_NONCE}`),
       );
@@ -101,7 +105,7 @@ export function describeMarkdown({
         PROBE_CACHE_CONTROL,
       );
 
-      expect(probe?.headers.authorization).toBe(authorizationFor(CREDENTIAL));
+      expect(probe?.headers.authorization).toBe(authorizationFor(KEY));
 
       expect(probe?.url.searchParams.get(GATEWAY_QUERY.host)).toBe(
         new URL(siteUrl).host,
@@ -109,8 +113,25 @@ export function describeMarkdown({
     });
   });
 
+  describe('manifest revalidation', () => {
+    it('sends If-None-Match with the last ETag once the manifest expires and keeps it on 304', async () => {
+      await checks.servesMarkdownAt(GUIDE_PATH);
+      await waitForManifestExpiry();
+
+      await checks.servesMarkdownAt(PAGE.revalidated);
+
+      const [first, second] = gatewayServer.callsTo(GATEWAY_PATH.manifest);
+
+      expect(first?.headers[HEADER.ifNoneMatch]).toBeUndefined();
+
+      expect(second?.headers[HEADER.ifNoneMatch]).toBe(
+        manifestEtag(manifestFor(INSTALLATION.own, gatewayServer.url())),
+      );
+    });
+  });
+
   describe('gateway calls', () => {
-    it('carry the installation credential and X-AxGrade-Edge on every call', async () => {
+    it('carry the edge key and X-AxGrade-Edge on every keyed call, and no key on the public routes', async () => {
       await adapter.send(markdownRequest(PAGE.calls));
 
       checks.gatewayCallsAreClean();

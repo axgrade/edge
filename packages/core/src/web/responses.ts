@@ -33,6 +33,26 @@ export function markdownResponse(input: MarkdownResponseInput): Response {
   });
 }
 
+export function bodyBytesOf(request: Request, body: string): number {
+  return request.method === HTTP_METHOD.head
+    ? 0
+    : new TextEncoder().encode(body).byteLength;
+}
+
+export interface DiscoveryFile {
+  body: string;
+  contentType: string;
+}
+
+export function discoveryResponse(
+  request: Request,
+  { body, contentType }: DiscoveryFile,
+): Response {
+  return new Response(request.method === HTTP_METHOD.head ? null : body, {
+    headers: { [HEADER.contentType]: contentType },
+  });
+}
+
 export function withAlternateLink(
   response: Response,
   htmlPath: string,
@@ -43,8 +63,11 @@ export function withAlternateLink(
     return response;
   }
 
-  // Order: origin headers may be immutable, so copy into a new Response; the body stays a stream.
-  const alternate = new Response(response.body, response);
+  // Workaround: undici cancels an unlocked body when its Response is garbage-collected; piping locks it, and it stays a stream.
+  const body = response.body?.pipeThrough(new TransformStream()) ?? null;
+
+  // Order: origin headers may be immutable, so copy into a new Response.
+  const alternate = new Response(body, response);
 
   alternate.headers.append(
     HEADER.link,

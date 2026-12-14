@@ -5,12 +5,12 @@ import {
   GENERATION,
   INSTALLATION,
   NEAR_MISS_PATHS,
-  OTHER_CREDENTIAL,
+  OTHER_KEY,
   PAGE,
-  representationFailurePage,
   PROBE_NONCE,
   SLOW_TEST_TIMEOUT_MS,
   WARM_UP_PATH,
+  representationFailurePage,
 } from '../defaults.js';
 import { GatewayFault } from '../enums/gateway-fault.enum.js';
 import { waitForManifestExpiry } from '../manifest-expiry.js';
@@ -100,7 +100,7 @@ export function describeSecurity({
 
         await checks.servesMarkdownAt(path, {
           installationId: INSTALLATION.other,
-          credential: OTHER_CREDENTIAL,
+          key: OTHER_KEY,
         });
       });
     }
@@ -108,7 +108,7 @@ export function describeSecurity({
     it('matches approved paths exactly, never by a looser prefix or by case (P04)', async () => {
       await checks.passesThrough(NEAR_MISS_PATHS.flatMap(markdownAndTwin));
 
-      expect(gatewayServer.callsTo(GATEWAY_PATH.representation)).toEqual([]);
+      expect(gatewayServer.representationHashesAsked()).toEqual([]);
     });
   });
 }

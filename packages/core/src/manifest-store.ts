@@ -1,18 +1,22 @@
-import { type EdgeManifest, GATEWAY_PATH } from './contract.js';
+import { type EdgeManifest, GATEWAY_PATH, HEADER } from './contract.js';
+import { GatewayAccess } from './enums/gateway-access.enum.js';
 import { ManifestFreshness } from './enums/manifest-freshness.enum.js';
-import { type GatewayClient } from './gateway-client.js';
+import { type GatewayClient, type GatewayReply } from './gateway-client.js';
 import { type EdgeConfig } from './options.js';
 import { type EdgeContext } from './ports.js';
 import { SingleFlight } from './single-flight.js';
-import { parseManifest } from './web/parse-manifest.js';
+import { type StepAside } from './step-aside.js';
+import { parseManifest } from './web/gateway-input.js';
 
 export interface ManifestStoreDeps {
   config: EdgeConfig;
   gateway: GatewayClient;
+  stepAside: StepAside;
 }
 
 export class ManifestStore {
   private manifest: EdgeManifest | undefined;
+  private etag: string | undefined;
   private fetchedAt = 0;
   private retryAt = 0;
   private readonly refreshing = new SingleFlight();
@@ -33,10 +37,24 @@ export class ManifestStore {
     }
 
     if (freshness === ManifestFreshness.Expired) {
-      await this.refresh();
+      await this.waitForRefresh(context);
     }
 
     return this.usable();
+  }
+
+  private waitForRefresh(context: EdgeContext): Promise<unknown> {
+    const refreshing = this.refresh();
+
+    context.waitUntil?.(refreshing);
+
+    // Constraint: a cold start delays a request by manifestWaitMs at most.
+    return Promise.race([
+      refreshing,
+      new Promise((resolve) =>
+        setTimeout(resolve, this.deps.config.manifestWaitMs),
+      ),
+    ]);
   }
 
   private freshness(): ManifestFreshness {
@@ -78,21 +96,39 @@ export class ManifestStore {
     const reply = await gateway.call({
       route: GATEWAY_PATH.manifest,
       timeoutMs: config.gatewayTimeoutMs,
+      etag: this.etag,
+      access: GatewayAccess.Revocable,
     });
 
     this.retryAt = config.clock.now() + config.manifestRetryMs;
 
     // Order: an unreachable gateway keeps the stale manifest; an invalid one drops it.
-    if (reply === undefined) {
+    if (!reply?.ok) {
       return;
     }
 
-    this.manifest = parseManifest(reply.text);
+    this.keep(reply);
     this.fetchedAt = config.clock.now();
 
     if (this.manifest !== undefined) {
       this.retryAt = 0;
       gateway.restore();
+    }
+  }
+
+  private keep({ status, headers, text }: GatewayReply): void {
+    // Constraint: ADR-384 — a 304 keeps the manifest; only its age resets.
+    if (status === 304) {
+      return;
+    }
+
+    const manifest = parseManifest(text);
+
+    this.manifest = manifest;
+    this.etag = manifest && (headers.get(HEADER.etag) ?? undefined);
+
+    if (manifest !== undefined) {
+      this.deps.stepAside.update(manifest.stepAside);
     }
   }
 

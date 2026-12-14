@@ -1,0 +1,128 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ADDED_LINK } from '../contract-checks.js';
+import {
+  alternateLink,
+  EDGE_HEADER_VALUE,
+  GATEWAY_PATH,
+  HEADER,
+  ISO_MINUTE,
+  MARKDOWN_CONTENT_TYPE,
+  PATH_TEMPLATE_SYNTAX,
+  TELEMETRY_LIMITS,
+  VISIT_REPRESENTATIONS,
+  VISIT_WINDOW_SECONDS,
+} from '../contract.js';
+import {
+  PAGE,
+  QUOTA,
+  SLOW_TEST_TIMEOUT_MS,
+  WARM_UP_PATH,
+} from '../defaults.js';
+import {
+  htmlRequest,
+  markdownRequest,
+  telemetryVisits,
+} from '../visitor-requests.js';
+import { telemetryBatchOf, type TelemetryBatch } from '../wire-shapes.js';
+import { type ConformanceSuite } from './suite.js';
+
+const POLL = { timeout: SLOW_TEST_TIMEOUT_MS, interval: 250 };
+
+export function describeTelemetry({
+  gateway,
+  gatewayServer,
+  adapter,
+  checks,
+}: ConformanceSuite): void {
+  const batches = (): TelemetryBatch[] =>
+    gatewayServer.callsTo(GATEWAY_PATH.telemetry).map(telemetryBatchOf);
+
+  const loadLongLivedManifest = async (): Promise<void> => {
+    // Order: a manifest that outlives the test, loaded before the burst, so every visit counts.
+    gateway.serveManifest({ ttlSeconds: SLOW_TEST_TIMEOUT_MS / 1000 });
+    await checks.servesMarkdownAt(WARM_UP_PATH);
+  };
+
+  const flushVisits = async (): Promise<void> => {
+    await adapter.sendAll(telemetryVisits());
+
+    await vi.waitFor(() => {
+      expect(batches()).not.toEqual([]);
+    });
+  };
+
+  describe('telemetry batch', () => {
+    it(
+      'posts the agent.visit batch the collector accepts, with unique eventIds',
+      async () => {
+        await loadLongLivedManifest();
+        await flushVisits();
+
+        const events = batches().flatMap((batch) => batch.events);
+        const eventIds = events.map(({ eventId }) => eventId);
+
+        expect(
+          batches().filter(
+            ({ adapterVersion }) => !EDGE_HEADER_VALUE.test(adapterVersion),
+          ),
+        ).toEqual([]);
+
+        expect(
+          events.filter(
+            ({ eventId, occurredAt, payload }) =>
+              eventId.length === 0 ||
+              eventId.length > TELEMETRY_LIMITS.maxEventIdLength ||
+              !ISO_MINUTE.test(occurredAt) ||
+              !PATH_TEMPLATE_SYNTAX.test(payload.pathTemplate) ||
+              !VISIT_REPRESENTATIONS.includes(payload.representation) ||
+              payload.windowSeconds !== VISIT_WINDOW_SECONDS,
+          ),
+        ).toEqual([]);
+
+        expect(new Set(eventIds).size).toBe(eventIds.length);
+
+        expect(events.map(({ payload }) => payload.pathTemplate)).toContain(
+          `${PAGE.telemetry}-0`,
+        );
+      },
+      SLOW_TEST_TIMEOUT_MS,
+    );
+  });
+
+  describe('step-aside when the agent answers quota is used up (ADR-380)', () => {
+    it('passes markdown requests through while the manifest says the quota is exhausted, and keeps the Link alternate', async () => {
+      gateway.serveManifest({ stepAside: QUOTA.exhausted });
+
+      await checks.passesThrough([markdownRequest(PAGE.stepAside)]);
+
+      const [html] = await checks.passesThrough(
+        [htmlRequest(PAGE.stepAside)],
+        ADDED_LINK,
+      );
+
+      expect(html?.response.headers.get(HEADER.link)).toBe(
+        alternateLink(PAGE.stepAside),
+      );
+    });
+
+    it(
+      'passes markdown requests through once a telemetry receipt says the quota is exhausted',
+      async () => {
+        gateway.answerReceipts(QUOTA.exhausted);
+        await loadLongLivedManifest();
+        await flushVisits();
+
+        await vi.waitFor(async () => {
+          const response = await adapter.send(markdownRequest(WARM_UP_PATH));
+
+          expect(response.headers.get(HEADER.contentType)).not.toBe(
+            MARKDOWN_CONTENT_TYPE,
+          );
+        }, POLL);
+
+        await checks.passesThrough([markdownRequest(PAGE.stepAside)]);
+      },
+      SLOW_TEST_TIMEOUT_MS * 2,
+    );
+  });
+}

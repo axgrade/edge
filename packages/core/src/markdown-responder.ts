@@ -1,16 +1,17 @@
 import { type EdgeManifest } from './contract.js';
 import { type EdgeDecision, passThrough } from './decision.js';
+import { AgentVisitRepresentation } from './enums/agent-visit-representation.enum.js';
 import { DecisionKind } from './enums/decision-kind.enum.js';
 import { PassThroughReason } from './enums/pass-through-reason.enum.js';
-import { VisitOutcome } from './enums/visit-outcome.enum.js';
 import { type RepresentationLoader } from './representation-loader.js';
-import { type VisitTelemetry } from './visit-telemetry.js';
+import { type StepAside } from './step-aside.js';
 import { type Negotiation } from './web/negotiate.js';
-import { markdownResponse } from './web/responses.js';
+import { bodyBytesOf, markdownResponse } from './web/responses.js';
+import { type VisitRecord } from './web/visit-event.js';
 
 export interface MarkdownResponderDeps {
   representations: RepresentationLoader;
-  telemetry: VisitTelemetry;
+  stepAside: StepAside;
 }
 
 export interface MarkdownTarget {
@@ -25,32 +26,44 @@ export class MarkdownResponder {
     request: Request,
     { manifest, negotiation }: MarkdownTarget,
   ): Promise<EdgeDecision> {
-    const { representations, telemetry } = this.deps;
-    const { htmlPath } = negotiation;
+    const { htmlPath, pathHash, classification } = negotiation;
 
-    const representation = await representations.load({
+    const fallback: VisitRecord = {
+      htmlPath,
+      classification,
+      representation: AgentVisitRepresentation.Origin,
+      bytes: 0,
+    };
+
+    // Constraint: ADR-380 — while the quota is used up, agents get the origin and the visit still counts.
+    if (this.deps.stepAside.isActive()) {
+      return passThrough(PassThroughReason.QuotaExhausted, fallback);
+    }
+
+    const markdown = await this.deps.representations.load({
       manifest,
       host: new URL(request.url).host,
       htmlPath,
+      pathHash,
     });
 
-    if (representation === undefined) {
-      telemetry.record(negotiation, VisitOutcome.Fallback);
-
-      return passThrough(PassThroughReason.NoRepresentation);
+    if (markdown === undefined) {
+      return passThrough(PassThroughReason.NoRepresentation, fallback);
     }
-
-    const { markdown, isCached } = representation;
-    const generation = manifest.generationId;
-
-    telemetry.record(
-      negotiation,
-      isCached ? VisitOutcome.Cached : VisitOutcome.Served,
-    );
 
     return {
       kind: DecisionKind.Respond,
-      response: markdownResponse({ request, markdown, generation, htmlPath }),
+      response: markdownResponse({
+        request,
+        markdown,
+        generation: manifest.generationId,
+        htmlPath,
+      }),
+      visit: {
+        ...fallback,
+        representation: AgentVisitRepresentation.Markdown,
+        bytes: bodyBytesOf(request, markdown),
+      },
     };
   }
 }

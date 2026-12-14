@@ -1,25 +1,28 @@
-import { authorizationFor } from './contract.js';
+import { authorizationFor, GATEWAY_PATH } from './contract.js';
 import {
-  CREDENTIAL,
-  type EdgeManifest,
   GATEWAY_BODY,
   INSTALLATION,
-  LOOPBACK,
-  manifestFor,
-  OTHER_CREDENTIAL,
+  KEY,
+  OTHER_KEY,
+  QUOTA,
 } from './defaults.js';
 import { GatewayDelivery } from './enums/gateway-delivery.enum.js';
 import { GatewayFault } from './enums/gateway-fault.enum.js';
 import { type ReceivedRequest } from './fixture-server.js';
+import { manifestFor } from './fixture-text.js';
 import {
   type GatewayAnswer,
+  gatewayBaseOf,
+  gatewayUrlOf,
+  publicAnswer,
   routeAnswer,
   textAnswer,
 } from './gateway-answers.js';
+import { type EdgeManifest, type StepAsideSignal } from './gateway-types.js';
 
 const INSTALLATION_BY_AUTHORIZATION = new Map<string | undefined, string>([
-  [authorizationFor(CREDENTIAL), INSTALLATION.own],
-  [authorizationFor(OTHER_CREDENTIAL), INSTALLATION.other],
+  [authorizationFor(KEY), INSTALLATION.own],
+  [authorizationFor(OTHER_KEY), INSTALLATION.other],
 ]);
 
 const DELIVERY_BY_FAULT = new Map<GatewayFault | undefined, GatewayDelivery>([
@@ -27,30 +30,52 @@ const DELIVERY_BY_FAULT = new Map<GatewayFault | undefined, GatewayDelivery>([
   [GatewayFault.Slow, GatewayDelivery.Hold],
 ]);
 
-const ROUTE_BASE = `http://${LOOPBACK}`;
-
 export class FakeGateway {
   private fault: GatewayFault | undefined;
   private manifestChanges: Partial<EdgeManifest> = {};
+  private quota: StepAsideSignal = QUOTA.available;
 
   fail(fault: GatewayFault): void {
     this.fault = fault;
+  }
+
+  recover(): void {
+    this.fault = undefined;
   }
 
   serveManifest(changes: Partial<EdgeManifest>): void {
     this.manifestChanges = changes;
   }
 
+  answerReceipts(quota: StepAsideSignal): void {
+    this.quota = quota;
+  }
+
   reset(): void {
     this.fault = undefined;
     this.manifestChanges = {};
+    this.quota = QUOTA.available;
   }
 
-  delivery(): GatewayDelivery {
+  delivery(request: ReceivedRequest): GatewayDelivery {
+    const isTelemetry =
+      gatewayUrlOf(request).pathname === GATEWAY_PATH.telemetry;
+
+    if (this.fault === GatewayFault.TelemetrySlow) {
+      return isTelemetry ? GatewayDelivery.Hold : GatewayDelivery.Send;
+    }
+
     return DELIVERY_BY_FAULT.get(this.fault) ?? GatewayDelivery.Send;
   }
 
   answer(request: ReceivedRequest): GatewayAnswer {
+    const url = gatewayUrlOf(request);
+
+    // Constraint: the agent-surface and UCP routes are public; they need no key.
+    return publicAnswer(url) ?? this.keyedAnswer(request, url);
+  }
+
+  private keyedAnswer(request: ReceivedRequest, url: URL): GatewayAnswer {
     const installationId = INSTALLATION_BY_AUTHORIZATION.get(
       request.headers.authorization,
     );
@@ -64,14 +89,18 @@ export class FakeGateway {
     }
 
     const manifest = {
-      ...manifestFor(installationId),
+      ...manifestFor(installationId, gatewayBaseOf(request)),
       ...this.manifestChanges,
     };
 
-    const url = new URL(request.path, ROUTE_BASE);
-
     return this.fault === GatewayFault.Garbage
       ? textAnswer(200, GATEWAY_BODY.garbage)
-      : routeAnswer({ url, manifest, fault: this.fault });
+      : routeAnswer({
+          url,
+          request,
+          manifest,
+          fault: this.fault,
+          quota: this.quota,
+        });
   }
 }

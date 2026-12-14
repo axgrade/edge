@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HEADER } from '../src/contract.js';
-import { MANIFEST_PATH, REPRESENTATION_PATH } from './support/fake-gateway.js';
+import { MANIFEST_PATH, REPRESENTATIONS_PATH } from './support/fake-gateway.js';
 import {
   contextWith,
   createHarness,
@@ -64,8 +64,9 @@ describe('markdown representation', () => {
 
     const [, representationCall] = gateway.receivedRequests();
 
-    expect(representationCall?.url).toContain(REPRESENTATION_PATH);
-    expect(representationCall?.url).toContain('path=%2Fdocs%2Fstart&');
+    expect(representationCall?.url).toBe(
+      `https://gateway.test${REPRESENTATIONS_PATH}${await sha256Hex('/docs/start')}?host=shop.example&format=markdown`,
+    );
   });
 
   it('answers HEAD with the markdown headers and no body', async () => {
@@ -94,7 +95,7 @@ describe('markdown representation', () => {
 
   it('serves an opted-in classified agent without it asking for markdown', async () => {
     const manifest = manifestFixture({
-      classifiedAgentOptIn: ['assistant_fetcher'],
+      classifiedAgentOptIn: ['assistant_user'],
     });
 
     const harness = createHarness(servingGateway(manifest));
@@ -135,7 +136,10 @@ describe('markdown representation', () => {
 
     expect(await response.text()).toBe(MARKDOWN);
 
-    expect(gateway.calledPaths()).toEqual([MANIFEST_PATH, REPRESENTATION_PATH]);
+    expect(gateway.calledPaths()).toEqual([
+      MANIFEST_PATH,
+      REPRESENTATIONS_PATH,
+    ]);
   });
 });
 
@@ -169,7 +173,9 @@ describe('html of an approved path', () => {
       contextWith(streamed),
     );
 
-    expect(response.body).toBe(stream);
+    // Order: the origin stream is piped, not read, so it stays locked and nothing is buffered.
+    expect(stream.locked).toBe(true);
+    expect(response.body).toBeInstanceOf(ReadableStream);
   });
 
   it('points the root page to /index.md', async () => {

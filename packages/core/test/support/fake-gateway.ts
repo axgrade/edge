@@ -1,5 +1,6 @@
 import { HEADER, MEDIA_TYPE } from '../../src/contract.js';
-import { type EdgeManifest } from '../../src/index.js';
+import { type EdgeManifest, type StepAsideSignal } from '../../src/index.js';
+import { REPRESENTATIONS_PATH, routeOf } from './gateway-routes.js';
 import { parseTelemetryBatch, type TelemetryBatch } from './telemetry-batch.js';
 
 export type GatewayAnswer = (request: Request) => Promise<Response>;
@@ -9,11 +10,17 @@ export type RepresentationIdentity = Pick<
   'installationId' | 'generationId'
 >;
 
+export { REPRESENTATIONS_PATH } from './gateway-routes.js';
+
 export const GATEWAY_URL = 'https://gateway.test';
 export const MANIFEST_PATH = '/v1/edge/manifest';
-export const REPRESENTATION_PATH = '/v1/edge/representation';
-export const TELEMETRY_PATH = '/v1/edge/telemetry';
+export const TELEMETRY_PATH = '/v1/edge/agent-visits';
 const PROBE_PATH = '/v1/edge/probe/';
+
+export const NOT_EXHAUSTED: StepAsideSignal = {
+  quotaExhausted: false,
+  renewsAt: null,
+};
 
 export class FakeGateway {
   readonly fetch: typeof fetch = (input, init) =>
@@ -33,7 +40,7 @@ export class FakeGateway {
     identity: RepresentationIdentity,
   ): void {
     this.respond(
-      REPRESENTATION_PATH,
+      REPRESENTATIONS_PATH,
       () =>
         new Response(markdown, {
           headers: {
@@ -49,11 +56,11 @@ export class FakeGateway {
     this.respond(`${PROBE_PATH}${nonce}`, () => new Response(body));
   }
 
-  acceptTelemetry(): void {
+  acceptTelemetry(receipt: StepAsideSignal = NOT_EXHAUSTED): void {
     this.answers.set(TELEMETRY_PATH, async (request) => {
       this.telemetryBodies.push(await request.text());
 
-      return new Response(null, { status: 200 });
+      return Response.json({ accepted: 1, ...receipt }, { status: 202 });
     });
   }
 
@@ -91,12 +98,22 @@ export class FakeGateway {
     this.isDown = true;
   }
 
+  comeBack(): void {
+    this.isDown = false;
+  }
+
+  async keepTelemetryBody(request: Request): Promise<void> {
+    this.telemetryBodies.push(await request.text());
+  }
+
   receivedRequests(): readonly Request[] {
     return this.requests;
   }
 
   calledPaths(): string[] {
-    return this.requests.map((request) => new URL(request.url).pathname);
+    return this.requests.map((request) =>
+      routeOf(new URL(request.url).pathname),
+    );
   }
 
   callsTo(path: string): number {
@@ -118,7 +135,7 @@ export class FakeGateway {
       throw new TypeError('fetch failed');
     }
 
-    const answer = this.answers.get(new URL(request.url).pathname);
+    const answer = this.answers.get(routeOf(new URL(request.url).pathname));
 
     return answer === undefined
       ? new Response('not found', { status: 404 })

@@ -1,5 +1,6 @@
 import { HEADER, MEDIA_TYPE } from './contract.js';
 import {
+  MISSING_DISCOVERY_PATHS,
   ORIGIN_ASSET_BYTES,
   ORIGIN_COOKIES,
   ORIGIN_LINK,
@@ -19,6 +20,7 @@ const STATUS_BY_PATH = new Map<string, number>([
   [ORIGIN_PATH.redirect, 302],
   [ORIGIN_PATH.notFound, 404],
   [ORIGIN_PATH.serverError, 500],
+  ...MISSING_DISCOVERY_PATHS.map((path): [string, number] => [path, 404]),
 ]);
 
 const EXTRA_HEADERS_BY_PATH = new Map<string, Record<string, string>>([

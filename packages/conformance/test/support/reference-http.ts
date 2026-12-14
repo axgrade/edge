@@ -7,8 +7,9 @@ import {
   MEDIA_TYPE,
   TWIN_SUFFIX,
 } from '../../src/contract.js';
-import { type EdgeManifest, sha256Hex } from '../../src/defaults.js';
+import { sha256Hex } from '../../src/defaults.js';
 import { HttpMethod } from '../../src/enums/http-method.enum.js';
+import { type EdgeManifest } from '../../src/gateway-types.js';
 
 export interface Representation {
   markdown: string;
@@ -53,7 +54,9 @@ export function markdownResponse(
 }
 
 export function withAlternateLink(origin: Response, path: string): Response {
-  const response = new Response(origin.body, origin);
+  // Workaround: undici cancels an unlocked body when its Response is garbage-collected; piping locks it.
+  const body = origin.body?.pipeThrough(new TransformStream()) ?? null;
+  const response = new Response(body, origin);
 
   // Constraint: append, never replace: the origin's own Link header survives.
   response.headers.append(HEADER.link, alternateLink(path));

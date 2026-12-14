@@ -7,6 +7,7 @@ import {
 } from 'node:http';
 import { buffer } from 'node:stream/consumers';
 import { LOOPBACK } from './defaults.js';
+import { portOf } from './server-port.js';
 
 export interface ReceivedRequest {
   method: string;
@@ -43,13 +44,7 @@ export class FixtureServer {
   }
 
   url(): string {
-    const address = this.server.address();
-
-    if (typeof address !== 'object' || address === null) {
-      throw new Error('the fixture server is not listening on a TCP port');
-    }
-
-    return `http://${LOOPBACK}:${String(address.port)}`;
+    return `http://${LOOPBACK}:${String(portOf(this.server))}`;
   }
 
   async close(): Promise<void> {

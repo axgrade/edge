@@ -9,7 +9,7 @@ export interface AgentClassification {
 }
 
 const UNCLASSIFIED: AgentClassification = {
-  agentClass: AgentClass.Unclassified,
+  agentClass: AgentClass.Other,
   level: AgentLevel.None,
 };
 

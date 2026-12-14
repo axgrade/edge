@@ -1,4 +1,4 @@
-import { CREDENTIAL } from './defaults.js';
+import { KEY } from './defaults.js';
 import { HttpMethod } from './enums/http-method.enum.js';
 import { type FixtureOrigin } from './fixture-origin.js';
 import { type GatewayServer } from './gateway-server.js';
@@ -7,7 +7,7 @@ import { toRequest, type VisitorRequest } from './visitor-requests.js';
 export interface AdapterEnvironment {
   originUrl: string;
   gatewayUrl: string;
-  credential: string;
+  key: string;
 }
 
 export interface EdgeAdapter {
@@ -34,18 +34,18 @@ export class AdapterUnderTest {
 
   constructor(private readonly deps: AdapterUnderTestDeps) {}
 
-  send(visitor: VisitorRequest, credential = CREDENTIAL): Promise<Response> {
+  send(visitor: VisitorRequest, key = KEY): Promise<Response> {
     const { createAdapter, origin, gatewayServer, siteUrl } = this.deps;
 
     const adapter =
-      this.adapters.get(credential) ??
+      this.adapters.get(key) ??
       createAdapter({
         originUrl: origin.url(),
         gatewayUrl: gatewayServer.url(),
-        credential,
+        key,
       });
 
-    this.adapters.set(credential, adapter);
+    this.adapters.set(key, adapter);
 
     return adapter.fetch(toRequest(siteUrl, visitor));
   }

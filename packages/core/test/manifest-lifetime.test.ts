@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { MANIFEST_PATH } from './support/fake-gateway.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { GATEWAY_URL, MANIFEST_PATH } from './support/fake-gateway.js';
 import {
   createHarness,
   expectOriginAnswer,
@@ -86,5 +86,68 @@ describe('manifest lifetime', () => {
     const response = await harness.serve(markdownRequest('/docs/a'));
 
     expect(await response.text()).toBe(ORIGIN_HTML);
+  });
+
+  describe('cold start with a slow gateway', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function slowManifest() {
+      const gateway = servingGateway();
+      let open = (): void => undefined;
+
+      gateway.answerWith(MANIFEST_PATH, async () => {
+        await new Promise<void>((resolve) => {
+          open = resolve;
+        });
+
+        return servingGateway().fetch(`${GATEWAY_URL}${MANIFEST_PATH}`);
+      });
+
+      return {
+        gateway,
+        release: () => {
+          open();
+        },
+      };
+    }
+
+    it('passes a page through after manifestWaitMs, without the alternate, and keeps refreshing', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+
+      const { gateway } = slowManifest();
+      const harness = createHarness(gateway);
+
+      const serving = harness.serve(siteRequest('/docs/a'));
+
+      await vi.advanceTimersByTimeAsync(300);
+
+      const response = await serving;
+
+      expect(await response.text()).toBe(ORIGIN_HTML);
+      expect(response.headers.get('link')).toBeNull();
+      expect(harness.pending).toHaveLength(1);
+    });
+
+    it('keeps refreshing after the wait, so the next request is served', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+
+      const { gateway, release } = slowManifest();
+      const harness = createHarness(gateway);
+
+      const first = harness.serve(markdownRequest('/docs/a'));
+
+      await vi.advanceTimersByTimeAsync(300);
+
+      expect(await (await first).text()).toBe(ORIGIN_HTML);
+
+      release();
+      await settle(harness);
+
+      const second = await harness.serve(markdownRequest('/docs/a'));
+
+      expect(await second.text()).toBe(MARKDOWN);
+    });
   });
 });

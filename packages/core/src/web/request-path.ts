@@ -42,10 +42,10 @@ export function markdownTwinOf(htmlPath: string): string {
     : htmlPath + MARKDOWN_TWIN.suffix;
 }
 
-export async function hashPath(path: string): Promise<string> {
+export async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest(
     PATH_HASH_ALGORITHM,
-    new TextEncoder().encode(path),
+    new TextEncoder().encode(text),
   );
 
   // Order: 0x100 | byte keeps the leading zero, then slice drops the extra digit.

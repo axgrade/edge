@@ -9,6 +9,6 @@ export interface ConformanceSuite {
   adapter: AdapterUnderTest;
   checks: ContractChecks;
   siteUrl: string;
-  // Constraint: only a JS adapter can be started twice, with two credentials.
+  // Constraint: only a JS adapter can be started twice, with two keys.
   startsTwoInstallations: boolean;
 }

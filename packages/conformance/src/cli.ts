@@ -2,7 +2,7 @@
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startVitest } from 'vitest/node';
-import { CREDENTIAL, HTTP_RUN, LOOPBACK } from './defaults.js';
+import { KEY, HTTP_RUN, LOOPBACK } from './defaults.js';
 
 const [adapterUrl, resetUrl] = process.argv.slice(2);
 
@@ -15,7 +15,7 @@ process.env[HTTP_RUN.adapterUrlVariable] = adapterUrl;
 process.env[HTTP_RUN.resetUrlVariable] = resetUrl;
 
 process.stdout.write(
-  `Point the adapter at origin http://${LOOPBACK}:${String(HTTP_RUN.originPort)}, gateway http://${LOOPBACK}:${String(HTTP_RUN.gatewayPort)}, credential ${CREDENTIAL}\n`,
+  `Point the adapter at origin http://${LOOPBACK}:${String(HTTP_RUN.originPort)}, gateway http://${LOOPBACK}:${String(HTTP_RUN.gatewayPort)}, key ${KEY}\n`,
 );
 
 const vitest = await startVitest([], {

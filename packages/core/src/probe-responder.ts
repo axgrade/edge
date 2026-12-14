@@ -6,6 +6,7 @@ import {
 } from './contract.js';
 import { type EdgeDecision, passThrough } from './decision.js';
 import { DecisionKind } from './enums/decision-kind.enum.js';
+import { GatewayAccess } from './enums/gateway-access.enum.js';
 import { PassThroughReason } from './enums/pass-through-reason.enum.js';
 import { type GatewayClient } from './gateway-client.js';
 import { type EdgeConfig } from './options.js';
@@ -55,8 +56,9 @@ export class ProbeResponder {
       route: GATEWAY_PATH.probe + nonce,
       query: { host },
       timeoutMs: config.gatewayTimeoutMs,
+      access: GatewayAccess.Credential,
     });
 
-    return reply?.text;
+    return reply?.ok ? reply.text : undefined;
   }
 }

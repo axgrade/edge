@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HEADER } from '../src/contract.js';
-import { MANIFEST_PATH, REPRESENTATION_PATH } from './support/fake-gateway.js';
+import { MANIFEST_PATH, REPRESENTATIONS_PATH } from './support/fake-gateway.js';
 import {
   AUTHORIZATION,
   createHarness,
@@ -85,8 +85,8 @@ describe('security', () => {
 
     expect(gateway.calledPaths()).toEqual([
       MANIFEST_PATH,
-      REPRESENTATION_PATH,
-      REPRESENTATION_PATH,
+      REPRESENTATIONS_PATH,
+      REPRESENTATIONS_PATH,
     ]);
   });
 

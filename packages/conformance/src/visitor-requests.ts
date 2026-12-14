@@ -41,9 +41,12 @@ export function markdownAndTwin(path: string): VisitorRequest[] {
   return [markdownRequest(path), htmlRequest(markdownTwinOf(path))];
 }
 
-export function telemetryVisits(): VisitorRequest[] {
-  return Array.from({ length: TELEMETRY_FLUSH_VISITS }, (_, index) =>
-    markdownRequest(`${PAGE.telemetry}-${String(index)}`),
+export function telemetryVisits(
+  path: string = PAGE.telemetry,
+  count: number = TELEMETRY_FLUSH_VISITS,
+): VisitorRequest[] {
+  return Array.from({ length: count }, (_, index) =>
+    markdownRequest(`${path}-${String(index)}`),
   );
 }
 

@@ -1,27 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { AgentClass } from '../src/enums/agent-class.enum.js';
 import { AgentLevel } from '../src/enums/agent-level.enum.js';
-import { RepresentationFormat } from '../src/enums/representation-format.enum.js';
-import { VisitOutcome } from '../src/enums/visit-outcome.enum.js';
-import { GatewayClient } from '../src/gateway-client.js';
-import { resolveConfig } from '../src/options.js';
-import { VisitTelemetry } from '../src/visit-telemetry.js';
-import { type Negotiation } from '../src/web/negotiate.js';
-import { hashPath } from '../src/web/request-path.js';
+import { AgentVisitRepresentation } from '../src/enums/agent-visit-representation.enum.js';
 import { TELEMETRY_PATH } from './support/fake-gateway.js';
 import {
   contextWith,
   createHarness,
   markdownRequest,
+  MARKDOWN,
   MINUTE_MS,
   servingGateway,
   settle,
   siteRequest,
-  testOptions,
 } from './support/fixtures.js';
+import { flush, telemetryFor, visitTo } from './support/telemetry-harness.js';
+
+const BATCH_LIMIT = 500;
+const MAX_EVENT_ID_LENGTH = 83;
 
 describe('telemetry', () => {
-  it('aggregates agent visits and sends them in one batch once a minute has passed', async () => {
+  it('aggregates agent visits by minute, path template, class, representation and status, and posts one batch', async () => {
     const gateway = servingGateway();
     const harness = createHarness(gateway);
 
@@ -35,25 +33,30 @@ describe('telemetry', () => {
     await harness.serve(siteRequest('/cart'));
     await settle(harness);
 
+    const [batch] = gateway.telemetryBatches();
+
     expect(batchesBeforeTheMinute).toBe(0);
 
-    expect(gateway.telemetryBatches()).toMatchObject([
-      {
-        events: [
-          {
-            type: 'agent.visit',
-            minute: '2026-12-14T12:00',
-            pathHash: await hashPath('/docs/a'),
-            agentClass: AgentClass.Unclassified,
-            level: AgentLevel.None,
-            format: RepresentationFormat.Markdown,
-            outcome: VisitOutcome.Served,
-            count: 1,
+    expect(batch).toMatchObject({
+      adapterVersion: 'test/1.2.3+abc123',
+      events: [
+        {
+          occurredAt: '2026-12-14T12:00:00.000Z',
+          payload: {
+            class: AgentClass.Other,
+            confidence: AgentLevel.Declared,
+            pathTemplate: '/docs/a',
+            representation: AgentVisitRepresentation.Markdown,
+            status: 200,
+            bytes: 2 * new TextEncoder().encode(MARKDOWN).byteLength,
+            count: 2,
+            windowSeconds: 60,
           },
-          { outcome: VisitOutcome.Cached, count: 1 },
-        ],
-      },
-    ]);
+        },
+      ],
+    });
+
+    expect(batch?.events[0]?.eventId).toMatch(/^[\da-f]{64}$/);
   });
 
   it('records a declared crawler reading html but not a plain browser', async () => {
@@ -81,9 +84,12 @@ describe('telemetry', () => {
       {
         events: [
           {
-            agentClass: AgentClass.TrainingCrawler,
-            level: AgentLevel.Declared,
-            format: RepresentationFormat.Html,
+            payload: {
+              class: AgentClass.TrainingCrawler,
+              representation: AgentVisitRepresentation.Origin,
+              status: 200,
+              bytes: 0,
+            },
           },
         ],
       },
@@ -116,10 +122,10 @@ describe('telemetry', () => {
     expect(sent).not.toContain('198.51.100.9');
   });
 
-  it('drops a batch the gateway rejects and never resends it', async () => {
+  it('drops a batch the gateway refuses with a 4xx and never resends it', async () => {
     const gateway = servingGateway();
 
-    gateway.answerWithStatus(TELEMETRY_PATH, 500);
+    gateway.answerWithStatus(TELEMETRY_PATH, 400);
     const harness = createHarness(gateway);
 
     await harness.serve(markdownRequest('/docs/a'));
@@ -148,47 +154,96 @@ describe('telemetry', () => {
     await harness.serve(markdownRequest('/docs/a'));
     harness.clock.advance(MINUTE_MS);
 
+    const pendingBefore = harness.pending.length;
     const response = await harness.serve(siteRequest('/cart'));
 
     expect(response.status).toBe(200);
-    expect(harness.pending).toHaveLength(1);
+    expect(harness.pending).toHaveLength(pendingBefore + 1);
   });
 });
 
 describe('VisitTelemetry', () => {
   it('drops new aggregates once full and keeps counting the existing ones', async () => {
     const gateway = servingGateway();
+    const underTest = telemetryFor(gateway, 1);
+    const context = contextWith(new Response());
 
-    const config = {
-      ...resolveConfig(testOptions(gateway)),
-      maxVisitAggregates: 1,
-      flushIntervalMs: 0,
-    };
-
-    const telemetry = new VisitTelemetry({
-      config,
-      gateway: new GatewayClient(config),
+    underTest.telemetry.afterResponse({
+      visit: visitTo('/docs/a'),
+      status: 200,
+      context,
     });
 
-    const negotiation: Negotiation = {
-      htmlPath: '/docs/a',
-      pathHash: 'a',
-      format: RepresentationFormat.Markdown,
-      classification: {
-        agentClass: AgentClass.SearchCrawler,
-        level: AgentLevel.Declared,
-      },
-    };
+    underTest.telemetry.afterResponse({
+      visit: visitTo('/docs/a'),
+      status: 200,
+      context,
+    });
 
-    telemetry.record(negotiation, VisitOutcome.Served);
-    telemetry.record(negotiation, VisitOutcome.Served);
-    telemetry.record({ ...negotiation, pathHash: 'b' }, VisitOutcome.Served);
+    underTest.telemetry.afterResponse({
+      visit: visitTo('/docs/b'),
+      status: 200,
+      context,
+    });
 
-    telemetry.flushAfter(contextWith(new Response()));
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await flush(underTest);
 
     expect(gateway.telemetryBatches()).toMatchObject([
-      { events: [{ pathHash: 'a', count: 2 }] },
+      {
+        events: [{ payload: { pathTemplate: '/docs/a', count: 2, bytes: 20 } }],
+      },
     ]);
+  });
+
+  it('splits more than 500 aggregates into batches of at most 500 events', async () => {
+    const gateway = servingGateway();
+    const underTest = telemetryFor(gateway, 1000);
+    const context = contextWith(new Response());
+
+    for (let index = 0; index < BATCH_LIMIT + 1; index += 1) {
+      underTest.telemetry.afterResponse({
+        visit: visitTo(`/docs/page-${String(index)}`),
+        status: 200,
+        context,
+      });
+    }
+
+    await flush(underTest);
+
+    expect(
+      gateway.telemetryBatches().map(({ events }) => events.length),
+    ).toEqual([BATCH_LIMIT, 1]);
+  });
+
+  it('gives the same aggregate a different eventId in each flush, at most 83 characters', async () => {
+    const gateway = servingGateway();
+    const underTest = telemetryFor(gateway, 10);
+    const context = contextWith(new Response());
+
+    underTest.telemetry.afterResponse({
+      visit: visitTo('/docs/a'),
+      status: 200,
+      context,
+    });
+
+    await flush(underTest);
+
+    underTest.telemetry.afterResponse({
+      visit: visitTo('/docs/a'),
+      status: 200,
+      context,
+    });
+
+    await flush(underTest);
+
+    const eventIds = gateway
+      .telemetryBatches()
+      .flatMap(({ events }) => events.map(({ eventId }) => eventId));
+
+    expect(new Set(eventIds).size).toBe(2);
+
+    expect(
+      eventIds.every((eventId) => eventId.length <= MAX_EVENT_ID_LENGTH),
+    ).toBe(true);
   });
 });

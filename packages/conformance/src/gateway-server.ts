@@ -1,5 +1,5 @@
 import { type IncomingHttpHeaders, type ServerResponse } from 'node:http';
-import { GATEWAY_PATH, GATEWAY_QUERY, HEADER } from './contract.js';
+import { GATEWAY_PATH, HEADER } from './contract.js';
 import { GatewayDelivery } from './enums/gateway-delivery.enum.js';
 import { type FakeGateway } from './fake-gateway.js';
 import { FixtureServer, type ReceivedRequest } from './fixture-server.js';
@@ -14,9 +14,21 @@ export interface GatewayServerDeps {
   gateway: FakeGateway;
 }
 
+export interface HeldExchange {
+  request: ReceivedRequest;
+  response: ServerResponse;
+}
+
+export interface CallWaiter {
+  pathname: string;
+  count: number;
+  resolve: () => void;
+}
+
 export class GatewayServer {
   private readonly requests: ReceivedRequest[] = [];
-  private readonly held = new Set<ServerResponse>();
+  private readonly held = new Set<HeldExchange>();
+  private readonly waiters = new Set<CallWaiter>();
   private readonly server = new FixtureServer({
     handle: (request, response) => {
       this.serve(request, response);
@@ -45,20 +57,37 @@ export class GatewayServer {
     return this.calls().filter(({ url }) => url.pathname === pathname);
   }
 
-  representationPathsAsked(): (string | null)[] {
-    return this.callsTo(GATEWAY_PATH.representation).map(({ url }) =>
-      url.searchParams.get(GATEWAY_QUERY.path),
-    );
+  untilCalls(pathname: string, count: number): Promise<void> {
+    return new Promise((resolve) => {
+      this.waiters.add({ pathname, count, resolve });
+      this.wakeWaiters();
+    });
+  }
+
+  releaseHeld(): void {
+    for (const exchange of this.held) {
+      this.send(exchange);
+    }
+
+    this.held.clear();
+  }
+
+  representationHashesAsked(): string[] {
+    return this.calls()
+      .map(({ url }) => url.pathname)
+      .filter((pathname) => pathname.startsWith(GATEWAY_PATH.representations))
+      .map((pathname) => pathname.slice(GATEWAY_PATH.representations.length));
   }
 
   reset(): void {
     this.requests.length = 0;
 
-    for (const response of this.held) {
+    for (const { response } of this.held) {
       response.socket?.destroy();
     }
 
     this.held.clear();
+    this.waiters.clear();
   }
 
   async close(): Promise<void> {
@@ -68,29 +97,43 @@ export class GatewayServer {
 
   private serve(request: ReceivedRequest, response: ServerResponse): void {
     this.requests.push(request);
+    this.wakeWaiters();
 
-    switch (this.deps.gateway.delivery()) {
+    switch (this.deps.gateway.delivery(request)) {
       case GatewayDelivery.Drop:
         response.socket?.destroy();
 
         return;
       case GatewayDelivery.Hold:
-        this.held.add(response);
+        this.held.add({ request, response });
 
         return;
-      case GatewayDelivery.Send: {
-        const { status, contentType, body, identity } =
-          this.deps.gateway.answer(request);
+      case GatewayDelivery.Send:
+        this.send({ request, response });
+    }
+  }
 
-        response.writeHead(status, {
-          [HEADER.contentType]: contentType,
-          ...(identity && {
-            [HEADER.installation]: identity.installationId,
-            [HEADER.generation]: identity.generationId,
-          }),
-        });
+  private send({ request, response }: HeldExchange): void {
+    const { status, contentType, body, identity, etag } =
+      this.deps.gateway.answer(request);
 
-        response.end(body);
+    response.writeHead(status, {
+      [HEADER.contentType]: contentType,
+      ...(etag && { [HEADER.etag]: etag }),
+      ...(identity && {
+        [HEADER.installation]: identity.installationId,
+        [HEADER.generation]: identity.generationId,
+      }),
+    });
+
+    response.end(body);
+  }
+
+  private wakeWaiters(): void {
+    for (const waiter of this.waiters) {
+      if (this.callsTo(waiter.pathname).length >= waiter.count) {
+        this.waiters.delete(waiter);
+        waiter.resolve();
       }
     }
   }

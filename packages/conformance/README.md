@@ -13,7 +13,7 @@ import { createHostAdapter } from './support/host-adapter.js';
 describeConformance((environment) => createHostAdapter(environment));
 ```
 
-`AdapterFactory = (environment: AdapterEnvironment) => EdgeAdapter`, where the environment carries `originUrl`, `gatewayUrl` and `credential`, and an `EdgeAdapter` has `fetch(request: Request): Promise<Response>`. Requests arrive for `http://shop.example.test`; the adapter forwards pass-through requests to `originUrl`.
+`AdapterFactory = (environment: AdapterEnvironment) => EdgeAdapter`, where the environment carries `originUrl`, `gatewayUrl` and `key`, and an `EdgeAdapter` has `fetch(request: Request): Promise<Response>`. Requests arrive for `http://shop.example.test`; the adapter forwards pass-through requests to `originUrl`.
 
 ## Non-JS adapters (WordPress plugin)
 
@@ -22,14 +22,14 @@ pnpm --filter @axgrade/edge-conformance build
 node packages/conformance/dist/cli.js <adapter-url> <reset-url>
 ```
 
-Configure the adapter first: origin `http://127.0.0.1:4801`, gateway `http://127.0.0.1:4802`, credential `conformance-credential-a`. The same `describe`/`it` blocks run through Vitest over HTTP. Before each test the suite sends `POST <reset-url>` and expects a 2xx once the adapter has dropped all its state: cached manifest, revocation, manifest retry delay, cached representations and telemetry buffer. Expose that endpoint only in the test deployment. The two-installation cache test (P14) runs only for JS adapters.
+Configure the adapter first: origin `http://127.0.0.1:4801`, gateway `http://127.0.0.1:4802`, key `axge_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_Y29uZm9ybWFuY2UtYQ`. The origin answers 404 on `/.well-known/mcp/server-card.json`, `/.well-known/agent-card.json` and `/.well-known/ucp`, and serves `/llms.txt` itself. The same `describe`/`it` blocks run through Vitest over HTTP. Before each test the suite sends `POST <reset-url>` and expects a 2xx once the adapter has dropped all its state: cached manifest and its ETag, revocation, step-aside, manifest retry delay, cached representations and discovery files, and telemetry buffer. Expose that endpoint only in the test deployment. The two-installation cache test (P14) runs only for JS adapters.
 
 Reverse proxies are not run here: their configuration is rendered by the backend (ADR-287 §5) and holds no manifest, so the manifest-dependent cases do not apply to them.
 
 ## Telemetry
 
-The suite sends visits to 500 distinct approved paths and expects at least one telemetry batch, without visitor identity in its URL, headers or body. An adapter must flush its visit aggregates by then.
+The suite sends visits to 500 distinct approved paths and expects at least one telemetry batch by then, without visitor identity in its URL, headers or body, in the collector's shape (`adapterVersion`, events with a unique `eventId` of at most 83 characters, a minute `occurredAt` and the `agent.visit` payload). It also holds the telemetry route while 600 more distinct paths are visited, then expects the buffered aggregates in batches of at most 500 events: an adapter keeps counting while a flush is in flight and splits larger flushes. A receipt with `quotaExhausted: true` must stop markdown.
 
 ## Gateway API the fake serves
 
-`GET /v1/edge/manifest`, `GET /v1/edge/representation?host=&path=&format=markdown` (answers carry `x-axgrade-installation` and `x-axgrade-generation`), `GET /v1/edge/probe/<nonce>?host=`, `POST /v1/edge/telemetry`; credential as `Authorization: Bearer <credential>`. `src/contract.ts` is the suite's own copy of these values, kept apart from the core on purpose: it is the oracle.
+Keyed (`Authorization: Bearer <key>`): `GET /v1/edge/manifest` (with `ETag`; `If-None-Match` answers 304), `GET /v1/edge/representations/<pathHash>?host=&format=markdown` (answers carry `x-axgrade-installation` and `x-axgrade-generation`), `GET /v1/edge/probe/<nonce>?host=`, `POST /v1/edge/agent-visits` (202 with `{ accepted, quotaExhausted, renewsAt }`). Public, no key: the discovery files the manifest lists in `files` with absolute URLs on the fake gateway (`/v1/agent-surface/<slug>/<file>`, `/v1/ucp/<slug>/.well-known/ucp`); an adapter must take them from the manifest, never build them. `src/contract.ts` is the suite's own copy of these values, kept apart from the core on purpose: it is the oracle.
