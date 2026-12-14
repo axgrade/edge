@@ -3,4 +3,8 @@ export type {
   AdapterFactory,
   EdgeAdapter,
 } from './adapter-under-test.js';
-export { describeConformance } from './describe-conformance.js';
+export {
+  type ConformanceOptions,
+  describeConformance,
+} from './describe-conformance.js';
+export { ConformanceProfile } from './enums/conformance-profile.enum.js';

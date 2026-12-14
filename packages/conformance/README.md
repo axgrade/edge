@@ -15,6 +15,28 @@ describeConformance((environment) => createHostAdapter(environment));
 
 `AdapterFactory = (environment: AdapterEnvironment) => EdgeAdapter`, where the environment carries `originUrl`, `gatewayUrl` and `key`, and an `EdgeAdapter` has `fetch(request: Request): Promise<Response>`. Requests arrive for `http://shop.example.test`; the adapter forwards pass-through requests to `originUrl`.
 
+### Middleware profile
+
+A host that runs as a middleware before the route (Next.js, Vercel Routing Middleware) passes `{ profile: ConformanceProfile.Middleware }`:
+
+```ts
+import {
+  ConformanceProfile,
+  describeConformance,
+} from '@axgrade/edge-conformance';
+
+describeConformance(createHostAdapter, {
+  profile: ConformanceProfile.Middleware,
+});
+```
+
+It changes two cases to the documented middleware behaviour; every other case is the same as the default profile:
+
+| Case                                                         | Default                                                  | Middleware                                                                                                                    |
+| ------------------------------------------------------------ | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| HTML of an approved path whose origin sends its own `Link`   | the Link alternate is appended after the origin's `Link` | the Link alternate replaces the origin's configured `Link` (Next.js applies `next.config.js` headers before the middleware's) |
+| a listed discovery file whose backend copy cannot be fetched | the origin's own `404`, byte for byte                    | a `404` without the file: the host's discovery route answers it, because the middleware cannot see the origin's 404           |
+
 ## Non-JS adapters (WordPress plugin)
 
 ```sh

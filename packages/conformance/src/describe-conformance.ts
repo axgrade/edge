@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe } from 'vitest';
 import { type AdapterFactory, AdapterUnderTest } from './adapter-under-test.js';
 import { ContractChecks } from './contract-checks.js';
 import { SITE_URL } from './defaults.js';
+import { ConformanceProfile } from './enums/conformance-profile.enum.js';
 import { FakeGateway } from './fake-gateway.js';
 import { FixtureOrigin } from './fixture-origin.js';
 import { GatewayServer } from './gateway-server.js';
@@ -13,8 +14,13 @@ import { describeSecurity } from './sections/security.js';
 import { describeTelemetrySplit } from './sections/telemetry-split.js';
 import { describeTelemetry } from './sections/telemetry.js';
 
+export interface ConformanceOptions {
+  profile?: ConformanceProfile;
+}
+
 export interface ConformanceRun {
   createAdapter: AdapterFactory;
+  profile: ConformanceProfile;
   siteUrl: string;
   originPort: number;
   gatewayPort: number;
@@ -22,9 +28,13 @@ export interface ConformanceRun {
   resetUrl: string | undefined;
 }
 
-export function describeConformance(createAdapter: AdapterFactory): void {
+export function describeConformance(
+  createAdapter: AdapterFactory,
+  options: ConformanceOptions = {},
+): void {
   defineConformance({
     createAdapter,
+    profile: options.profile ?? ConformanceProfile.Default,
     siteUrl: SITE_URL,
     originPort: 0,
     gatewayPort: 0,
@@ -33,7 +43,8 @@ export function describeConformance(createAdapter: AdapterFactory): void {
 }
 
 export function defineConformance(run: ConformanceRun): void {
-  const { createAdapter, siteUrl, originPort, gatewayPort, resetUrl } = run;
+  const { createAdapter, profile, siteUrl, originPort, gatewayPort, resetUrl } =
+    run;
 
   const origin = new FixtureOrigin();
   const gateway = new FakeGateway();
@@ -60,6 +71,7 @@ export function defineConformance(run: ConformanceRun): void {
     adapter,
     checks,
     siteUrl,
+    profile,
     startsTwoInstallations: resetUrl === undefined,
   };
 
