@@ -133,19 +133,13 @@ final class RotationTest extends Edge_Test_Case {
 		$telemetry = new Visit_Telemetry( $config, new Gateway_Client( $config ), $this->buffer, new Step_Aside( $config ) );
 		$telemetry->record( new Visit( '/docs/guide', Agent_Class::Other, Agent_Visit_Representation::Markdown, 10 ) );
 
+		// Order: with a threshold of 1, persist() sends the batch at once, so a refused send writes the retry state.
 		if ( $retry ) {
-			$telemetry->persist();
-			wp_clear_scheduled_hook( Visit_Telemetry::CRON_HOOK, array( $config->revision ) );
 			$this->gateway->fail( Gateway_Fault::RateLimited );
 		}
 
 		$this->rotate_before( $config, Visit_Telemetry::CRON_HOOK === $target ? $target : $config->state( $target ) );
-
-		if ( $retry ) {
-			$telemetry->flush();
-		} else {
-			$telemetry->persist();
-		}
+		$telemetry->persist();
 
 		$this->assertFalse( $config->is_current() );
 		$this->assertSame( array(), $this->buffer->aggregates );
