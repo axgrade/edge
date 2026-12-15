@@ -20,6 +20,7 @@ final class Edge_Request {
 	 * @param string $path       URL path, still percent-encoded.
 	 * @param string $accept     Accept header.
 	 * @param string $user_agent User-Agent, used only to classify the agent.
+	 * @param string $if_none_match If-None-Match, compared only with the representation ETag.
 	 */
 	public function __construct(
 		public readonly string $method,
@@ -27,6 +28,7 @@ final class Edge_Request {
 		public readonly string $path,
 		public readonly string $accept,
 		public readonly string $user_agent,
+		public readonly string $if_none_match = '',
 	) {}
 
 	/**
@@ -47,6 +49,7 @@ final class Edge_Request {
 			is_string( $path ) ? $path : Contract::ROOT_PATH,
 			$field( 'HTTP_ACCEPT' ),
 			$field( 'HTTP_USER_AGENT' ),
+			$field( 'HTTP_IF_NONE_MATCH' ),
 		);
 	}
 }

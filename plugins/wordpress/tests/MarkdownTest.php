@@ -8,6 +8,7 @@
 namespace AxGrade\Edge\Tests;
 
 use AxGrade\Edge\Decision_Kind;
+use AxGrade\Edge\Edge_Request;
 
 final class MarkdownTest extends Edge_Test_Case {
 
@@ -19,6 +20,7 @@ final class MarkdownTest extends Edge_Test_Case {
 
 		$this->assertSame(
 			array(
+				'etag'                 => '"' . Fake_Gateway::GENERATION . '"',
 				'Content-Type'         => 'text/markdown; charset=utf-8',
 				'Cache-Control'        => 'private, max-age=300',
 				'Vary'                 => 'Accept',
@@ -27,6 +29,41 @@ final class MarkdownTest extends Edge_Test_Case {
 			),
 			$decision->response->headers
 		);
+	}
+
+	/**
+	 * @dataProvider matching_validators
+	 */
+	public function test_answers_304_with_no_body_when_if_none_match_matches( string $method, string $validator ): void {
+		$etag     = '"' . Fake_Gateway::GENERATION . '"';
+		$request  = self::markdown_request( '/docs/guide', $method );
+		$decision = $this->send( new Edge_Request( $method, $request->host, $request->path, $request->accept, $request->user_agent, sprintf( $validator, $etag ) ) );
+
+		$this->assertSame( Decision_Kind::Respond, $decision->kind );
+		$this->assertSame( 304, $decision->response->status );
+		$this->assertSame( '', $decision->response->body );
+		$this->assertSame( $etag, $decision->response->headers['etag'] );
+		$this->assertSame( 'text/markdown; charset=utf-8', $decision->response->headers['Content-Type'] );
+		$this->assertSame( 0, $decision->visit->bytes );
+	}
+
+	public static function matching_validators(): array {
+		return array(
+			'GET exact'  => array( 'GET', '%s' ),
+			'HEAD exact' => array( 'HEAD', '%s' ),
+			'GET weak'   => array( 'GET', 'W/%s' ),
+			'GET list'   => array( 'GET', '"other", %s' ),
+			'GET any'    => array( 'GET', '*' ),
+			'HEAD any'   => array( 'HEAD', '*' ),
+		);
+	}
+
+	public function test_answers_200_with_the_body_when_if_none_match_differs(): void {
+		$request  = self::markdown_request( '/docs/guide' );
+		$decision = $this->send( new Edge_Request( 'GET', $request->host, $request->path, $request->accept, $request->user_agent, '"stale"' ) );
+
+		$this->assertSame( 200, $decision->response->status );
+		$this->assertSame( Fake_Gateway::markdown_of( '/docs/guide' ), $decision->response->body );
 	}
 
 	public function test_asks_the_gateway_for_the_representation_by_path_hash_host_and_format(): void {

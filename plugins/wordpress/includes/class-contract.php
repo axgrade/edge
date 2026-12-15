@@ -41,6 +41,10 @@ final class Contract {
 	const PATH_TEMPLATE_ID       = ':id';
 	const PATH_TEMPLATE_MAX      = 512;
 	const NOT_MODIFIED           = 304;
+	const OK                     = 200;
+	const ANY_ETAG               = '*';
+	const ETAG_LIST_SEPARATOR    = ',';
+	const WEAK_ETAG_PREFIX       = 'W/';
 	const UNAUTHORIZED           = 401;
 	const TOO_MANY_REQUESTS      = 429;
 	const FIRST_SERVER_ERROR     = 500;

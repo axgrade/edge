@@ -16,11 +16,13 @@ final class Edge_Response {
 	 * Response fields.
 	 *
 	 * @param array<string,string> $headers Headers.
-	 * @param string               $body    Body, empty for HEAD.
+	 * @param string               $body    Body, empty for HEAD and 304.
+	 * @param int                  $status  HTTP status.
 	 */
 	public function __construct(
 		public readonly array $headers,
 		public readonly string $body,
+		public readonly int $status = Contract::OK,
 	) {}
 
 	/**
@@ -34,15 +36,26 @@ final class Edge_Response {
 	public static function markdown( Edge_Request $request, string $markdown, string $generation, string $html_path ): self {
 		$canonical = ( is_ssl() ? 'https://' : 'http://' ) . $request->host . $html_path;
 
+		$etag = '"' . $generation . '"';
+
+		// Constraint: RFC 9110 §13.1.2 — If-None-Match uses weak comparison; `*` matches any current representation.
+		$tags      = array_map(
+			static fn ( string $tag ): string => str_starts_with( trim( $tag ), Contract::WEAK_ETAG_PREFIX ) ? substr( trim( $tag ), strlen( Contract::WEAK_ETAG_PREFIX ) ) : trim( $tag ),
+			explode( Contract::ETAG_LIST_SEPARATOR, $request->if_none_match )
+		);
+		$unchanged = in_array( Contract::ANY_ETAG, $tags, true ) || in_array( $etag, $tags, true );
+
 		return new self(
 			array(
+				Contract::HEADER_ETAG          => $etag,
 				Contract::HEADER_CONTENT_TYPE  => Contract::MARKDOWN_CONTENT_TYPE,
 				Contract::HEADER_CACHE_CONTROL => Contract::MARKDOWN_CACHE_CONTROL,
 				Contract::HEADER_VARY          => Contract::VARY_VALUE,
 				Contract::HEADER_LINK          => '<' . $canonical . '>; rel="canonical"',
 				Contract::HEADER_GENERATION    => $generation,
 			),
-			self::body_for( $request, $markdown )
+			$unchanged ? '' : self::body_for( $request, $markdown ),
+			$unchanged ? Contract::NOT_MODIFIED : Contract::OK
 		);
 	}
 

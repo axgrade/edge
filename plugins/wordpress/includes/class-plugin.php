@@ -229,7 +229,7 @@ final class Plugin {
 
 			if ( Decision_Kind::Respond === $decision->kind ) {
 				$this->cache->exclude_current_response();
-				$status_line = wp_get_server_protocol() . ' 200 OK';
+				$status_line = wp_get_server_protocol() . ' ' . $decision->response->status . ' ' . get_status_header_desc( $decision->response->status );
 
 				// Order: finish site callbacks and the revision read before checking the native response state.
 				if ( ! $this->config->is_current() || headers_sent() || http_response_code() !== $status ) {
@@ -382,7 +382,7 @@ final class Plugin {
 	 */
 	private function send( Edge_Response $response, string $status_line ): void {
 		// Constraint: status_header() invokes site filters after the final guard.
-		header( $status_line, true, 200 );
+		header( $status_line, true, $response->status );
 
 		// Order: discard metadata for the previous body without removing origin cookies or security headers.
 		foreach ( array(

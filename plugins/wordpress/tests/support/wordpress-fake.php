@@ -236,6 +236,13 @@ function status_header( $status ) {
 	\AxGrade\Edge\header( $line, true, $status );
 }
 
+function get_status_header_desc( $code ) {
+	return array(
+		200 => 'OK',
+		304 => 'Not Modified',
+	)[ $code ] ?? '';
+}
+
 function wp_get_server_protocol() {
 	return 'HTTP/1.1';
 }
