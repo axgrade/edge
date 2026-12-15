@@ -19,6 +19,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
+      # Constraint: on a private repository CodeQL reads the workflow run to upload its results.
+      actions: read
       contents: read
       security-events: write
     strategy:

@@ -27,6 +27,8 @@ import {
 import { isQuotaExhausted, parseManifest } from './reference-manifest.js';
 import { ReferenceTelemetry } from './reference-telemetry.js';
 
+const CHARSET_PARAMETER = 'charset=utf-8';
+
 interface GatewayOptions {
   body?: string;
   timeoutMs?: number;
@@ -144,8 +146,13 @@ export class ReferenceAdapter implements EdgeAdapter {
       return origin;
     }
 
+    // Constraint: like the core, an inert type without a charset is served as UTF-8.
+    const servedType = contentType.includes(CHARSET_PARAMETER)
+      ? contentType
+      : `${contentType}; ${CHARSET_PARAMETER}`;
+
     return new Response(await answer.text(), {
-      headers: { [HEADER.contentType]: contentType },
+      headers: { [HEADER.contentType]: servedType },
     });
   }
 

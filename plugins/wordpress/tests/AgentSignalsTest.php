@@ -51,7 +51,7 @@ final class AgentSignalsTest extends TestCase {
 			'15 hex kept' => array( '/c/0123456789abcde', '/c/0123456789abcde' ),
 			'mixed kept'  => array( '/docs/v2-guide', '/docs/v2-guide' ),
 			'root'        => array( '/', '/' ),
-			'at most 512' => array( '/' . str_repeat( 'a', 600 ), '/' . str_repeat( 'a', 511 ) ),
+			'at most 512' => array( '/' . str_repeat( 'z', 600 ), '/' . str_repeat( 'z', 511 ) ),
 		);
 	}
 

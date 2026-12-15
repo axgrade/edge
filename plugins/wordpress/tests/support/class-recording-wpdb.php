@@ -24,7 +24,17 @@ final class Recording_Wpdb {
 	public function prepare( string $query, ...$args ): string {
 		$args = is_array( $args[0] ?? null ) ? $args[0] : $args;
 
-		return vsprintf( str_replace( array( '%i', '%s', '%d' ), array( '`%s`', "'%s'", '%d' ), $query ), $args );
+		// Constraint: strtr replaces in one pass, so the %s inside a quoted %i is not quoted again.
+		return vsprintf(
+			strtr(
+				$query,
+				array(
+					'%i' => '`%s`',
+					'%s' => "'%s'",
+				)
+			),
+			$args
+		);
 	}
 
 	public function esc_like( string $text ): string {
