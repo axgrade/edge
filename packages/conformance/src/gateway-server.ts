@@ -64,14 +64,6 @@ export class GatewayServer {
     });
   }
 
-  releaseHeld(): void {
-    for (const exchange of this.held) {
-      this.send(exchange);
-    }
-
-    this.held.clear();
-  }
-
   representationHashesAsked(): string[] {
     return this.calls()
       .map(({ url }) => url.pathname)
@@ -99,7 +91,7 @@ export class GatewayServer {
     this.requests.push(request);
     this.wakeWaiters();
 
-    switch (this.deps.gateway.delivery(request)) {
+    switch (this.deps.gateway.delivery()) {
       case GatewayDelivery.Drop:
         response.socket?.destroy();
 

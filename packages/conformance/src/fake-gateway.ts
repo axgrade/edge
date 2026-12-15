@@ -57,14 +57,7 @@ export class FakeGateway {
     this.quota = QUOTA.available;
   }
 
-  delivery(request: ReceivedRequest): GatewayDelivery {
-    const isTelemetry =
-      gatewayUrlOf(request).pathname === GATEWAY_PATH.telemetry;
-
-    if (this.fault === GatewayFault.TelemetrySlow) {
-      return isTelemetry ? GatewayDelivery.Hold : GatewayDelivery.Send;
-    }
-
+  delivery(): GatewayDelivery {
     return DELIVERY_BY_FAULT.get(this.fault) ?? GatewayDelivery.Send;
   }
 
@@ -85,6 +78,14 @@ export class FakeGateway {
     }
 
     if (this.fault === GatewayFault.ServerError) {
+      return textAnswer(500, GATEWAY_BODY.failure);
+    }
+
+    // Constraint: only the telemetry POST fails; the manifest and receipts keep answering.
+    if (
+      this.fault === GatewayFault.TelemetryError &&
+      url.pathname === GATEWAY_PATH.telemetry
+    ) {
       return textAnswer(500, GATEWAY_BODY.failure);
     }
 

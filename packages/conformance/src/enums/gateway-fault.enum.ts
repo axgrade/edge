@@ -8,5 +8,5 @@ export enum GatewayFault {
   ForeignTenant = 'foreign-tenant',
   ForeignGeneration = 'foreign-generation',
   ProbeRejected = 'probe-rejected',
-  TelemetrySlow = 'telemetry-slow',
+  TelemetryError = 'telemetry-error',
 }
