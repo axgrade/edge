@@ -1,5 +1,10 @@
 // Constraint: values fixed by ADR-287 and by the Next.js middleware protocol.
-export const RUNTIME = 'nextjs';
+export const EDGE_BUILD = {
+  runtime: 'nextjs',
+  // Constraint: the package build stamps these placeholders before publishing.
+  version: '0.0.0',
+  build: '0000000000000000000000000000000000000000000000000000000000000000',
+};
 
 // Constraint: the one variable a site sets, and the optional gateway override (default from the core).
 export const ENV = {
@@ -9,10 +14,6 @@ export const ENV = {
 
 // Constraint: the core serves a manifest discovery file only when the origin answers 404.
 export const NO_ROUTE_STATUS = 404;
-
-// Workaround: no release step stamps the version and build hash yet; the release pipeline replaces these.
-export const HOST_VERSION = '0.0.0';
-export const HOST_BUILD = '0'.repeat(64);
 
 // Constraint: Next.js marks a middleware answer that continues to a route (next or rewrite) with one of these headers.
 export const CONTINUATION_HEADERS = [

@@ -6,7 +6,7 @@ root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
 branch="$(git -C "$root" branch --show-current 2>/dev/null | tr '/' '-')"
 note="$root/.agent-state/${branch:-detached}.md"
 [ -f "$note" ] || exit 0
-limit=6000
+limit=3500
 size="$(wc -c <"$note" | tr -d ' ')"
 content="$(head -c "$limit" "$note")"
 oversize=""

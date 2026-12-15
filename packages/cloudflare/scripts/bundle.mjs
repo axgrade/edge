@@ -2,26 +2,14 @@
 // Reproducible: no minification, no source map, no timestamps; the same commit gives the same bytes.
 // The build id in X-AxGrade-Edge is the SHA-256 of the bundle with the build id still zeroed, so an
 // auditor can recompute it: replace the id by 64 zeros and hash.
-import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rolldown } from 'rolldown';
+import { sha256, stampBuild } from '../../../tools/build/stamp.mjs';
 
-const VERSION_PLACEHOLDER = '"0.0.0-source"';
-const BUILD_PLACEHOLDER = `"${'0'.repeat(64)}"`;
 const OUTPUT = 'dist/bundle';
 const FILE = 'axgrade-worker.js';
 
-const sha256 = (text) => createHash('sha256').update(text).digest('hex');
-
-const stampOnce = (code, placeholder, value) => {
-  if (code.split(placeholder).length !== 2) {
-    throw new Error(`expected exactly one ${placeholder} in the bundle`);
-  }
-
-  return code.replace(placeholder, JSON.stringify(value));
-};
-
-const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
 
 const bundle = await rolldown({
   input: 'src/index.ts',
@@ -35,8 +23,7 @@ const {
 
 await bundle.close();
 
-const versioned = stampOnce(chunk.code, VERSION_PLACEHOLDER, version);
-const code = stampOnce(versioned, BUILD_PLACEHOLDER, sha256(versioned));
+const [[, code]] = stampBuild([[FILE, chunk.code]], manifest);
 
 mkdirSync(OUTPUT, { recursive: true });
 writeFileSync(`${OUTPUT}/${FILE}`, code);

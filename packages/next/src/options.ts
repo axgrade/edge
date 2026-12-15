@@ -1,5 +1,5 @@
 import { type EdgeHandlerOptions } from '@axgrade/edge-core';
-import { ENV, HOST_BUILD, HOST_VERSION, RUNTIME } from './contract.js';
+import { EDGE_BUILD, ENV } from './contract.js';
 
 export interface AxgradeOptions {
   key?: string | undefined;
@@ -25,9 +25,7 @@ export function resolveConfig(
 
   const identity = {
     key,
-    runtime: RUNTIME,
-    version: HOST_VERSION,
-    build: HOST_BUILD,
+    ...EDGE_BUILD,
   };
 
   return gatewayUrl ? { ...identity, gatewayUrl } : identity;

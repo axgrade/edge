@@ -71,6 +71,12 @@ Agent answers count on the site's monthly quota (ADR-380). The manifest's `stepA
 
 Every call carries `Authorization: Bearer <edge key>` and `X-AxGrade-Edge: <runtime>/<semver>+<sha256>`, so AxGrade knows the exact build running and can turn representation off for versions below a supported minimum. Nothing from the visitor's request is forwarded. Timeouts are short; any error, timeout or non-2xx answer means pass-through. A `401` on the manifest or a representation means the key was revoked; a `401` on the probe does not, because any visitor can call the probe path.
 
+In the JavaScript host packages, the build id is the SHA-256 of the JSON array of
+`[path, source]` pairs for the shipped JavaScript modules, ordered by path relative
+to `dist`. Compute it with the package version in place and the build id set to
+64 zeros. The standalone Cloudflare release hashes the Worker bundle directly
+using the same zeroed build id.
+
 ## Caching
 
 Representations are cached through the cache port (an in-memory LRU by default, the Cache API on Cloudflare) under the key `tenant|host|path|generation|format`, so a new content generation or another tenant can never be served from an old entry.

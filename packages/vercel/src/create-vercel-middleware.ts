@@ -1,12 +1,6 @@
 import { createEdgeHandler } from '@axgrade/edge-core';
 import { next } from '@vercel/functions/middleware';
-import {
-  BUILD,
-  GATEWAY_URL_VARIABLE,
-  KEY_VARIABLE,
-  RUNTIME,
-  VERSION,
-} from './contract.js';
+import { EDGE_BUILD, GATEWAY_URL_VARIABLE, KEY_VARIABLE } from './contract.js';
 import {
   type VercelEnvironment,
   type VercelRequestContext,
@@ -37,9 +31,7 @@ export function createVercelMiddleware(
       key,
       // Constraint: an unset gateway URL is left out, so the core applies its default.
       ...(gatewayUrl === undefined ? {} : { gatewayUrl }),
-      runtime: RUNTIME,
-      version: VERSION,
-      build: BUILD,
+      ...EDGE_BUILD,
     }),
     origin,
     fetchOrigin: (request) => fetch(request),

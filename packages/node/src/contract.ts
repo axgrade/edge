@@ -1,9 +1,10 @@
 // Constraint: values fixed by ADR-287 and the Node host contract (AXG-592).
-export const RUNTIME = 'node';
-
-// Workaround: no release step stamps the version and build hash yet; the release pipeline replaces these.
-export const HOST_VERSION = '0.0.0';
-export const HOST_BUILD = '0'.repeat(64);
+export const EDGE_BUILD = {
+  runtime: 'node',
+  // Constraint: the package build stamps these placeholders before publishing.
+  version: '0.0.0',
+  build: '0000000000000000000000000000000000000000000000000000000000000000',
+};
 
 // Constraint: AXG-587 — the edge key is the one variable a site sets; the gateway URL defaults in the core.
 export const ENV = {

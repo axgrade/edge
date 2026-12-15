@@ -80,7 +80,7 @@ Nothing specific to Vercel: the core reads the request's `Accept` header, the pa
 
 The calls, their timeouts and the telemetry batch are the core's; they are listed in [`packages/core/README.md`, "What leaves the site, and where"](../core/README.md#what-leaves-the-site-and-where). On Vercel:
 
-- Keyed calls (manifest, representations, probe, agent visits) go from the middleware to `https://edge.axgrade.info`, or to `AXGRADE_EDGE_GATEWAY_URL` when it is set and is `https` (or loopback `http`). They carry `Authorization: Bearer <AXGRADE_EDGE_KEY>` and `X-AxGrade-Edge: vercel/<version>+<build>`. Until releases stamp them, version and build are `0.0.0` and 64 zeros.
+- Keyed calls (manifest, representations, probe, agent visits) go from the middleware to `https://edge.axgrade.info`, or to `AXGRADE_EDGE_GATEWAY_URL` when it is set and is `https` (or loopback `http`). They carry `Authorization: Bearer <AXGRADE_EDGE_KEY>` and `X-AxGrade-Edge: vercel/<version>+<build>`.
 - For a discovery path, a `HEAD` request for the same URL goes to your own deployment, with only the header `x-axgrade-origin-check: 1` and no visitor header. If your site answers `404`, the file is downloaded, without the key, from the public URL the manifest lists.
 - The agent-visit batch is handed to Vercel's `waitUntil`, so it is sent after the response. The cold-start manifest download is handed to it too.
 

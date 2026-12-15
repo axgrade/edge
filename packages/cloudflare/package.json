@@ -29,7 +29,7 @@
     "provenance": true
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node scripts/bundle.mjs",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/build/stamp-package.mjs && node scripts/bundle.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

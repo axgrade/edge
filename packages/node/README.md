@@ -97,7 +97,7 @@ As the core decides; see [How an agent is identified](../core/README.md#how-an-a
 
 ### 4. What leaves the site and where
 
-The calls are the core's, listed in [What leaves the site, and where](../core/README.md#what-leaves-the-site-and-where): the manifest, representations by path hash, the probe, the discovery files from their public URLs, and the visit batch to `POST /v1/edge/agent-visits`. On Node they go through the process's global `fetch`. Keyed calls go to `AXGRADE_EDGE_GATEWAY_URL` or the default `https://edge.axgrade.info`, with `Authorization: Bearer <AXGRADE_EDGE_KEY>` and `X-AxGrade-Edge: node/<version>+<build>`. This release sends `node/0.0.0+` followed by 64 zeros, because no release step stamps the real version and build hash yet.
+The calls are the core's, listed in [What leaves the site, and where](../core/README.md#what-leaves-the-site-and-where): the manifest, representations by path hash, the probe, the discovery files from their public URLs, and the visit batch to `POST /v1/edge/agent-visits`. On Node they go through the process's global `fetch`. Keyed calls go to `AXGRADE_EDGE_GATEWAY_URL` or the default `https://edge.axgrade.info`, with `Authorization: Bearer <AXGRADE_EDGE_KEY>` and `X-AxGrade-Edge: node/<version>+<build>`.
 
 Never sent: cookies, `Authorization`, the visitor's IP, the User-Agent or any other visitor header. A visit batch carries per-minute aggregates only (class, confidence, normalised path template, representation, status, bytes, count). The buffer holds at most 1000 aggregates, in the process's memory. Node gives the host no hook after the response, so the send runs in the background of the process. Aggregates still buffered when the process exits are lost.
 
@@ -140,7 +140,6 @@ To turn it off, remove the `use`/`register` line and redeploy, unset `AXGRADE_ED
 - A `Host` with an explicit default port (`shop.example:80` over HTTP) passes through untouched.
 - Approved paths are public as markdown; the middleware does no access control of its own.
 - The cache, manifest and telemetry buffer are per process and in memory.
-- `X-AxGrade-Edge` carries a placeholder version and build until the release pipeline stamps them.
 
 ## Compatibility
 

@@ -58,6 +58,7 @@ Find the closest existing implementation first (`rg -l`), read it and copy its s
 
 - Simple task: just do it. A change to request handling, caching, classification or the contract: state a short plan with the impact (hosts affected, conformance cases, release note) first.
 - Long or interruptible task: keep a short progress note in `.agent-state/<branch>.md` (goal, decisions, done, next; gitignored, no secrets; current state only, under 3500 chars). On resume read it first.
+- Batch independent tool calls in one message and chain shell reads (`cat a b; rg -l x`): each turn rereads the whole context.
 - Keep context small, since every tool call rereads it: read file ranges rather than whole large files, `rg -l` before `rg -n`, pipe long command output through `| tail -20`, and never paste logs or diffs into replies.
 - Never ask permission for work already requested: decide, act, and log uncertain decisions in the progress note or the Linear issue (team AXG).
 - Ask before destructive or external actions: `git push`, `reset --hard`, `clean`, publishing, deleting data. Don't commit unless asked. Never publish from a workstation: releases go through CI with provenance.

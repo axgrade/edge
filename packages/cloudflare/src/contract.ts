@@ -1,6 +1,5 @@
 // Constraint: ADR-287 §5 — X-AxGrade-Edge names the runtime, the release and the exact bundle.
-// scripts/bundle.mjs stamps the package version and the bundle's build id over these placeholders;
-// a Worker bundled from source by its owner reports them unchanged.
+// The package and Worker builds stamp the version and build id over these placeholders.
 export const EDGE_BUILD = {
   runtime: 'cloudflare',
   version: '0.0.0-source',

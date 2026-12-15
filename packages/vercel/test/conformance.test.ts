@@ -4,7 +4,7 @@ import {
 } from '@axgrade/edge-conformance';
 import { createEdgeHandler } from '@axgrade/edge-core';
 import { next } from '@vercel/functions/middleware';
-import { BUILD, RUNTIME, VERSION } from '../src/contract.js';
+import { EDGE_BUILD } from '../src/contract.js';
 import { VercelMiddleware } from '../src/vercel-middleware.js';
 import { VercelPlatform } from './support/vercel-platform.js';
 
@@ -19,9 +19,7 @@ describeConformance(
           handler: createEdgeHandler({
             key,
             gatewayUrl,
-            runtime: RUNTIME,
-            version: VERSION,
-            build: BUILD,
+            ...EDGE_BUILD,
           }),
           origin: () => Promise.resolve(next()),
           fetchOrigin,

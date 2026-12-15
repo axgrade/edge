@@ -6,7 +6,7 @@ import { withoutTrailingSlashes } from './web/request-path.js';
 
 export interface EdgeHandlerOptions {
   key: string;
-  gatewayUrl?: string;
+  gatewayUrl?: string | undefined;
   runtime: string;
   version: string;
   build: string;

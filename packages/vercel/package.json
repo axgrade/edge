@@ -39,7 +39,7 @@
     "@vercel/functions": "4.0.0"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/build/stamp-package.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   }
 }

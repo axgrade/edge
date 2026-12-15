@@ -82,7 +82,7 @@ Nothing specific to Netlify: the core reads the request's `Accept` header, the p
 
 The calls, their timeouts and the telemetry batch are the core's; they are listed in [`packages/core/README.md`, "What leaves the site, and where"](../core/README.md#what-leaves-the-site-and-where). On Netlify:
 
-- Keyed calls (manifest, representations, probe, agent visits) go from the edge function to `https://edge.axgrade.info`, or to `AXGRADE_EDGE_GATEWAY_URL` when it is set and is `https` (or loopback `http`). They carry `Authorization: Bearer <AXGRADE_EDGE_KEY>` and `X-AxGrade-Edge: netlify/<version>+<build>`. Until releases stamp them, version and build are `0.0.0` and 64 zeros.
+- Keyed calls (manifest, representations, probe, agent visits) go from the edge function to `https://edge.axgrade.info`, or to `AXGRADE_EDGE_GATEWAY_URL` when it is set and is `https` (or loopback `http`). They carry `Authorization: Bearer <AXGRADE_EDGE_KEY>` and `X-AxGrade-Edge: netlify/<version>+<build>`.
 - Discovery files are downloaded, without the key, from the public URLs the manifest lists, and only when your site answers `404` for that path.
 - The agent-visit batch is handed to `context.waitUntil`, so it is sent after the response. The cold-start manifest download is handed to it too.
 

@@ -1,9 +1,10 @@
 // Constraint: ADR-287 §5 — runtime id of this host in X-AxGrade-Edge.
-export const RUNTIME = 'netlify';
-
-// Workaround: the release pipeline does not stamp the version and bundle hash yet.
-export const VERSION = '0.0.0';
-export const BUILD = '0'.repeat(64);
+export const EDGE_BUILD = {
+  runtime: 'netlify',
+  // Constraint: the package build stamps these placeholders before publishing.
+  version: '0.0.0',
+  build: '0000000000000000000000000000000000000000000000000000000000000000',
+};
 
 // Constraint: AXG-588 — the install probe is answered on every site.
 export const PROBE_PATH = '/_axgrade/probe/*';
