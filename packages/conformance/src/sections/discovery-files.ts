@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DISCOVERY_FILE, HEADER, MEDIA_TYPE, UCP_PATH } from '../contract.js';
+import {
+  DISCOVERY_FILE,
+  HEADER,
+  SERVED_UCP_CONTENT_TYPE,
+  UCP_PATH,
+} from '../contract.js';
 import { ORIGIN_PATH, UCP_PROFILE, WARM_UP_PATH } from '../defaults.js';
 import { ConformanceProfile } from '../enums/conformance-profile.enum.js';
 import { GatewayFault } from '../enums/gateway-fault.enum.js';
@@ -20,7 +25,10 @@ const EXPECTED_FILES = new Map<string, ServedFile>([
       { status: 200, contentType, body: discoveryFileBody(fileName) },
     ],
   ),
-  [UCP_PATH, { status: 200, contentType: MEDIA_TYPE.json, body: UCP_PROFILE }],
+  [
+    UCP_PATH,
+    { status: 200, contentType: SERVED_UCP_CONTENT_TYPE, body: UCP_PROFILE },
+  ],
 ]);
 
 export function describeDiscoveryFiles(suite: ConformanceSuite): void {

@@ -27,6 +27,10 @@ export class VisitBatchSender {
     return this.deps.config.clock.now() < this.retryAt;
   }
 
+  hasRetry(): boolean {
+    return this.retry.length > 0;
+  }
+
   async send(fresh: VisitEvent[]): Promise<void> {
     const { maxVisitAggregates } = this.deps.config;
     const overflow = this.retry.length + fresh.length - maxVisitAggregates;

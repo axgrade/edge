@@ -58,6 +58,8 @@ export const GATEWAY_QUERY = {
   format: 'format',
 } as const;
 
+const JSON_UTF8 = 'application/json; charset=utf-8';
+
 // Constraint: the backend's DISCOVERY_FILE_FORMATS: file name, public path and content type.
 export const DISCOVERY_FILE = {
   llmsTxt: {
@@ -68,15 +70,17 @@ export const DISCOVERY_FILE = {
   mcpServerCard: {
     fileName: 'mcp-server-card.json',
     path: '/.well-known/mcp/server-card.json',
-    contentType: 'application/json; charset=utf-8',
+    contentType: JSON_UTF8,
   },
   agentCard: {
     fileName: 'agent-card.json',
     path: '/.well-known/agent-card.json',
-    contentType: 'application/json; charset=utf-8',
+    contentType: JSON_UTF8,
   },
 } as const;
 export const UCP_PATH = '/.well-known/ucp';
+// Constraint: the manifest lists the UCP profile as application/json; adapters serve inert types with a UTF-8 charset.
+export const SERVED_UCP_CONTENT_TYPE = JSON_UTF8;
 
 // Constraint: edge-agent-visit-batch.schema.ts and agentVisitPayloadV1Schema of the backend collector.
 export const TELEMETRY_LIMITS = {

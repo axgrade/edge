@@ -28,7 +28,6 @@ final class Contract {
 	const MEDIA_MARKDOWN         = 'text/markdown';
 	const MEDIA_HTML             = 'text/html';
 	const MEDIA_JSON             = 'application/json';
-	// Constraint: the backend serves /.well-known/api-catalog with this exact media type (RFC 9727).
 	const MEDIA_API_CATALOG      = 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"';
 	const MEDIA_TEXT             = 'text/plain; charset=utf-8';
 	const AUTH_SCHEME            = 'Bearer';

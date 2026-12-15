@@ -69,11 +69,13 @@ export class VisitTelemetry {
     const { clock, flushIntervalMs, flushThreshold } = this.deps.config;
     const isIntervalOver = clock.now() - this.lastFlushAt >= flushIntervalMs;
     const isFull = this.counts.size >= flushThreshold;
+    // Constraint: events kept for a retry are resent even when no new visit arrived.
+    const hasEvents = this.counts.size > 0 || this.deps.sender.hasRetry();
 
     return (
       !this.flushing.isRunning() &&
       !this.deps.sender.isWaiting() &&
-      this.counts.size > 0 &&
+      hasEvents &&
       (isIntervalOver || isFull)
     );
   }

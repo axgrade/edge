@@ -12,6 +12,8 @@ permissions: {}
 jobs:
   scorecard:
     name: Scorecard
+    # Constraint: Scorecard needs a public repository (or a PAT) to read the commit history.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

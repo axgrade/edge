@@ -218,6 +218,7 @@ function is_public_ipv4( string $ip ): bool {
 function discovery_type_of( mixed $candidate ): ?string {
 	$type = text_of( $candidate ) ?? '';
 
+	// Constraint: the backend serves /.well-known/api-catalog with this exact RFC 9727 media type.
 	if ( Contract::MEDIA_API_CATALOG === $type ) {
 		return $type;
 	}
