@@ -11,6 +11,7 @@ import {
   SITE_PROBE_PREFIX,
 } from '../contract.js';
 import {
+  EMPTY_TEXT,
   KEY,
   GUIDE_PATH,
   HASH_APPROVED_PATH,
@@ -45,6 +46,23 @@ export function describeMarkdown(suite: ConformanceSuite): void {
       const path = PAGE.head;
 
       await checks.servesMarkdown(headRequest(path), { path });
+    });
+
+    it('answers 304 with no body when If-None-Match carries the ETag', async () => {
+      const first = await adapter.send(markdownRequest(PAGE.head));
+      const etag = first.headers.get(HEADER.etag) ?? '';
+
+      expect(etag).toMatch(/^"/);
+
+      const request = markdownRequest(PAGE.head);
+
+      const second = await adapter.send({
+        ...request,
+        headers: { ...request.headers, [HEADER.ifNoneMatch]: etag },
+      });
+
+      expect(second.status).toBe(304);
+      expect(await second.text()).toBe(EMPTY_TEXT);
     });
 
     it('serves the .md twin of an approved path', async () => {

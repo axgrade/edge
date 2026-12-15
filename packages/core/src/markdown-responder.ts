@@ -54,18 +54,20 @@ export class MarkdownResponder {
       return passThrough(PassThroughReason.NoRepresentation, fallback);
     }
 
+    const response = markdownResponse({
+      request,
+      markdown,
+      generation: manifest.generationId,
+      htmlPath,
+    });
+
     return {
       kind: DecisionKind.Respond,
-      response: markdownResponse({
-        request,
-        markdown,
-        generation: manifest.generationId,
-        htmlPath,
-      }),
+      response,
       visit: {
         ...fallback,
         representation: AgentVisitRepresentation.Markdown,
-        bytes: bodyBytesOf(request, markdown),
+        bytes: response.body ? bodyBytesOf(request, markdown) : 0,
       },
     };
   }

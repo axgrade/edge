@@ -6,7 +6,7 @@ Every code-running adapter behaves the same; the conformance suite is the gate f
 
 1. Only `GET` and `HEAD` are ever answered by the adapter. Everything else passes through untouched.
 2. A request gets markdown when its path is approved by the manifest (`approvedPrefixes`, `pathHashes` = SHA-256 of the normalised path) **and** either `Accept` ranks `text/markdown` above `text/html`, or the path is the `.md` twin of an approved path.
-3. Markdown responses carry `Content-Type: text/markdown; charset=utf-8`, `Cache-Control: private, max-age=300`, `Vary: Accept`, a canonical `Link` to the HTML URL and `X-AxGrade-Generation`.
+3. Markdown responses carry `Content-Type: text/markdown; charset=utf-8`, `Cache-Control: private, max-age=300`, `Vary: Accept`, `ETag: "<generation>"` (a matching `If-None-Match` on GET/HEAD gets `304`, no body), a canonical `Link` to the HTML URL and `X-AxGrade-Generation`.
 4. HTML of an approved path gets one header added: `Link: <path.md>; rel="alternate"; type="text/markdown"`. The body is not touched (WebMCP injection is Cloudflare-only, ADR-134).
 5. Everything else is byte-for-byte pass-through.
 6. `/_axgrade/probe/<nonce>` is forwarded to `GET /v1/edge/probe/<nonce>?host=` with the edge key (installation verification, AXG-588).

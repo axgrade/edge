@@ -38,6 +38,7 @@ describe('markdown representation', () => {
 
     expect(Object.fromEntries(response.headers)).toEqual({
       [HEADER.contentType]: 'text/markdown; charset=utf-8',
+      etag: '"gen_1"',
       'cache-control': 'private, max-age=300',
       vary: 'Accept',
       link: '<https://shop.example/docs/start>; rel="canonical"',
@@ -46,6 +47,60 @@ describe('markdown representation', () => {
 
     expect(await response.text()).toBe(MARKDOWN);
     expect(harness.origin.requests).toHaveLength(0);
+  });
+
+  it.each(['GET', 'HEAD'])(
+    'answers %s with 304 and no body when If-None-Match matches the ETag',
+    async (method) => {
+      const harness = createHarness(servingGateway());
+
+      const response = await harness.serve(
+        startRequest({
+          method,
+          headers: { 'if-none-match': 'W/"gen_1", "x"' },
+        }),
+      );
+
+      expect(response.status).toBe(304);
+      expect(response.body).toBeNull();
+      expect(response.headers.get('etag')).toBe('"gen_1"');
+      expect(response.headers.get('vary')).toBe('Accept');
+      expect(response.headers.get(HEADER.generation)).toBe('gen_1');
+    },
+  );
+
+  it('answers 304 to If-None-Match: *', async () => {
+    const harness = createHarness(servingGateway());
+
+    const response = await harness.serve(
+      startRequest({ headers: { 'if-none-match': '*' } }),
+    );
+
+    expect(response.status).toBe(304);
+  });
+
+  it('answers 200 with the body when If-None-Match does not match', async () => {
+    const harness = createHarness(servingGateway());
+
+    const response = await harness.serve(
+      startRequest({ headers: { 'if-none-match': '"gen_0"' } }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(MARKDOWN);
+  });
+
+  it('gives a new generation a new ETag', async () => {
+    const harness = createHarness(
+      servingGateway(manifestFixture({ generationId: 'gen_2' })),
+    );
+
+    const response = await harness.serve(
+      startRequest({ headers: { 'if-none-match': '"gen_1"' } }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('etag')).toBe('"gen_2"');
   });
 
   it('serves the .md twin of an approved path even when Accept asks for html', async () => {

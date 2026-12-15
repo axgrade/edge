@@ -58,6 +58,12 @@ export const MEDIA_TYPE = {
 export const MARKDOWN_CONTENT_TYPE = 'text/markdown; charset=utf-8';
 export const NOSNIFF = 'nosniff';
 
+// Constraint: RFC 9110 §13.1.2 — If-None-Match is a comma list of entity tags, `W/` marks a weak one, `*` matches any.
+export const ETAG_LIST_SEPARATOR = ',';
+export const WEAK_ETAG_PREFIX = /^W\//;
+export const NO_TEXT = '';
+export const ANY_ETAG = '*';
+
 // Constraint: a discovery file is served only as an inert type, the same set as the WordPress plugin's discovery_type_of.
 export const DISCOVERY_CONTENT_TYPE = {
   apiCatalog:

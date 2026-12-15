@@ -50,7 +50,7 @@ request ─▶ GET/HEAD? ─no────────────────�
          markdown response
 ```
 
-Markdown responses carry `Content-Type: text/markdown; charset=utf-8`, `Cache-Control: private, max-age=300`, `Vary: Accept`, a canonical `Link` to the HTML page and `X-AxGrade-Generation`.
+Markdown responses carry `Content-Type: text/markdown; charset=utf-8`, `Cache-Control: private, max-age=300`, `Vary: Accept`, a strong `ETag` per content generation (`"<generation>"`), a canonical `Link` to the HTML page and `X-AxGrade-Generation`. A `GET` or `HEAD` whose `If-None-Match` matches the ETag (weak comparison, a list or `*`) gets `304` with no body and the same headers; origin responses are never answered with 304.
 
 ## Discovery files
 

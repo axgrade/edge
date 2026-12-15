@@ -1,11 +1,15 @@
 import {
+  ANY_ETAG,
+  ETAG_LIST_SEPARATOR,
   HEADER,
   HTTP_METHOD,
   MARKDOWN_CACHE_CONTROL,
   MARKDOWN_CONTENT_TYPE,
   MEDIA_TYPE,
+  NO_TEXT,
   NOSNIFF,
   VARY_VALUE,
+  WEAK_ETAG_PREFIX,
 } from '../contract.js';
 import { headerText } from './headers.js';
 import { markdownTwinOf } from './request-path.js';
@@ -21,17 +25,29 @@ export function markdownResponse(input: MarkdownResponseInput): Response {
   const { request, markdown, generation, htmlPath } = input;
 
   const canonical = new URL(htmlPath, request.url).toString();
+  const etag = `"${generation}"`;
+
+  // Constraint: RFC 9110 §13.1.2 — If-None-Match uses weak comparison; `*` matches any current representation.
+  const unchanged = headerText(request.headers, HEADER.ifNoneMatch)
+    .split(ETAG_LIST_SEPARATOR)
+    .map((tag) => tag.trim().replace(WEAK_ETAG_PREFIX, NO_TEXT))
+    .some((tag) => tag === ANY_ETAG || tag === etag);
 
   // Constraint: ADR-133 — exact headers of a markdown representation.
-  return new Response(request.method === HTTP_METHOD.head ? null : markdown, {
-    headers: {
-      [HEADER.contentType]: MARKDOWN_CONTENT_TYPE,
-      [HEADER.cacheControl]: MARKDOWN_CACHE_CONTROL,
-      [HEADER.vary]: VARY_VALUE,
-      [HEADER.link]: `<${canonical}>; rel="canonical"`,
-      [HEADER.generation]: generation,
+  return new Response(
+    unchanged || request.method === HTTP_METHOD.head ? null : markdown,
+    {
+      status: unchanged ? 304 : 200,
+      headers: {
+        [HEADER.etag]: etag,
+        [HEADER.contentType]: MARKDOWN_CONTENT_TYPE,
+        [HEADER.cacheControl]: MARKDOWN_CACHE_CONTROL,
+        [HEADER.vary]: VARY_VALUE,
+        [HEADER.link]: `<${canonical}>; rel="canonical"`,
+        [HEADER.generation]: generation,
+      },
     },
-  });
+  );
 }
 
 export function bodyBytesOf(request: Request, body: string): number {
