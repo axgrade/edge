@@ -62,8 +62,6 @@ final class Representation_Loader {
 			return null;
 		}
 
-		set_transient( $key, $reply->body, $this->config->cache_ttl );
-
-		return $reply->body;
+		return $this->config->cache( $key, $reply->body, $this->config->cache_ttl ) ? $reply->body : null;
 	}
 }

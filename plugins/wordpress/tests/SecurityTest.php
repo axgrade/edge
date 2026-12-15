@@ -136,6 +136,40 @@ final class SecurityTest extends Edge_Test_Case {
 		$this->assertNull( ( new Config( 'http://localhost:8787', Fake_Gateway::KEY, self::EDGE_HEADER ) )->gateway_url );
 	}
 
+	public static function loopback_gateways(): array {
+		return array(
+			array( 'http://localhost:8787', array( '::127.0.0.1:' ) ),
+			array( 'http://127.0.0.1:8787', null ),
+			array( 'http://[::1]:8787', null ),
+		);
+	}
+
+	#[DataProvider( 'loopback_gateways' )]
+	public function test_keyed_loopback_uses_only_a_bounded_direct_connection( string $base, ?array $pin ): void {
+		if ( ! extension_loaded( 'curl' ) || ! defined( 'CURLOPT_CONNECT_TO' ) ) {
+			$this->markTestSkipped( 'PHP cURL with connection pinning is required.' );
+		}
+
+		\WP_Fake::$environment = 'development';
+		$gateway               = new \AxGrade\Edge\Gateway_Client( new Config( $base, Fake_Gateway::KEY, self::EDGE_HEADER ) );
+		$route                 = '/v1/edge/probe/test';
+		$access                = \AxGrade\Edge\Gateway_Access::Credential;
+
+		$this->assertSame( 'ok', $gateway->call( $route, 1.0, $access )?->body );
+		$options = \WP_Fake::$curl_options[ $base . $route ];
+		$this->assertSame( '', $options[ CURLOPT_PROXY ] );
+		$this->assertFalse( $options[ CURLOPT_FOLLOWLOCATION ] );
+		$this->assertSame( CURLPROTO_HTTP, $options[ CURLOPT_PROTOCOLS ] );
+		$this->assertSame( $pin, $options[ CURLOPT_CONNECT_TO ] ?? null );
+		$this->assertGreaterThan( 0, $options[ CURLOPT_TIMEOUT_MS ] );
+		$this->assertLessThanOrEqual( 1000, $options[ CURLOPT_TIMEOUT_MS ] );
+		$this->assertContains( 'Authorization: Bearer ' . Fake_Gateway::KEY, $options[ CURLOPT_HTTPHEADER ] );
+
+		\WP_Fake::$curl_body = str_repeat( 'a', \AxGrade\Edge\Gateway_Client::RECEIPT_BYTES + 1 );
+		$this->assertNull( $gateway->call( $route, 1.0, $access ) );
+		$this->assertSame( array(), \WP_Fake::$requests );
+	}
+
 	public function test_caps_each_reply_body_by_its_type(): void {
 		$limits         = array();
 		\WP_Fake::$http = static function ( string $url, array $args ) use ( &$limits ): array {

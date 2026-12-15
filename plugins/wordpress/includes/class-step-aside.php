@@ -28,8 +28,13 @@ final class Step_Aside {
 	 */
 	public function update( Step_Aside_Signal $signal ): void {
 		if ( $this->config->is_current() ) {
-			update_option( $this->config->state( self::OPTION ), $signal->to_array(), false );
-			$this->config->discard_if_retired( fn () => delete_option( $this->config->state( self::OPTION ) ) );
+			$name = $this->config->state( self::OPTION );
+
+			try {
+				update_option( $name, $signal->to_array(), false );
+			} finally {
+				$this->config->discard_if_retired( static fn () => delete_option( $name ) );
+			}
 		}
 	}
 

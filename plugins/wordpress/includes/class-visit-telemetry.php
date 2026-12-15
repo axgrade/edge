@@ -60,7 +60,7 @@ final class Visit_Telemetry {
 			$due = get_option( $this->config->state( self::DUE_OPTION ) );
 
 			if ( false !== $due ) {
-				schedule_edge_job( self::CRON_HOOK, $this->config->revision, (int) ceil( (float) $due ) );
+				schedule_edge_job( self::CRON_HOOK, $this->config, (int) ceil( (float) $due ) );
 			}
 
 			return;
@@ -93,6 +93,26 @@ final class Visit_Telemetry {
 			return;
 		}
 
+		try {
+			$this->process( $aggregates );
+		} finally {
+			$this->config->discard_if_retired(
+				function (): void {
+					$this->buffer->clear();
+					delete_option( $this->config->state( self::DUE_OPTION ) );
+					delete_option( $this->config->state( self::RETRY_OPTION ) );
+					delete_option( $this->config->state( self::RETRY_AT_OPTION ) );
+				}
+			);
+		}
+	}
+
+	/**
+	 * Updates the buffer and delivery state under the telemetry lock.
+	 *
+	 * @param Visit_Aggregate[] $aggregates This request's visits.
+	 */
+	private function process( array $aggregates ): void {
 		$due_name   = $this->config->state( self::DUE_OPTION );
 		$retry_name = $this->config->state( self::RETRY_OPTION );
 		$retry_at   = $this->config->state( self::RETRY_AT_OPTION );
@@ -123,7 +143,6 @@ final class Visit_Telemetry {
 			}
 
 			$this->buffer->add( $aggregates, $max - count( $queued ) );
-			$this->config->discard_if_retired( $this->buffer->clear( ... ) );
 			$full = $this->buffer->size() + count( $queued ) >= $this->config->flush_threshold;
 
 			$due = $full ? $now : ( false === $due ? $now + $this->config->flush_interval : (float) $due );
@@ -179,9 +198,13 @@ final class Visit_Telemetry {
 	 * @param float $due Deadline in seconds.
 	 */
 	private function schedule_flush( float $due ): void {
+		if ( ! $this->config->is_current() ) {
+			return;
+		}
+
 		update_option( $this->config->state( self::DUE_OPTION ), $due, true );
 		$at = $due <= $this->config->now() ? floor( $due ) : ceil( $due );
-		schedule_edge_job( self::CRON_HOOK, $this->config->revision, (int) $at );
+		schedule_edge_job( self::CRON_HOOK, $this->config, (int) $at );
 	}
 
 	/**

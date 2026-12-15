@@ -98,9 +98,7 @@ function prime_discovery_peers( Config $config, array $files, int $lifetime ): v
 		$peers[ $host ] = $ips && count( $ips ) === count( array_filter( $ips, is_public_ipv4( ... ) ) ) ? $ips[0] : '';
 	}
 
-	if ( $config->is_current() ) {
-		set_transient( $config->state( Manifest_Store::PEERS_TRANSIENT ), $peers, $lifetime );
-	}
+	$config->cache( $config->state( Manifest_Store::PEERS_TRANSIENT ), $peers, $lifetime );
 }
 
 /**
@@ -126,11 +124,15 @@ function discovery_peer_of( Config $config, string $url ): ?string {
  * Keeps one cron event per installation, moving it forward when work is due sooner.
  *
  * @param string $hook      Cron hook.
- * @param string $revision Installation revision.
+ * @param Config $config   Installation config.
  * @param int    $at       Earliest dispatch time.
  */
-function schedule_edge_job( string $hook, string $revision, int $at ): void {
-	$args = array( $revision );
+function schedule_edge_job( string $hook, Config $config, int $at ): void {
+	if ( ! $config->is_current() ) {
+		return;
+	}
+
+	$args = array( $config->revision );
 	$next = wp_next_scheduled( $hook, $args );
 
 	if ( false === $next || $next > $at ) {
@@ -138,7 +140,15 @@ function schedule_edge_job( string $hook, string $revision, int $at ): void {
 			wp_clear_scheduled_hook( $hook, $args );
 		}
 
-		wp_schedule_single_event( $at, $hook, $args );
+		try {
+			wp_schedule_single_event( $at, $hook, $args );
+		} finally {
+			$retired = $config->discard_if_retired( static fn () => wp_clear_scheduled_hook( $hook, $args ) );
+		}
+
+		if ( $retired ) {
+			return;
+		}
 	}
 
 	if ( $at <= time() && ! wp_doing_cron() && ! ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON )

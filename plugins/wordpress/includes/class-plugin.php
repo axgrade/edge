@@ -23,12 +23,14 @@ final class Plugin {
 	/**
 	 * Dependencies.
 	 *
+	 * @param Config              $config    Installation config.
 	 * @param Edge_Handler        $handler   Decides.
 	 * @param Discovery_Responder $discovery Serves discovery files WordPress lacks.
 	 * @param Visit_Telemetry     $telemetry Persists visits on shutdown.
 	 * @param Cache_Compatibility $cache     Keeps agent responses out of page caches.
 	 */
 	public function __construct(
+		private readonly Config $config,
 		private readonly Edge_Handler $handler,
 		private readonly Discovery_Responder $discovery,
 		private readonly Visit_Telemetry $telemetry,
@@ -197,6 +199,7 @@ final class Plugin {
 		);
 
 		return new self(
+			$config,
 			$handler,
 			new Discovery_Responder( $config, $gateway ),
 			new Visit_Telemetry( $config, $gateway, $buffer, $step_aside ),
@@ -218,19 +221,38 @@ final class Plugin {
 			$decision = $this->discovery_decision( $request, $decision );
 		}
 
-		if ( null === $decision || headers_sent() || http_response_code() !== $status ) {
+		if ( null === $decision || headers_sent() || http_response_code() !== $status
+			|| ( Decision_Kind::PassThrough === $decision->kind && null === $decision->visit ) ) {
 			return false;
+		}
+
+		$status_line = null;
+
+		try {
+			if ( ! $this->config->is_current() ) {
+				return false;
+			}
+
+			if ( Decision_Kind::Respond === $decision->kind ) {
+				$this->cache->exclude_current_response();
+				$status_line = wp_get_server_protocol() . ' 200 OK';
+
+				// Order: finish site callbacks and the revision read before checking the native response state.
+				if ( ! $this->config->is_current() || headers_sent() || http_response_code() !== $status ) {
+					return false;
+				}
+			}
+		} catch ( \Throwable $error ) {
+			return false;
+		}
+
+		if ( null !== $status_line ) {
+			$this->send( $decision->response, $status_line );
 		}
 
 		if ( null !== $decision->visit ) {
 			$this->telemetry->record( $decision->visit );
 			add_action( 'shutdown', array( $this->telemetry, 'persist' ), PHP_INT_MAX - 1 );
-		}
-
-		if ( Decision_Kind::Respond === $decision->kind ) {
-			$this->send( $decision->response );
-
-			return true;
 		}
 
 		if ( Decision_Kind::Alternate === $decision->kind ) {
@@ -241,7 +263,7 @@ final class Plugin {
 			}
 		}
 
-		return false;
+		return null !== $status_line;
 	}
 
 	/**
@@ -361,10 +383,12 @@ final class Plugin {
 	/**
 	 * Sends a plugin response.
 	 *
-	 * @param Edge_Response $response Response.
+	 * @param Edge_Response $response    Response.
+	 * @param string        $status_line Prepared HTTP status line.
 	 */
-	private function send( Edge_Response $response ): void {
-		$this->cache->exclude_current_response();
+	private function send( Edge_Response $response, string $status_line ): void {
+		// Constraint: status_header() invokes site filters after the final guard.
+		header( $status_line, true, 200 );
 
 		// Order: discard metadata for the previous body without removing origin cookies or security headers.
 		foreach ( array(
@@ -386,8 +410,6 @@ final class Plugin {
 		) as $header ) {
 			header_remove( $header );
 		}
-
-		status_header( 200 );
 
 		foreach ( $response->headers as $name => $value ) {
 			header( $name . ': ' . $value );

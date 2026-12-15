@@ -37,7 +37,7 @@ final class Gateway_Client {
 	 */
 	public function call( string $route, float $timeout, Gateway_Access $access, array $query = array(), ?string $body = null, ?string $etag = null ): ?Gateway_Reply {
 		$is_public = Gateway_Access::Public === $access;
-		$deadline  = $is_public ? hrtime( true ) + $timeout * 1_000_000_000 : null;
+		$deadline  = hrtime( true ) + $timeout * 1_000_000_000;
 
 		if ( ! $this->config->is_current() ) {
 			return null;
@@ -67,9 +67,9 @@ final class Gateway_Client {
 		}
 
 		$args  = $this->arguments_for( $timeout, $access, $body, etag_of( $etag ) );
-		$reply = is_fixture_gateway( $url ) || ( ! $is_public && is_loopback_gateway( $url ) )
+		$reply = is_fixture_gateway( $url )
 			? $this->fixture_reply( $url, $args, $limit )
-			: $this->https_reply( $url, $args, $limit, $deadline );
+			: $this->direct_reply( $url, $args, $limit, $deadline, $is_public );
 
 		if ( null === $reply || ! $this->config->is_current() ) {
 			return null;
@@ -77,15 +77,22 @@ final class Gateway_Client {
 
 		// Constraint: ADR-287 §5 — a 401 on the manifest or a representation means the key was revoked.
 		if ( Contract::UNAUTHORIZED === $reply->status && Gateway_Access::Revocable === $access ) {
-			update_option( $this->config->state( self::REVOKED_OPTION ), 1, false );
-			$this->config->discard_if_retired( $this->restore( ... ) );
+			try {
+				update_option( $this->config->state( self::REVOKED_OPTION ), 1, false );
+			} finally {
+				$retired = $this->config->discard_if_retired( $this->restore( ... ) );
+			}
+
+			if ( $retired ) {
+				return null;
+			}
 		}
 
 		return $reply;
 	}
 
 	/**
-	 * The fixture and a local gateway use the WordPress HTTP API; the fixture's filter reaches the Docker host.
+	 * The isolated fixture uses the WordPress HTTP API so its filter can reach the Docker host.
 	 *
 	 * @param string              $url   Fixture URL.
 	 * @param array<string,mixed> $args  HTTP arguments.
@@ -109,30 +116,37 @@ final class Gateway_Client {
 	}
 
 	/**
-	 * Fetches an HTTPS reply with a hard body limit and a pinned peer for public URLs.
+	 * Fetches a bounded reply directly, pinning discovery peers and the local gateway hostname.
 	 *
-	 * @param string              $url    Validated HTTPS URL.
-	 * @param array<string,mixed> $args   HTTP arguments.
-	 * @param int                 $limit  Maximum body bytes.
-	 * @param float|null          $deadline  Monotonic discovery deadline in nanoseconds; null for gateway calls.
+	 * @param string              $url       Validated URL.
+	 * @param array<string,mixed> $args      HTTP arguments.
+	 * @param int                 $limit     Maximum body bytes.
+	 * @param float               $deadline  Monotonic deadline in nanoseconds.
+	 * @param bool                $is_public Whether this is an unkeyed discovery request.
 	 */
-	private function https_reply( string $url, array $args, int $limit, ?float $deadline ): ?Gateway_Reply {
+	private function direct_reply( string $url, array $args, int $limit, float $deadline, bool $is_public ): ?Gateway_Reply {
 		if ( ! extension_loaded( 'curl' ) || ( new \WP_Http() )->block_request( $url ) ) {
 			return null;
 		}
 
-		$peer = null;
+		$is_loopback = ! $is_public && is_loopback_gateway( $url );
+		$peer        = null;
 
-		if ( null !== $deadline ) {
-			if ( ! defined( 'CURLOPT_CONNECT_TO' ) ) {
+		if ( $is_public ) {
+			$ip = discovery_peer_of( $this->config, $url );
+
+			if ( null === $ip ) {
 				return null;
 			}
 
-			$peer = discovery_peer_of( $this->config, $url );
+			$peer = '::' . $ip . ':443';
+		} elseif ( $is_loopback && 'localhost' === strtolower( wp_parse_url( $url, PHP_URL_HOST ) ) ) {
+			// Keep the URL authority while dialing the numeric loopback on the same port.
+			$peer = '::127.0.0.1:';
+		}
 
-			if ( null === $peer ) {
-				return null;
-			}
+		if ( null !== $peer && ! defined( 'CURLOPT_CONNECT_TO' ) ) {
+			return null;
 		}
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_init -- WP HTTP resolves again and Requests can decompress after its byte limit.
@@ -152,7 +166,7 @@ final class Gateway_Client {
 		}
 
 		$options = array(
-			CURLOPT_PROTOCOLS      => CURLPROTO_HTTPS,
+			CURLOPT_PROTOCOLS      => $is_loopback ? CURLPROTO_HTTP : CURLPROTO_HTTPS,
 			CURLOPT_PROXY          => '',
 			CURLOPT_FOLLOWLOCATION => false,
 			CURLOPT_TIMEOUT_MS     => (int) ceil( $args['timeout'] * 1000 ),
@@ -189,15 +203,18 @@ final class Gateway_Client {
 			},
 		);
 
-		if ( null !== $peer ) {
+		if ( $is_public || $is_loopback ) {
 			$remaining_ms = (int) floor( ( $deadline - hrtime( true ) ) / 1_000_000 );
 
 			if ( $remaining_ms < 1 ) {
 				return null;
 			}
 
-			$options[ CURLOPT_CONNECT_TO ] = array( '::' . $peer . ':443' );
 			$options[ CURLOPT_TIMEOUT_MS ] = $remaining_ms;
+		}
+
+		if ( null !== $peer ) {
+			$options[ CURLOPT_CONNECT_TO ] = array( $peer );
 		}
 
 		if ( 'POST' === $args['method'] ) {

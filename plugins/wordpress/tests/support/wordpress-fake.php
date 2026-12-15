@@ -18,7 +18,12 @@ final class WP_Fake {
 	public static array $lookups    = array();
 	public static array $headers    = array();
 	public static bool $headers_sent = false;
+	public static ?string $status_line = null;
+	public static bool $external_object_cache = false;
 	public static ?Closure $http    = null;
+	public static ?Closure $before_write = null;
+	public static array $curl_options = array();
+	public static string $curl_body = 'ok';
 	public static string $salt      = 'salt-one';
 	public static bool $can_manage  = true;
 	public static bool $nonce_ok    = true;
@@ -45,7 +50,12 @@ final class WP_Fake {
 		self::$lookups    = array();
 		self::$headers    = array();
 		self::$headers_sent = false;
+		self::$status_line = null;
+		self::$external_object_cache = false;
 		self::$http       = null;
+		self::$before_write = null;
+		self::$curl_options = array();
+		self::$curl_body = 'ok';
 		self::$salt       = 'salt-one';
 		self::$can_manage = true;
 		self::$nonce_ok   = true;
@@ -104,15 +114,23 @@ function get_option( $name, $default = false ) {
 }
 
 function update_option( $name, $value, $autoload = null ) {
+	WP_Fake::$before_write?->__invoke( $name );
 	WP_Fake::$options[ $name ] = $value;
 
 	return true;
 }
 
 function delete_option( $name ) {
+	$deleted = array_key_exists( $name, WP_Fake::$options );
 	unset( WP_Fake::$options[ $name ] );
 
-	return true;
+	if ( str_starts_with( $name, '_transient_' ) && ! str_starts_with( $name, '_transient_timeout_' ) ) {
+		$key     = substr( $name, strlen( '_transient_' ) );
+		$deleted = $deleted || array_key_exists( $key, WP_Fake::$transients );
+		unset( WP_Fake::$transients[ $key ] );
+	}
+
+	return $deleted;
 }
 
 function get_transient( $name ) {
@@ -120,15 +138,41 @@ function get_transient( $name ) {
 }
 
 function set_transient( $name, $value, $expiration = 0 ) {
+	WP_Fake::$before_write?->__invoke( $name );
+
+	if ( ! wp_using_ext_object_cache() ) {
+		if ( $expiration > 0 ) {
+			WP_Fake::$options[ '_transient_timeout_' . $name ] = time() + $expiration;
+		}
+
+		$option = '_transient_' . $name;
+
+		if ( false === WP_Fake::$before_write?->__invoke( $option ) ) {
+			return false;
+		}
+
+		WP_Fake::$options[ $option ] = $value;
+	}
+
 	WP_Fake::$transients[ $name ] = array( $value, $expiration );
 
 	return true;
 }
 
 function delete_transient( $name ) {
-	unset( WP_Fake::$transients[ $name ] );
+	if ( wp_using_ext_object_cache() ) {
+		unset( WP_Fake::$transients[ $name ] );
 
-	return true;
+		return true;
+	}
+
+	$deleted = delete_option( '_transient_' . $name );
+
+	if ( $deleted ) {
+		delete_option( '_transient_timeout_' . $name );
+	}
+
+	return $deleted;
 }
 
 function add_action( $hook, $callback, $priority = 10, $args = 1 ) {
@@ -145,6 +189,10 @@ function add_filter( $hook, $callback, $priority = 10, $args = 1 ) {
 
 function do_action( $hook, ...$args ) {
 	WP_Fake::$fired[] = array( $hook, $args );
+
+	foreach ( array_column( WP_Fake::$actions[ $hook ] ?? array(), 0 ) as $callback ) {
+		$callback( ...$args );
+	}
 }
 
 function register_activation_hook( $file, $callback ) {}
@@ -164,6 +212,7 @@ function wp_next_scheduled( $hook, $args = array() ) {
 }
 
 function wp_schedule_single_event( $timestamp, $hook, $args = array() ) {
+	WP_Fake::$before_write?->__invoke( $hook );
 	WP_Fake::$scheduled[ $hook ] = $timestamp;
 
 	return true;
@@ -180,7 +229,15 @@ function wp_doing_cron() {
 }
 
 function status_header( $status ) {
-	http_response_code( $status );
+	$protocol    = wp_get_server_protocol();
+	$description = 200 === $status ? 'OK' : '';
+	$line        = apply_filters( 'status_header', rtrim( "$protocol $status $description" ), $status, $description, $protocol );
+
+	\AxGrade\Edge\header( $line, true, $status );
+}
+
+function wp_get_server_protocol() {
+	return 'HTTP/1.1';
 }
 
 function wp_salt( $scheme = 'auth' ) {
@@ -284,6 +341,10 @@ function is_404() {
 function wp_cache_delete( $key, $group = '' ) {}
 
 function wp_using_ext_object_cache() {
+	return WP_Fake::$external_object_cache;
+}
+
+function wp_installing() {
 	return false;
 }
 

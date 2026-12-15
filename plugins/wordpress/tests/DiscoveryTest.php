@@ -10,10 +10,13 @@ namespace AxGrade\Edge\Tests;
 use AxGrade\Edge\Agent_Visit_Representation;
 use AxGrade\Edge\Decision_Kind;
 use AxGrade\Edge\Discovery_File;
+use AxGrade\Edge\Discovery_Responder;
 use AxGrade\Edge\Edge_Request;
 use AxGrade\Edge\Key_Vault;
 use AxGrade\Edge\Manifest_Store;
 use AxGrade\Edge\Plugin;
+use AxGrade\Edge\Representation_Loader;
+use AxGrade\Edge\State_Cleaner;
 use PHPUnit\Framework\Attributes\DataProvider;
 use function AxGrade\Edge\discovery_peer_of;
 use function AxGrade\Edge\discovery_url_of;
@@ -138,6 +141,7 @@ final class DiscoveryTest extends Edge_Test_Case {
 	public function test_replacement_clears_old_entity_headers_and_preserves_each_cookie( string $method ): void {
 		$this->route_origin_request( '/llms.txt', $method );
 		add_filter( Plugin::ORIGIN_404, static fn (): bool => true );
+		add_filter( 'status_header', static fn () => throw new \RuntimeException( 'Replacement invoked a site status filter.' ) );
 		\WP_Fake::$is_404  = false;
 		\WP_Fake::$headers = array(
 			'content-length'   => array( '123' ),
@@ -145,12 +149,13 @@ final class DiscoveryTest extends Edge_Test_Case {
 			'etag'             => array( '"old"' ),
 			'set-cookie'       => array( 'first=one', 'second=two' ),
 		);
-		http_response_code( 404 );
+		\AxGrade\Edge\header( 'HTTP/1.1 404 Not Found' );
 
 		$this->expectOutputString( 'GET' === $method ? Fake_Gateway::file_of( self::LLMS_URL ) : '' );
 		$this->assertTrue( apply_filters( Plugin::ORIGIN_RESPONSE, false ) );
 		$this->assertSame( self::LLMS_URL, \WP_Fake::$requests[0][0] ?? null );
 		$this->assertSame( 200, http_response_code() );
+		$this->assertSame( 'HTTP/1.1 200 OK', \WP_Fake::$status_line );
 		$this->assertSame(
 			array(
 				'set-cookie'             => array( 'first=one', 'second=two' ),
@@ -273,6 +278,75 @@ final class DiscoveryTest extends Edge_Test_Case {
 		$this->assertFalse( apply_filters( Plugin::ORIGIN_RESPONSE, false ) );
 		$this->assertSame( 404, http_response_code() );
 		$this->assertSame( array(), \WP_Fake::$requests );
+	}
+
+	public static function body_caches(): array {
+		return array(
+			array( '/llms.txt', 404, Discovery_Responder::TRANSIENT_PREFIX ),
+			array( '/docs/guide', 200, Representation_Loader::TRANSIENT_PREFIX ),
+		);
+	}
+
+	#[DataProvider( 'body_caches' )]
+	public function test_a_body_cache_write_racing_rotation_keeps_the_origin( string $path, int $status, string $prefix ): void {
+		$this->route_origin_request( $path );
+		add_filter( Plugin::ORIGIN_404, static fn (): bool => true );
+		add_filter( Plugin::PUBLIC_PATH, static fn (): bool => true );
+		http_response_code( $status );
+		\WP_Fake::$headers = array( 'content-type' => array( 'text/html; charset=utf-8' ) );
+
+		$vault    = new Key_Vault();
+		$revision = $vault->installation()['revision'];
+		$written  = null;
+
+		\WP_Fake::$before_write = function ( string $key ) use ( $prefix, $vault, $revision, &$written ): void {
+			if ( str_starts_with( $key, $prefix . '_' . $revision ) ) {
+				$written                = $key;
+				\WP_Fake::$before_write = null;
+				$this->assertTrue( $vault->save( Fake_Gateway::KEY, Fake_Gateway::URL ) );
+				( new State_Cleaner() )->drop_runtime_state( $revision );
+			}
+		};
+
+		$this->expectOutputString( '' );
+		$this->assertFalse( apply_filters( Plugin::ORIGIN_RESPONSE, false ) );
+		$this->assertNotNull( $written );
+		$this->assertFalse( get_transient( $written ) );
+		$this->assertFalse( get_option( '_transient_' . $written ) );
+		$this->assertFalse( get_option( '_transient_timeout_' . $written ) );
+		$this->assertSame( $status, http_response_code() );
+	}
+
+	public function test_rechecks_the_revision_after_the_cache_integration_at_emission(): void {
+		$this->route_origin_request( '/llms.txt' );
+		add_filter( Plugin::ORIGIN_404, static fn (): bool => true );
+		\AxGrade\Edge\header( 'HTTP/1.1 404 Not Found' );
+		$headers           = array(
+			'content-length' => array( '24' ),
+			'content-type'   => array( 'text/html' ),
+			'set-cookie'     => array( 'first=one', 'second=two' ),
+		);
+		\WP_Fake::$headers = $headers;
+		$vault             = new Key_Vault();
+		$revision          = $vault->installation()['revision'];
+
+		add_action(
+			'litespeed_control_set_nocache',
+			function () use ( $vault, $revision ): void {
+				$this->assertTrue( $vault->save( Fake_Gateway::KEY, Fake_Gateway::URL ) );
+				( new State_Cleaner() )->drop_runtime_state( $revision );
+			}
+		);
+
+		$this->expectOutputString( 'first chunk second chunk' );
+		$this->assertFalse( apply_filters( Plugin::ORIGIN_RESPONSE, false ) );
+		echo 'first chunk ';
+		echo 'second chunk';
+
+		$this->assertNotSame( $revision, $vault->installation()['revision'] );
+		$this->assertSame( 404, http_response_code() );
+		$this->assertSame( 'HTTP/1.1 404 Not Found', \WP_Fake::$status_line );
+		$this->assertSame( $headers, \WP_Fake::$headers );
 	}
 
 	public function test_discovery_url_profile_accepts_https_443_and_refuses_other_ports_and_ipv6_literals(): void {

@@ -118,10 +118,51 @@ final class Config {
 	 *
 	 * @param callable $undo Removes the write.
 	 */
-	public function discard_if_retired( callable $undo ): void {
+	public function discard_if_retired( callable $undo ): bool {
 		if ( ! $this->is_current() ) {
 			$undo();
+
+			return true;
 		}
+
+		return false;
+	}
+
+	/**
+	 * Caches a value for the current revision and removes a write that races rotation.
+	 *
+	 * @param string $key      Revision-scoped transient name.
+	 * @param mixed  $value    Cached value.
+	 * @param int    $lifetime Lifetime in seconds.
+	 * @return bool Whether the revision remained current through the write.
+	 */
+	public function cache( string $key, mixed $value, int $lifetime ): bool {
+		if ( ! $this->is_current() ) {
+			return false;
+		}
+
+		try {
+			set_transient( $key, $value, $lifetime );
+		} finally {
+			$retired = $this->discard_if_retired(
+				static function () use ( $key ): void {
+					if ( wp_using_ext_object_cache() || wp_installing() ) {
+						delete_transient( $key );
+
+						return;
+					}
+
+					// WordPress can create the timeout option before the value write fails.
+					try {
+						delete_option( '_transient_' . $key );
+					} finally {
+						delete_option( '_transient_timeout_' . $key );
+					}
+				}
+			);
+		}
+
+		return ! $retired;
 	}
 
 	/**

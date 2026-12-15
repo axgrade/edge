@@ -97,7 +97,16 @@ final class Manifest_Store {
 			return;
 		}
 
-		update_option( $this->config->state( self::RETRY_OPTION ), $this->config->now() + $this->config->manifest_retry, false );
+		try {
+			update_option( $retry_name, $this->config->now() + $this->config->manifest_retry, false );
+		} finally {
+			$retired = $this->config->discard_if_retired( static fn () => delete_option( $retry_name ) );
+		}
+
+		if ( $retired ) {
+			return;
+		}
+
 		$this->schedule_refresh();
 
 		// Order: an unreachable gateway keeps the stale manifest; an invalid one drops it.
@@ -140,7 +149,7 @@ final class Manifest_Store {
 		// Keep the validator and the body for a 304 even after the manifest stops being usable.
 		$lifetime = (int) max( 1, ceil( $manifest->ttl_seconds + $manifest->stale_window_seconds ) ) + $this->config->manifest_retry;
 
-		set_transient(
+		$cached = $this->config->cache(
 			$this->config->state( self::TRANSIENT ),
 			array(
 				'text'       => $text,
@@ -150,19 +159,16 @@ final class Manifest_Store {
 			$lifetime
 		);
 
-		delete_option( $this->config->state( self::RETRY_OPTION ) );
-		$this->gateway->restore();
-
-		// Constraint: a refresh that started under the previous configuration leaves nothing behind.
-		if ( ! $this->config->is_current() ) {
-			delete_transient( $this->config->state( self::TRANSIENT ) );
-
+		if ( ! $cached ) {
 			return;
 		}
 
+		delete_option( $this->config->state( self::RETRY_OPTION ) );
+		$this->gateway->restore();
+
 		$args = array( $this->config->revision );
 		wp_clear_scheduled_hook( self::CRON_HOOK, $args );
-		wp_schedule_single_event( (int) ceil( $now + $manifest->ttl_seconds ), self::CRON_HOOK, $args );
+		schedule_edge_job( self::CRON_HOOK, $this->config, (int) ceil( $now + $manifest->ttl_seconds ) );
 
 		prime_discovery_peers( $this->config, $manifest->files, $lifetime );
 	}
@@ -218,6 +224,6 @@ final class Manifest_Store {
 		$retry_at = (float) get_option( $this->config->state( self::RETRY_OPTION ), 0 );
 		$at       = (int) max( floor( $this->config->now() ), ceil( $retry_at ) );
 
-		schedule_edge_job( self::CRON_HOOK, $this->config->revision, $at );
+		schedule_edge_job( self::CRON_HOOK, $this->config, $at );
 	}
 }
