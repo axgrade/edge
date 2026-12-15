@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://api.axgrade.info/schemas/edge-manifest.schema.json",
+  "title": "EdgeManifest",
+  "description": "Body of GET /v1/edge/manifest, contract edge-manifest/1 (ADR-384). The edge adapter parses it strictly: a body that fails this schema is treated like a failed refresh.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contractVersion",
+    "installationId",
+    "generationId",
+    "operatorDirectoryVersion",
+    "approvedPrefixes",
+    "pathHashes",
+    "classifiedAgentOptIn",
+    "ttlSeconds",
+    "staleWindowSeconds",
+    "files",
+    "stepAside"
+  ],
+  "properties": {
+    "contractVersion": { "type": "string", "minLength": 1 },
+    "installationId": { "type": "string", "minLength": 1 },
+    "generationId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Published generation id, `suspended` or `unpublished`."
+    },
+    "operatorDirectoryVersion": {
+      "type": "string",
+      "pattern": "^(none|[1-9][0-9]{0,9})$"
+    },
+    "approvedPrefixes": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^/" }
+    },
+    "pathHashes": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+    },
+    "classifiedAgentOptIn": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "ttlSeconds": { "type": "integer", "minimum": 0 },
+    "staleWindowSeconds": { "type": "integer", "minimum": 0 },
+    "mcpUrl": { "type": "string", "pattern": "^https://" },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "url", "contentType"],
+        "properties": {
+          "path": { "type": "string", "pattern": "^/" },
+          "url": { "type": "string", "pattern": "^https://" },
+          "contentType": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "stepAside": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["quotaExhausted", "renewsAt"],
+      "properties": {
+        "quotaExhausted": { "type": "boolean" },
+        "renewsAt": { "type": ["string", "null"] }
+      }
+    }
+  }
+}
