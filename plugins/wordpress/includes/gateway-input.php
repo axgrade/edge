@@ -218,6 +218,10 @@ function is_public_ipv4( string $ip ): bool {
 function discovery_type_of( mixed $candidate ): ?string {
 	$type = text_of( $candidate ) ?? '';
 
+	if ( Contract::MEDIA_API_CATALOG === $type ) {
+		return $type;
+	}
+
 	// Constraint: \z and the closed character set reject CR, LF and any other header text.
 	if ( 1 !== preg_match( '#\A(?<media>text/(?:plain|markdown)|application/json)(?:; ?charset=utf-8)?\z#i', $type, $match ) ) {
 		return null;

@@ -18,7 +18,9 @@ use AxGrade\Edge\Plugin;
 use AxGrade\Edge\Representation_Loader;
 use AxGrade\Edge\State_Cleaner;
 use PHPUnit\Framework\Attributes\DataProvider;
+use AxGrade\Edge\Contract;
 use function AxGrade\Edge\discovery_peer_of;
+use function AxGrade\Edge\discovery_type_of;
 use function AxGrade\Edge\discovery_url_of;
 
 final class DiscoveryTest extends Edge_Test_Case {
@@ -477,5 +479,11 @@ final class DiscoveryTest extends Edge_Test_Case {
 		$this->assertTrue( $seen[0] );
 		$this->assertSame( $GLOBALS['wp_the_query'], $seen[1] );
 		$this->assertArrayNotHasKey( 'link', \WP_Fake::$headers );
+	}
+
+	public function test_accepts_the_api_catalog_linkset_type_exactly(): void {
+		$this->assertSame( Contract::MEDIA_API_CATALOG, discovery_type_of( Contract::MEDIA_API_CATALOG ) );
+		$this->assertNull( discovery_type_of( 'application/linkset+json' ) );
+		$this->assertNull( discovery_type_of( Contract::MEDIA_API_CATALOG . "\r\nX-Injected: 1" ) );
 	}
 }
