@@ -63,6 +63,8 @@ export class ReferenceAdapter implements EdgeAdapter {
 
       this.isExhausted ||=
         answer?.ok === true && isQuotaExhausted(await answer.text());
+
+      return answer?.ok === true;
     },
   });
 

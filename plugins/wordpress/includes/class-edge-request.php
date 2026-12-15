@@ -37,8 +37,9 @@ final class Edge_Request {
 	 * @param array<string,mixed> $server $_SERVER.
 	 */
 	public static function from_server( array $server ): self {
+		// Constraint: WordPress adds magic quotes to $_SERVER, so a quoted ETag arrives as \"tag\".
 		$field = static fn ( string $name ): string => isset( $server[ $name ] ) && is_string( $server[ $name ] )
-			? $server[ $name ]
+			? wp_unslash( $server[ $name ] )
 			: '';
 
 		$path = wp_parse_url( $field( 'REQUEST_URI' ), PHP_URL_PATH );

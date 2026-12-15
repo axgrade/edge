@@ -52,6 +52,22 @@ final class SecurityTest extends Edge_Test_Case {
 		$this->assertEquals( new Edge_Request( 'GET', self::HOST, '/docs/guide', self::MARKDOWN, self::VISITOR_AGENT ), $request );
 	}
 
+	public function test_reads_the_visitor_request_without_wordpress_magic_quotes(): void {
+		$request = Edge_Request::from_server(
+			array(
+				'REQUEST_METHOD'     => 'GET',
+				'REQUEST_URI'        => '/docs/guide',
+				'HTTP_HOST'          => self::HOST,
+				'HTTP_ACCEPT'        => self::MARKDOWN,
+				'HTTP_USER_AGENT'    => 'Agent \\"quoted\\"',
+				'HTTP_IF_NONE_MATCH' => '\\"generation-1\\"',
+			)
+		);
+
+		$this->assertSame( 'Agent "quoted"', $request->user_agent );
+		$this->assertSame( '"generation-1"', $request->if_none_match );
+	}
+
 	public static function foreign_answers(): array {
 		return array(
 			'another tenant'     => array( Gateway_Fault::ForeignTenant ),

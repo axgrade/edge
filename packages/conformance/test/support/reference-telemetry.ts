@@ -4,7 +4,8 @@ import { sha256Hex, TELEMETRY_FLUSH_VISITS } from '../../src/defaults.js';
 
 export interface ReferenceTelemetryDeps {
   adapterVersion: string;
-  send: (body: string) => Promise<unknown>;
+  // Returns whether the gateway accepted the batch.
+  send: (body: string) => Promise<boolean>;
 }
 
 export interface ReferencePayload {
@@ -22,8 +23,16 @@ export interface ReferencePayload {
 const MAX_AGGREGATES = 1000;
 const WINDOW_SECONDS = 60;
 
+interface ReferenceEvent {
+  eventId: string;
+  occurredAt: string;
+  payload: ReferencePayload;
+}
+
 export class ReferenceTelemetry {
   private readonly visits = new Map<string, ReferencePayload>();
+  // Constraint: as in the core, a failed event is retried once with the next flush, oldest first.
+  private retries: ReferenceEvent[] = [];
   private sending: Promise<unknown> | undefined;
 
   constructor(private readonly deps: ReferenceTelemetryDeps) {}
@@ -60,12 +69,18 @@ export class ReferenceTelemetry {
     const batchId = randomUUID();
     const occurredAt = `${new Date().toISOString().slice(0, 16)}:00.000Z`;
 
-    const events = [...this.visits.values()].map((payload) => ({
-      eventId: sha256Hex(`${batchId}|${payload.pathTemplate}`),
-      occurredAt,
-      payload,
-    }));
+    const retried = new Set(this.retries);
 
+    const events = [
+      ...this.retries,
+      ...[...this.visits.values()].map((payload) => ({
+        eventId: sha256Hex(`${batchId}|${payload.pathTemplate}`),
+        occurredAt,
+        payload,
+      })),
+    ];
+
+    this.retries = [];
     this.visits.clear();
 
     const { maxBatchEvents } = TELEMETRY_LIMITS;
@@ -73,16 +88,23 @@ export class ReferenceTelemetry {
     return Promise.all(
       Array.from(
         { length: Math.ceil(events.length / maxBatchEvents) },
-        (_, index) =>
-          this.deps.send(
+        async (_, index) => {
+          const batch = events.slice(
+            index * maxBatchEvents,
+            (index + 1) * maxBatchEvents,
+          );
+
+          const isAccepted = await this.deps.send(
             JSON.stringify({
               adapterVersion: this.deps.adapterVersion,
-              events: events.slice(
-                index * maxBatchEvents,
-                (index + 1) * maxBatchEvents,
-              ),
+              events: batch,
             }),
-          ),
+          );
+
+          if (!isAccepted) {
+            this.retries.push(...batch.filter((event) => !retried.has(event)));
+          }
+        },
       ),
     );
   }
