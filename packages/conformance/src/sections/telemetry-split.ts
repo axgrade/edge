@@ -34,11 +34,14 @@ export function describeTelemetrySplit({
     // Order: 500 visits flush by count; the gateway answers that flush 5xx, so its events are queued as retries.
     await adapter.sendAll(telemetryVisits());
     await gatewayServer.untilCalls(GATEWAY_PATH.telemetry, 1);
+    // Order: counted before the extra visits, whose flush may already be sent when sendAll returns.
+    const failedCalls = telemetryCalls();
+
     // Constraint: recover before the next flush so it can succeed; no hold, so no timeout race over HTTP.
     gateway.recover();
     await adapter.sendAll(telemetryVisits(PAGE.telemetrySplit, EXTRA_VISITS));
 
-    return telemetryCalls();
+    return failedCalls;
   };
 
   describe('telemetry batch size', () => {

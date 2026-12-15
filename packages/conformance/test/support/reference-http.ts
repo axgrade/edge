@@ -38,11 +38,22 @@ export function markdownResponse(
 ): Response {
   const url = new URL(request.url);
   const path = htmlPathOf(url.pathname);
+  const etag = `"${generationId}"`;
+
+  // Constraint: RFC 9110 §13.1.2 — weak comparison, a list, or `*`.
+  const isUnchanged = (request.headers.get(HEADER.ifNoneMatch) ?? '')
+    .split(',')
+    .map((tag) => tag.trim().replace(/^W\//, ''))
+    .some((tag) => tag === '*' || tag === etag);
 
   return new Response(
-    request.method === HttpMethod.Head.valueOf() ? null : markdown,
+    isUnchanged || request.method === HttpMethod.Head.valueOf()
+      ? null
+      : markdown,
     {
+      status: isUnchanged ? 304 : 200,
       headers: {
+        [HEADER.etag]: etag,
         [HEADER.contentType]: MARKDOWN_CONTENT_TYPE,
         [HEADER.cacheControl]: MARKDOWN_CACHE_CONTROL,
         [HEADER.vary]: HEADER.accept,
