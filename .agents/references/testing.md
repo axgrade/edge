@@ -5,11 +5,11 @@ Two layers, both in Vitest:
 | Layer | Where | What it proves |
 | --- | --- | --- |
 | Unit | `packages/<name>/test/**/*.test.ts` | one module's decisions with plain `Request`/`Response` objects; no network, no timers left running |
-| Conformance (planned, AXG-589) | the `conformance` package (to be created) | the whole adapter against a fixture origin and a fake gateway that can be down, slow or return garbage; every host runs the same suite in CI, the PHP plugin runs it over HTTP |
+| Conformance | `packages/conformance` | the whole adapter against a fixture origin and a fake gateway that can be down, slow or return garbage; every host runs the same suite in CI, the PHP plugin runs it over HTTP |
 
 Rules:
 
-- Every behaviour change has a test that fails without it. A bug fix starts with the failing test.
+- Every behaviour change has a test written to fail without it; CI runs it. Agents write tests but do not run suites locally.
 - Test the contract, not the implementation: build a `Request`, run the public entry, assert the `Response` (status, headers, body bytes). Pass-through tests compare bytes and headers with what the origin sent.
 - Every failure mode of the gateway (down, timeout, 401, 5xx, invalid JSON, unknown contract major, stale manifest) has a case that ends in pass-through.
 - Security cases live in a `describe('security')` block: no visitor cookie or `Authorization` reaches the gateway, no cross-tenant or cross-generation cache hit, exact prefix matching, no raw IP or User-Agent in telemetry.
@@ -19,4 +19,4 @@ Rules:
 - Tests read like the contract: plain `describe`/`it` blocks, one `describe` per contract section, each `it` named for the observable behaviour and following arrange → act → assert separated by blank lines. No scenario tables of `{ name, run }` objects, no hand-rolled runner, no `?? fallback` in a test to satisfy the types.
 - The conformance kit exposes `describeConformance(createAdapter)` that declares those `describe`/`it` blocks; its fixture origin and fake gateway are classes with explicit methods (`gateway.goDown()`, `gateway.serveManifest(manifest)`, `gateway.receivedRequests()`), not a mode string.
 - Never `.skip`, `.only` or delete a test to get green; fix the code or ask.
-- Run `pnpm test` (all) or `pnpm exec vitest run --project <name>`; `pnpm verify` runs the tests related to your change only in CI or with `--tests`; agents do not run tests locally.
+- Humans run `pnpm test` or `pnpm exec vitest run --project <name>`; `pnpm verify` runs related tests only in CI or with `--tests`. Agents do not run tests unless the user asks for a named suite.

@@ -14,7 +14,7 @@ A host is a thin translation: runtime request → Fetch `Request` → `@axgrade/
 3. Implement only the translation and the runtime ports the core asks for (cache, after-response scheduling, secret, clock). If you need a decision the core does not make, add it to the core with its tests first.
 4. The entry point has exactly one `try/catch`, and its `catch` passes the original request to the origin.
 5. Never buffer a pass-through body; stream it.
-6. Tests: unit tests for the translation (headers, status, streaming, `HEAD`), then run the conformance suite against the host (AXG-589).
+6. Tests: unit tests for the translation (headers, status, streaming, `HEAD`) and the host's `describeConformance` file; CI runs them.
 7. `pnpm changeset` for the new or changed package; update the runtime table in `README.md`.
 8. `pnpm verify`.
 

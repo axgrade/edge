@@ -6,6 +6,7 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { generatedConfigs } from './package-template.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const [directory, description] = process.argv.slice(2);
@@ -58,42 +59,14 @@ const manifest = {
     typecheck: 'tsc -p tsconfig.json --noEmit',
   },
 };
-const compilerOptions = runsOnNode
-  ? { lib: ['ES2023'], types: ['node'], noEmit: true }
-  : { lib: ['ES2023', 'WebWorker'], types: [], noEmit: true };
-const files = {
-  'package.json': manifest,
-  'tsconfig.json': {
-    extends: '../../tsconfig.base.json',
-    compilerOptions,
-    include: ['src', 'test'],
-  },
-  'tsconfig.build.json': {
-    extends: './tsconfig.json',
-    compilerOptions: {
-      noEmit: false,
-      rootDir: 'src',
-      outDir: 'dist',
-      customConditions: [],
-    },
-    include: ['src'],
-    exclude: ['**/*.test.ts'],
-  },
-};
 const sources = {
-  'vitest.config.mts': `import { defineProject } from 'vitest/config';\n\nexport default defineProject({\n  test: {\n    name: '${directory}',\n    include: ['test/**/*.test.ts'],\n  },\n});\n`,
+  ...generatedConfigs(directory, runsOnNode),
+  'package.json': `${JSON.stringify(manifest, null, 2)}\n`,
   'src/index.ts': 'export {};\n',
 };
 
 mkdirSync(join(packageDirectory, 'src'), { recursive: true });
 mkdirSync(join(packageDirectory, 'test'), { recursive: true });
-
-for (const [name, content] of Object.entries(files)) {
-  writeFileSync(
-    join(packageDirectory, name),
-    `${JSON.stringify(content, null, 2)}\n`,
-  );
-}
 
 for (const [name, content] of Object.entries(sources)) {
   writeFileSync(join(packageDirectory, name), content);

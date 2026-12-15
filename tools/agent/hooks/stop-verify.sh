@@ -27,11 +27,15 @@ changes="$( { git diff HEAD --name-only; git ls-files --others --exclude-standar
 [ "$(cat .agent-state/.verify-blocked 2>/dev/null)" = "$current" ] && exit 0
 # verify may reformat files, so fingerprints are taken after it runs.
 # Scope = this session's uncommitted work (same as the change detection above), not the whole branch.
+started="$(date +%s)"
 if output="$(AGENT_BASE_REF="${AGENT_BASE_REF:-HEAD}" node tools/agent/verify.mjs 2>&1)"; then
+  # Constraint: one line per run, to size the hook timeout from measured durations.
+  echo "$(date -u +%FT%TZ) pass $(( $(date +%s) - started ))s" >> .agent-state/verify-timings.log
   remember .agent-state/.verify-ok
   exit 0
 fi
+echo "$(date -u +%FT%TZ) fail $(( $(date +%s) - started ))s" >> .agent-state/verify-timings.log
 remember .agent-state/.verify-blocked
-REASON="pnpm verify failed on your changes; fix the causes, then finish:
+REASON="pnpm verify failed on your changes. Fix what you can; a protected-file integrity failure needs a human (AGENT_ALLOW_PROTECTED=1): report it and stop, never work around it.
 $(printf '%s' "$output" | tail -n 30)" node -e 'process.stdout.write(JSON.stringify({ decision: "block", reason: process.env.REASON }))'
 exit 0

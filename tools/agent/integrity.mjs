@@ -2,8 +2,10 @@
 // Flags changes that make checks pass by weakening them instead of fixing code.
 // Usage: node tools/agent/integrity.mjs [--base <ref> | --staged]
 // Intentional exceptions (requested by a human): AGENT_ALLOW_PROTECTED=1.
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { generatedConfigs } from './package-template.mjs';
 import {
   addedLines,
   changedFiles,
@@ -16,7 +18,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const PROTECTED = [
   /^eslint\.config\.mjs$/,
   /^tools\/eslint\//,
-  /^tools\/agent\/(integrity|verify|changed-files)\.mjs$/,
+  /^tools\/agent\/(integrity|verify|changed-files|package-template)\.mjs$/,
   /^(packages\/[^/]+\/)?tsconfig[^/]*\.json$/,
   /^(packages\/[^/]+\/)?vitest\.config\.mts$/,
   /^\.husky\//,
@@ -62,13 +64,35 @@ const base = args.includes(STAGED)
 const allowProtected = process.env.AGENT_ALLOW_PROTECTED === '1';
 const files = changedFiles(root, base);
 const problems = [];
+const GENERATED_CONFIG =
+  /^packages\/([a-z][a-z0-9-]*)\/(tsconfig\.json|tsconfig\.build\.json|vitest\.config\.mts)$/;
+
+// Constraint: a config byte-identical to `pnpm new:package` output is the generator's, not a hand edit, so it needs no approval.
+function isGeneratedConfig(path) {
+  const match = GENERATED_CONFIG.exec(path);
+
+  if (!match || !existsSync(resolve(root, path))) {
+    return false;
+  }
+
+  const [, directory, name] = match;
+  const content = readFileSync(resolve(root, path), 'utf8');
+
+  return [false, true].some(
+    (runsOnNode) => generatedConfigs(directory, runsOnNode)[name] === content,
+  );
+}
 
 for (const { path, state } of files) {
   if (BACKUP_FILE.test(path) && state !== 'deleted') {
     problems.push(`${path}: editor or merge backup file; delete it`);
   }
 
-  if (!allowProtected && PROTECTED.some((pattern) => pattern.test(path))) {
+  if (
+    !allowProtected &&
+    PROTECTED.some((pattern) => pattern.test(path)) &&
+    !isGeneratedConfig(path)
+  ) {
     problems.push(
       `${path}: protected check configuration changed (needs a human; AGENT_ALLOW_PROTECTED=1)`,
     );

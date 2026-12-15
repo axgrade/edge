@@ -32,7 +32,7 @@ Every code-running adapter behaves the same; the conformance suite is the gate f
 
 ## Classification and telemetry
 
-- Classify agents by Web Bot Auth signature (Ed25519, WebCrypto) and published IP ranges from the operator directory named in the manifest; else the declared User-Agent level. `agent_browser` is never opted in.
+- Today agents are classified by the declared User-Agent only (`confidence: declared`). Planned (AXG-468): Web Bot Auth signatures (Ed25519, WebCrypto) and published IP ranges from the operator directory named in the manifest. `agent_browser` is never opted in.
 - Aggregate `agent.visit` per minute by path template, class, representation and status in a bounded buffer (1000); flush after the response (`waitUntil`, timer or shutdown hook) to `POST /v1/edge/agent-visits` as `{ adapterVersion, events: [{ eventId, occurredAt, payload }] }`, at most 500 events per batch; 202 returns `{ accepted, quotaExhausted, renewsAt }`.
 - Payload: `class` (`training_crawler`, `search_crawler`, `assistant_user`, `other`), `confidence` (`declared`), `pathTemplate`, `representation` (`markdown`, `origin`, `file`), `status`, `bytes`, `count`, `windowSeconds: 60`. `eventId` is the SHA-256 of a per-flush random id and the aggregate key (64 characters, unique across isolates and flushes); `occurredAt` is the minute start.
 - Path template: the normalised path of an approved public page or discovery file; per segment, all digits → `:n`, a UUID or 16+ hex characters → `:id`; no query, fragment or trailing slash; a `.md` twin as its HTML path; at most 512 characters, matching `/^\/[^\s?#]{0,511}$/`.
