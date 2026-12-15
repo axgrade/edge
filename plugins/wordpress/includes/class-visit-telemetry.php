@@ -157,11 +157,11 @@ final class Visit_Telemetry {
 	 */
 	private function admit( array $aggregates ): bool {
 		// Order: options as this request loaded them; take() rereads them under the lock before sending.
+		// Constraint: as in the core, only fresh aggregates make a batch full; retried events ride along with the next flush.
 		$due         = get_option( $this->config->state( self::DUE_OPTION ) );
-		$queued      = count( (array) get_option( $this->config->state( self::RETRY_OPTION ), array() ) );
 		$retry_after = (float) get_option( $this->config->state( self::RETRY_AT_OPTION ), 0 );
 		$now         = $this->config->now();
-		$full        = $this->buffer->add( $aggregates, $this->config->max_visit_aggregates ) + $queued >= $this->config->flush_threshold;
+		$full        = $this->buffer->add( $aggregates, $this->config->max_visit_aggregates ) >= $this->config->flush_threshold;
 
 		if ( false === $due ) {
 			$next = $full ? $now : $now + $this->config->flush_interval;
@@ -210,7 +210,7 @@ final class Visit_Telemetry {
 		}
 
 		// Constraint: lock-free admissions can race on the deadline, so a full buffer is due whatever it says.
-		$is_full = $this->buffer->size() + count( $queued ) >= $this->config->flush_threshold;
+		$is_full = $this->buffer->size() >= $this->config->flush_threshold;
 
 		if ( $now < $retry_after || ( $now < (float) $due && ! $is_full ) ) {
 			$this->schedule_flush( max( $retry_after, (float) $due ) );

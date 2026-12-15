@@ -146,6 +146,26 @@ final class TelemetryTest extends Edge_Test_Case {
 		$this->assertSame( array(), \WP_Fake::$locks );
 	}
 
+	public function test_waits_for_500_fresh_aggregates_after_a_timed_out_batch(): void {
+		$aggregates = array_map(
+			static fn ( int $page ): Visit_Aggregate => new Visit_Aggregate( self::minute(), '/docs/page-' . $page, 'other', 'markdown', 200, 1, 10 ),
+			range( 1, 499 )
+		);
+
+		$this->buffer->add( $aggregates, 1000 );
+		$this->gateway->fail( Gateway_Fault::Down );
+		$this->record( '/docs/guide' );
+		$this->telemetry->persist();
+		$this->gateway->recover();
+
+		$this->record( '/docs/next' );
+		$this->telemetry->persist();
+
+		$this->assertCount( 1, $this->gateway->batches() );
+		$this->assertCount( 500, \WP_Fake::$options[ $this->config()->state( Visit_Telemetry::RETRY_OPTION ) ] );
+		$this->assertCount( 1, $this->buffer->aggregates );
+	}
+
 	public function test_leaves_a_due_batch_to_the_request_already_sending(): void {
 		$aggregates = array_map(
 			static fn ( int $page ): Visit_Aggregate => new Visit_Aggregate( self::minute(), '/docs/page-' . $page, 'other', 'markdown', 200, 1, 10 ),
