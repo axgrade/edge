@@ -1,4 +1,5 @@
 import { type EdgeManifest, HEADER } from './contract.js';
+import { AgentLevel } from './enums/agent-level.enum.js';
 import { type OperatorDirectoryStore } from './operator-directory-store.js';
 import { type EdgeConfig } from './options.js';
 import { type EdgeContext } from './ports.js';
@@ -8,8 +9,13 @@ import {
   userAgentOf,
 } from './web/classify-agent.js';
 import { isValidEd25519 } from './web/ed25519.js';
+import { type IpAddress, ipAddressOf } from './web/ip-range.js';
 import { type OperatorDirectory } from './web/operator-directory.js';
-import { signedAgentOf, signerOf } from './web/verified-agent.js';
+import {
+  rangedAgentOf,
+  signerOf,
+  verifiedAgentOf,
+} from './web/verified-agent.js';
 import {
   type WebBotSignature,
   webBotSignatureOf,
@@ -25,6 +31,11 @@ export interface ClassificationTarget {
   context: EdgeContext;
 }
 
+interface VerificationTarget {
+  directory: OperatorDirectory;
+  address: IpAddress | undefined;
+}
+
 export class AgentClassifier {
   constructor(private readonly deps: AgentClassifierDeps) {}
 
@@ -33,10 +44,21 @@ export class AgentClassifier {
     { manifest, context }: ClassificationTarget,
   ): Promise<AgentClassification> {
     const declared = classifyAgent(request.headers);
-    // Constraint: a request without a signature never waits for the directory.
-    const isUnsigned = !request.headers.has(HEADER.signatureInput);
 
-    if (isUnsigned) {
+    // Constraint: the visitor IP is parsed here and never leaves the classifier; a malformed one matches no range.
+    const address =
+      context.clientIp === undefined
+        ? undefined
+        : ipAddressOf(context.clientIp);
+
+    const isRangeCandidate =
+      declared.level === AgentLevel.Declared && address !== undefined;
+
+    // Constraint: only a signed request or a declared agent with an IP waits for the directory; a human never does.
+    const isUnverifiable =
+      !request.headers.has(HEADER.signatureInput) && !isRangeCandidate;
+
+    if (isUnverifiable) {
       return declared;
     }
 
@@ -50,9 +72,25 @@ export class AgentClassifier {
       return declared;
     }
 
+    return (await this.verifiedOf(request, { directory, address })) ?? declared;
+  }
+
+  private async verifiedOf(
+    request: Request,
+    { directory, address }: VerificationTarget,
+  ): Promise<AgentClassification | undefined> {
     const signed = await this.signedAgentOf(request, directory);
 
-    return signed ?? declared;
+    const ranged =
+      address === undefined
+        ? undefined
+        : rangedAgentOf(directory, {
+            address,
+            userAgent: userAgentOf(request.headers),
+          });
+
+    // Order: a valid signature, then a published IP range; the caller falls back to the declared User-Agent.
+    return signed ?? ranged;
   }
 
   private async signedAgentOf(
@@ -77,7 +115,7 @@ export class AgentClassifier {
     });
 
     return isAuthentic
-      ? signedAgentOf(signer.operator, userAgentOf(request.headers))
+      ? verifiedAgentOf(signer.operator, userAgentOf(request.headers))
       : undefined;
   }
 

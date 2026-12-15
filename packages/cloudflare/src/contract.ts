@@ -9,7 +9,11 @@ export const EDGE_BUILD = {
 // Constraint: the Cache API keys entries by URL; the core's key is opaque, so it becomes the path.
 export const CACHE_KEY_ORIGIN = 'https://representations.axgrade.invalid/';
 
-export const HEADER = { cacheControl: 'cache-control' } as const;
+export const HEADER = {
+  cacheControl: 'cache-control',
+  // Constraint: Cloudflare sets it to the visitor's address and overwrites any value the visitor sends.
+  connectingIp: 'cf-connecting-ip',
+} as const;
 
 // Constraint: ADR-133 — representations live in the Worker's own cache, never in the zone cache that serves HTML.
 export const REPRESENTATION_CACHE_NAME = 'axgrade-representations';

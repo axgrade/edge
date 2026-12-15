@@ -48,7 +48,7 @@ Only the markdown text of a representation is ever buffered (to cache and answer
 | User-Agent contains `ChatGPT-User`, `Claude-User`, `Perplexity-User`     | class `assistant_user`, level `declared`                         |
 | anything else                                                            | class `other`: a person, or an agent that did not declare itself |
 
-Tokens are matched case-insensitively, first match wins. `declared` means the client says who it is; the Worker does not verify it. A classified agent gets markdown without asking only if the manifest opts its class in (off by default). Verified classification (Web Bot Auth signatures and published IP ranges) is not implemented yet in this Worker or in the core. Classification never blocks anyone.
+Tokens are matched case-insensitively, first match wins. `declared` means the client says who it is; the Worker does not verify it. A classified agent gets markdown without asking only if the manifest opts its class in (off by default). An agent is `verified` by a valid Web Bot Auth signature or, for a declared agent, by its `CF-Connecting-IP` (set by Cloudflare, not by the visitor) inside a range its operator publishes; the address never leaves the Worker. Classification never blocks anyone.
 
 ### What leaves the site and where
 

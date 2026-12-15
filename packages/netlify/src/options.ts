@@ -10,4 +10,6 @@ export interface NetlifyNextOptions {
 export interface NetlifyContext {
   next: (options: NetlifyNextOptions) => Promise<Response>;
   waitUntil: (work: Promise<unknown>) => void;
+  // Constraint: Netlify's own reading of the visitor's address, not a request header.
+  ip?: string;
 }

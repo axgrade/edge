@@ -93,7 +93,7 @@ What the host never touches: the request body, the body of any response from you
 
 ### 3. How it identifies an agent
 
-As the core decides; see [How an agent is identified](../core/README.md#how-an-agent-is-identified). The host passes every request header to the core and adds no signal of its own. Classification never blocks anyone.
+As the core decides; see [How an agent is identified](../core/README.md#how-an-agent-is-identified). The host passes every request header to the core, and the socket's `remoteAddress` as the client IP for published IP ranges; it never reads `X-Forwarded-For`, which a visitor can forge, so behind a proxy the ranges match nothing and the agent stays `declared`. Classification never blocks anyone.
 
 ### 4. What leaves the site and where
 

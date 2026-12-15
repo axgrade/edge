@@ -1,6 +1,7 @@
 import { AgentClass } from '../enums/agent-class.enum.js';
 import { AgentLevel } from '../enums/agent-level.enum.js';
 import { type AgentClassification } from './classify-agent.js';
+import { type IpAddress, isInRange } from './ip-range.js';
 import {
   type DirectoryOperator,
   type OperatorDirectory,
@@ -22,11 +23,11 @@ export function signerOf(
   )[0];
 }
 
-export function signedAgentOf(
+export function verifiedAgentOf(
   { operatorKey, agents }: DirectoryOperator,
   userAgent: string,
 ): AgentClassification {
-  // Constraint: the key proves the operator; the agent is the one of its agents the User-Agent names, if any.
+  // Constraint: the key or the range proves the operator; the agent is the one of its agents the User-Agent names, if any.
   const agent = agents.find(({ userAgentPatterns }) =>
     userAgentPatterns.some((pattern) => userAgent.includes(pattern)),
   );
@@ -37,4 +38,24 @@ export function signedAgentOf(
     operator: operatorKey,
     agent: agent?.name,
   };
+}
+
+export interface RangeClaim {
+  address: IpAddress;
+  userAgent: string;
+}
+
+export function rangedAgentOf(
+  directory: OperatorDirectory,
+  { address, userAgent }: RangeClaim,
+): AgentClassification | undefined {
+  const operator = directory.operators.find(({ agents }) =>
+    agents.some(({ ipRanges }) =>
+      ipRanges.some((range) => isInRange(address, range)),
+    ),
+  );
+
+  return operator === undefined
+    ? undefined
+    : verifiedAgentOf(operator, userAgent);
 }

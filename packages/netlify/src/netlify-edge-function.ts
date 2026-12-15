@@ -20,6 +20,7 @@ export class NetlifyEdgeFunction {
 
     try {
       return await this.deps.handler.handle(request, {
+        clientIp: context.ip,
         next: origin,
         waitUntil: (work) => {
           context.waitUntil(work);

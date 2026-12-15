@@ -132,7 +132,7 @@ What it never touches: the HTML body, the route's status, your cookies, request 
 | User-Agent contains `ChatGPT-User`, `Claude-User`, `Perplexity-User`     | class `assistant_user`, level `declared`                         |
 | anything else                                                            | class `other`: a person, or an agent that did not declare itself |
 
-`declared` means the client says who it is; nothing verifies it. Verified classification (Web Bot Auth signatures and published IP ranges) is not implemented yet. Classification never blocks anyone: it only selects markdown for agent classes the site owner opted in (off by default) and labels the statistics.
+`declared` means the client says who it is. A valid Web Bot Auth signature makes it `verified`. Published IP ranges are not checked here: Next.js 15 middleware has no trusted visitor address (`request.ip` is gone) and forwarded headers can be forged on `next start`, so the host passes no IP. Classification never blocks anyone: it only selects markdown for agent classes the site owner opted in (off by default) and labels the statistics.
 
 ### 4. What leaves the site, and where
 

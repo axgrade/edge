@@ -1,5 +1,6 @@
 import { OPERATOR_DIRECTORY } from '../contract.js';
 import { AgentClass } from '../enums/agent-class.enum.js';
+import { type IpRange, ipRangeOf } from './ip-range.js';
 import {
   completeOf,
   entriesOf,
@@ -19,6 +20,7 @@ export interface DirectoryAgent {
   name: string;
   agentClass: AgentClass;
   userAgentPatterns: string[];
+  ipRanges: IpRange[];
 }
 
 export interface DirectoryOperator {
@@ -59,7 +61,7 @@ function keyOf(entry: unknown): SignatureKey | undefined {
 }
 
 function agentOf(entry: unknown): DirectoryAgent | undefined {
-  const { name, agentClass, userAgentPatterns } =
+  const { name, agentClass, userAgentPatterns, ipRanges } =
     fieldsOf<keyof DirectoryAgent>(entry);
 
   return completeOf({
@@ -69,6 +71,10 @@ function agentOf(entry: unknown): DirectoryAgent | undefined {
     userAgentPatterns: textsOf(userAgentPatterns)
       ?.filter((pattern) => pattern.length > 0)
       .map((pattern) => pattern.toLowerCase()),
+    // Constraint: a malformed CIDR is dropped, so it never matches.
+    ipRanges: textsOf(ipRanges)
+      ?.map(ipRangeOf)
+      .filter((range) => range !== undefined),
   });
 }
 

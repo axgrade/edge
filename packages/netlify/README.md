@@ -76,7 +76,7 @@ The function reaches your site with `context.next({ sendConditionalRequest: true
 
 ### 3. How it identifies an agent
 
-Nothing specific to Netlify: the core reads the request's `Accept` header, the path and the declared User-Agent token. See the table in [`packages/core/README.md`, "How an agent is identified"](../core/README.md#how-an-agent-is-identified). The function does not use Netlify's `netlify-agent-category` header.
+Nothing specific to Netlify: the core reads the request's `Accept` header, the path and the declared User-Agent token. For published IP ranges the host passes `context.ip`, Netlify's own reading of the visitor's address. See the table in [`packages/core/README.md`, "How an agent is identified"](../core/README.md#how-an-agent-is-identified). The function does not use Netlify's `netlify-agent-category` header.
 
 ### 4. What leaves the site, and where
 

@@ -9,6 +9,8 @@ export const EDGE_BUILD = {
 // Constraint: Vercel continues to the origin when the middleware answers with this header (next()).
 export const MIDDLEWARE_NEXT_HEADER = 'x-middleware-next';
 export const CONTENT_TYPE_HEADER = 'content-type';
+// Constraint: Vercel sets it to the visitor's address and overwrites any value sent; `ipAddress` of @vercel/functions reads the same header.
+export const CLIENT_IP_HEADER = 'x-real-ip';
 
 // Constraint: the core adds the Link alternate only to an HTML answer; see continuation-marker.ts.
 export const CONTINUATION_CONTENT_TYPE = 'text/html';

@@ -3,6 +3,7 @@ import {
   markContinuationAsHtml,
   unmarkContinuation,
 } from './continuation-marker.js';
+import { CLIENT_IP_HEADER } from './contract.js';
 import { type VercelRequestContext } from './options.js';
 import {
   checkOrigin,
@@ -33,6 +34,7 @@ export class VercelMiddleware {
 
     try {
       const response = await handler.handle(request, {
+        clientIp: request.headers.get(CLIENT_IP_HEADER) ?? undefined,
         next: (forwarded) => this.continueTo(forwarded),
         waitUntil: (work) => {
           context.waitUntil(work);

@@ -3,7 +3,7 @@ import {
   CacheApiRepresentationCache,
   type EdgeCache,
 } from './cache-api-cache.js';
-import { EDGE_BUILD } from './contract.js';
+import { EDGE_BUILD, HEADER } from './contract.js';
 import { OriginForwarder } from './origin-forwarder.js';
 
 export interface WorkerEnv {
@@ -40,6 +40,7 @@ export class AxGradeWorker {
       const handler = await this.handlerFor(env);
 
       return await handler.handle(request, {
+        clientIp: request.headers.get(HEADER.connectingIp) ?? undefined,
         next: origin.send,
         waitUntil: (work) => {
           ctx.waitUntil(work);

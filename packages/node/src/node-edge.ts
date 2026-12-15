@@ -26,6 +26,11 @@ export interface Settled {
 
 export type NodeDecision = ToOrigin | Respond | Settled;
 
+interface RoutedVisit {
+  request: Request;
+  clientIp: string | undefined;
+}
+
 const PLAIN_ORIGIN: ToOrigin = {
   kind: NodeDecisionKind.Origin,
   alternateLink: undefined,
@@ -44,19 +49,26 @@ export class NodeEdge {
         return PLAIN_ORIGIN;
       }
 
+      // Constraint: the socket peer, never X-Forwarded-For, which a visitor can forge.
+      const routed = { request, clientIp: visit.incoming.socket.remoteAddress };
+
       return isDiscoveryPath(new URL(request.url).pathname)
-        ? await this.discovery(request, origin)
-        : await this.page(request);
+        ? await this.discovery(routed, origin)
+        : await this.page(routed);
     } catch {
       // Constraint: never break the customer's site; any failure hands the request to the origin unchanged.
       return origin.settle(undefined) ? SETTLED : PLAIN_ORIGIN;
     }
   }
 
-  private async page(request: Request): Promise<NodeDecision> {
+  private async page({
+    request,
+    clientIp,
+  }: RoutedVisit): Promise<NodeDecision> {
     const forwarded: Request[] = [];
 
     const response = await this.deps.handler.handle(request, {
+      clientIp,
       next: (passed) => {
         forwarded.push(passed);
 
@@ -78,13 +90,14 @@ export class NodeEdge {
   }
 
   private async discovery(
-    request: Request,
+    { request, clientIp }: RoutedVisit,
     origin: OriginHold,
   ): Promise<NodeDecision> {
     const answered: Response[] = [];
 
     // Constraint: the core replaces only the origin's 404 here, so it needs the origin's real answer before deciding.
     const response = await this.deps.handler.handle(request, {
+      clientIp,
       next: async () => {
         const originAnswer = await origin.answer();
 

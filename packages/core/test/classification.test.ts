@@ -27,7 +27,13 @@ import {
   serveDirectory,
   signedRequest,
   type SignedRequestInput,
+  type WireDirectory,
 } from './support/web-bot-auth.js';
+
+interface RangeVisit {
+  clientIp: string;
+  request?: Request;
+}
 
 interface ClassificationSetup {
   gateway: FakeGateway;
@@ -68,6 +74,25 @@ function signedBy(
 
 function assistantRequest(): Request {
   return siteRequest(START_PATH, { headers: { 'user-agent': ASSISTANT_UA } });
+}
+
+function serveFrom(
+  { harness }: ClassificationSetup,
+  { clientIp, request = assistantRequest() }: RangeVisit,
+): Promise<Response> {
+  return harness.handler.handle(request, { ...harness.context, clientIp });
+}
+
+function directoryWithRanges(key: BotKey, ipRanges: string[]): WireDirectory {
+  const directory = directoryFor(key);
+
+  return {
+    ...directory,
+    operators: directory.operators.map((operator) => ({
+      ...operator,
+      agents: operator.agents.map((agent) => ({ ...agent, ipRanges })),
+    })),
+  };
 }
 
 async function expectDeclaredAfterFailure(
@@ -198,6 +223,119 @@ describe('Web Bot Auth', () => {
   });
 });
 
+describe('published IP ranges', () => {
+  const IPV4_INSIDE = '23.98.142.180';
+  const IPV6_INSIDE = '2a01:4f8:c0c:1::5';
+  const OUTSIDE = '198.51.100.9';
+
+  it('counts a declared agent from a published IPv4 range as verified, with its operator and agent', async () => {
+    const setup = await classificationSetup();
+
+    const response = await serveFrom(setup, { clientIp: IPV4_INSIDE });
+
+    expect(await response.text()).toBe(ORIGIN_HTML);
+    expect(await payloadsOf(setup)).toEqual([VERIFIED_ASSISTANT]);
+  });
+
+  it('counts a declared agent from a published IPv6 range as verified', async () => {
+    const setup = await classificationSetup();
+
+    await serveFrom(setup, { clientIp: IPV6_INSIDE });
+
+    expect(await payloadsOf(setup)).toEqual([VERIFIED_ASSISTANT]);
+  });
+
+  it('matches an IPv4 visitor a dual-stack socket reports as IPv4-mapped IPv6', async () => {
+    const setup = await classificationSetup();
+
+    await serveFrom(setup, { clientIp: `::ffff:${IPV4_INSIDE}` });
+
+    expect(await payloadsOf(setup)).toEqual([VERIFIED_ASSISTANT]);
+  });
+
+  it('keeps a declared agent outside every range declared', async () => {
+    const setup = await classificationSetup();
+
+    await serveFrom(setup, { clientIp: OUTSIDE });
+
+    expect(await payloadsOf(setup)).toEqual([DECLARED_ASSISTANT]);
+  });
+
+  it.each(['23.98.142.999', '23.98.142', '2a01:4f8::c0c::5', 'not-an-ip', ''])(
+    'keeps a declared agent with the malformed IP %j declared',
+    async (clientIp) => {
+      const setup = await classificationSetup();
+
+      await serveFrom(setup, { clientIp });
+
+      expect(await payloadsOf(setup)).toEqual([DECLARED_ASSISTANT]);
+    },
+  );
+
+  it('never matches a malformed published range', async () => {
+    const setup = await classificationSetup();
+
+    serveDirectory(
+      setup.gateway,
+      directoryWithRanges(setup.key, [
+        '23.98.142.176/33',
+        '23.98.142.176',
+        '23.98.142.176/x',
+        '2a01:4f8::/129',
+      ]),
+    );
+
+    await serveFrom(setup, { clientIp: IPV4_INSIDE });
+
+    expect(await payloadsOf(setup)).toEqual([DECLARED_ASSISTANT]);
+  });
+
+  it('keeps a declared agent from the range of a disabled operator declared', async () => {
+    const setup = await classificationSetup();
+
+    serveDirectory(setup.gateway, {
+      ...directoryFor(setup.key),
+      disabledOperators: ['openai'],
+    });
+
+    await serveFrom(setup, { clientIp: IPV4_INSIDE });
+
+    expect(await payloadsOf(setup)).toEqual([DECLARED_ASSISTANT]);
+  });
+
+  it('keeps a declared agent without a client IP declared and never asks for the directory', async () => {
+    const setup = await classificationSetup();
+
+    await setup.harness.serve(assistantRequest());
+
+    expect(await payloadsOf(setup)).toEqual([DECLARED_ASSISTANT]);
+    expect(setup.gateway.callsTo(DIRECTORY_PATH)).toBe(0);
+  });
+
+  it('never makes a human from a published range wait for the directory', async () => {
+    const setup = await classificationSetup();
+
+    const response = await serveFrom(setup, {
+      clientIp: IPV4_INSIDE,
+      request: siteRequest(START_PATH),
+    });
+
+    expect(await response.text()).toBe(ORIGIN_HTML);
+    expect(setup.gateway.callsTo(DIRECTORY_PATH)).toBe(0);
+  });
+
+  it('verifies by range after a tampered signature', async () => {
+    const setup = await classificationSetup();
+
+    await serveFrom(setup, {
+      clientIp: IPV4_INSIDE,
+      request: await signedBy(setup, { signedAuthority: 'other.example' }),
+    });
+
+    expect(await payloadsOf(setup)).toEqual([VERIFIED_ASSISTANT]);
+  });
+});
+
 describe('declared agents', () => {
   it('keeps an agent User-Agent with an ordinary Accept declared and never asks for the directory', async () => {
     const setup = await classificationSetup();
@@ -303,6 +441,29 @@ describe('security', () => {
 
     expect(JSON.stringify(setup.gateway.telemetryBatches())).not.toContain(
       ASSISTANT_UA,
+    );
+  });
+
+  it('never sends the client IP to the gateway, in a request or in telemetry', async () => {
+    const setup = await classificationSetup();
+    const clientIp = '23.98.142.180';
+
+    await serveFrom(setup, { clientIp });
+
+    await payloadsOf(setup);
+
+    const sent = setup.gateway.receivedRequests();
+
+    expect(
+      sent.filter(
+        ({ url, headers }) =>
+          url.includes(clientIp) ||
+          [...headers.values()].some((header) => header.includes(clientIp)),
+      ),
+    ).toEqual([]);
+
+    expect(JSON.stringify(setup.gateway.telemetryBatches())).not.toContain(
+      clientIp,
     );
   });
 });

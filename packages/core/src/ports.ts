@@ -1,6 +1,7 @@
 export interface EdgeContext {
   next: (request: Request) => Promise<Response>;
   waitUntil?: (work: Promise<unknown>) => void;
+  clientIp?: string | undefined;
 }
 
 export interface Clock {

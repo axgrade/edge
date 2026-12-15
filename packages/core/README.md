@@ -62,7 +62,7 @@ Every host follows this flow. Each host README links here and adds only what is 
 | User-Agent contains `ChatGPT-User`, `Claude-User`, `Perplexity-User`     | class `assistant_user`, level `declared`                         |
 | anything else                                                            | class `other`: a person, or an agent that did not declare itself |
 
-`declared` means the client says who it is; the core does not verify it. Spoofing a User-Agent gets you at most the public markdown of an approved page, which anyone can get with `Accept: text/markdown`. Verified classification (Web Bot Auth signatures and published IP ranges, ADR-263) is not implemented yet. Classification never blocks anyone. It only selects markdown for opted-in classes and labels the statistics.
+`declared` means the client says who it is; the core does not verify it. Spoofing a User-Agent gets you at most the public markdown of an approved page, which anyone can get with `Accept: text/markdown`. An agent is `verified` (ADR-263) by a valid Web Bot Auth signature from a key of the operator directory, or else, when the host passes `EdgeContext.clientIp`, by an address inside an IPv4 or IPv6 range the operator publishes; the address is only compared in the core and never sent anywhere. Classification never blocks anyone. It only selects markdown for opted-in classes and labels the statistics.
 
 ### What leaves the site, and where
 

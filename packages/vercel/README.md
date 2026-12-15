@@ -74,7 +74,7 @@ The middleware never fetches your page. On Vercel the origin is reached by retur
 
 ### 3. How it identifies an agent
 
-Nothing specific to Vercel: the core reads the request's `Accept` header, the path and the declared User-Agent token. See the table in [`packages/core/README.md`, "How an agent is identified"](../core/README.md#how-an-agent-is-identified).
+Nothing specific to Vercel: the core reads the request's `Accept` header, the path and the declared User-Agent token. For published IP ranges the host passes `x-real-ip`, which Vercel sets and overwrites (the header `ipAddress` of `@vercel/functions` reads), never `X-Forwarded-For`. See the table in [`packages/core/README.md`, "How an agent is identified"](../core/README.md#how-an-agent-is-identified).
 
 ### 4. What leaves the site, and where
 

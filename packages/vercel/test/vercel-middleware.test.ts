@@ -278,3 +278,28 @@ describe('telemetry', () => {
     expect(gateway.paths).toContain(AGENT_VISITS_PATH);
   });
 });
+
+describe('client IP', () => {
+  it('passes the x-real-ip Vercel sets to the core, never X-Forwarded-For', async () => {
+    const handler = handlerWith(new FakeGateway(true));
+    const handle = vi.spyOn(handler, 'handle');
+
+    const middleware = new VercelMiddleware({
+      handler,
+      origin: () => Promise.resolve(next()),
+      fetchOrigin: vi.fn<FetchOrigin>(),
+    });
+
+    await middleware.handle(
+      new Request(DOCS_URL, {
+        headers: {
+          'x-real-ip': '23.98.142.180',
+          'x-forwarded-for': '198.51.100.9',
+        },
+      }),
+      { waitUntil: vi.fn() },
+    );
+
+    expect(handle.mock.calls[0]?.[1].clientIp).toBe('23.98.142.180');
+  });
+});

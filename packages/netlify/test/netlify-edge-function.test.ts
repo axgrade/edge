@@ -216,3 +216,17 @@ describe('telemetry', () => {
     expect(gateway.paths).toContain(AGENT_VISITS_PATH);
   });
 });
+
+describe('client IP', () => {
+  it('passes the context IP Netlify reads to the core', async () => {
+    const handler = handlerWith(new FakeGateway(true));
+    const handle = vi.spyOn(handler, 'handle');
+
+    await new NetlifyEdgeFunction({ handler }).handle(new Request(DOCS_URL), {
+      ...contextWith(() => Promise.resolve(originPage())),
+      ip: '2a01:4f8::1',
+    });
+
+    expect(handle.mock.calls[0]?.[1].clientIp).toBe('2a01:4f8::1');
+  });
+});
