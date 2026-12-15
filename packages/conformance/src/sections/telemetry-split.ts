@@ -13,8 +13,8 @@ import { type ConformanceSuite } from './suite.js';
 
 // Constraint: the queued retries plus these fresh aggregates exceed what one batch may carry.
 const EXTRA_VISITS = TELEMETRY_FLUSH_VISITS + 1;
-// Constraint: two flushes' worth of visits; one flush alone takes about half the slow budget on WordPress.
-const TWO_FLUSHES_TIMEOUT_MS = 2 * SLOW_TEST_TIMEOUT_MS;
+// Constraint: two flushes' worth of visits plus three batches; one flush alone takes up to ~8 s on WordPress in CI.
+const TWO_FLUSHES_TIMEOUT_MS = 3 * SLOW_TEST_TIMEOUT_MS;
 
 export function describeTelemetrySplit({
   gateway,
