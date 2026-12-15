@@ -14,6 +14,8 @@ describe('representation cache', () => {
     const harness = createWorkerHarness();
 
     await harness.serve(markdownRequest(DOCS_PATH));
+    // Order: the cache write runs after the response, in waitUntil.
+    await Promise.all(harness.pending);
     const second = await harness.serve(markdownRequest(DOCS_PATH));
 
     expect(await second.text()).toBe(MARKDOWN);

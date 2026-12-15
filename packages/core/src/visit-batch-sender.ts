@@ -44,12 +44,23 @@ export class VisitBatchSender {
         events.slice(index * MAX_BATCH_EVENTS, (index + 1) * MAX_BATCH_EVENTS),
     );
 
-    await Promise.all(
-      batches.map((batch) => this.post({ events: batch, retried: retriedIds })),
+    // Order: batches go one after another, so a 429 keeps the rest of the flush for the retry unsent.
+    await batches.reduce(
+      async (throttled, batch) =>
+        (await throttled)
+          ? this.keep(batch)
+          : this.post({ events: batch, retried: retriedIds }),
+      Promise.resolve(false),
     );
   }
 
-  private async post({ events, retried }: VisitBatch): Promise<void> {
+  private keep(events: VisitEvent[]): boolean {
+    this.retry.push(...events);
+
+    return true;
+  }
+
+  private async post({ events, retried }: VisitBatch): Promise<boolean> {
     const { config, gateway, stepAside } = this.deps;
 
     const reply = await gateway.call({
@@ -65,7 +76,7 @@ export class VisitBatchSender {
     if (receipt) {
       stepAside.update(receipt);
 
-      return;
+      return false;
     }
 
     if (isRetryable(reply?.status)) {
@@ -73,5 +84,7 @@ export class VisitBatchSender {
       this.retry.push(...events.filter(({ eventId }) => !retried.has(eventId)));
       this.retryAt = reply ? retryAtOf(reply.headers, config.clock.now()) : 0;
     }
+
+    return reply?.status === 429;
   }
 }

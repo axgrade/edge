@@ -34,6 +34,7 @@ export const PATH = {
   probe: '/_axgrade/probe/node-nonce',
   discovery: '/.well-known/node-card.json',
   largeDiscovery: '/.well-known/node-large.json',
+  mediumDiscovery: '/.well-known/node-medium.json',
 } as const;
 
 export const ACCEPT = {
@@ -45,15 +46,19 @@ export const MEDIA = {
   markdown: 'text/markdown; charset=utf-8',
   html: 'text/html; charset=utf-8',
   json: 'application/json',
+  discovery: 'application/json; charset=utf-8',
   binary: 'application/octet-stream',
 } as const;
 
 export const UPLOAD_BYTES = Buffer.from([0x00, 0xff, 0xfe, 0x80, 0x0d, 0x0a]);
 export const ORIGIN_HTML = '<h1>origin</h1>';
 export const DISCOVERY_BODY = '{"name":"node"}';
-// Constraint: one byte past the 64 KiB hold, so the origin's 404 is replayed instead of replaced.
-export const LARGE_404 = 'x'.repeat(64 * 1024 + 1);
+// Constraint: one byte past the 1 MiB hold of a 404, so the origin's 404 is replayed instead of replaced.
+export const LARGE_404 = 'x'.repeat(1024 * 1024 + 1);
+// Constraint: past the 64 KiB hold of other answers, still inside the 404 hold, so the core's file replaces it.
+export const MEDIUM_404 = 'x'.repeat(64 * 1024 + 1);
 export const FILE_ROUTE = '/files/';
+export const NOSNIFF = 'nosniff';
 export const ORIGIN_JSON = '{"origin":true}';
 export const ORIGIN_LINK = '</site.css>; rel="preload"; as="style"';
 export const STATUS_MESSAGE = 'Fine Indeed';
@@ -71,11 +76,13 @@ export const MANIFEST: EdgeManifest = {
   staleWindowSeconds: 60,
   classifiedAgentOptIn: [],
   operatorDirectoryVersion: 'directory-1',
-  files: [PATH.discovery, PATH.largeDiscovery].map((path) => ({
-    path,
-    url: `${GATEWAY_URL}${FILE_ROUTE}${path.slice(path.lastIndexOf('/') + 1)}`,
-    contentType: MEDIA.json,
-  })),
+  files: [PATH.discovery, PATH.largeDiscovery, PATH.mediumDiscovery].map(
+    (path) => ({
+      path,
+      url: `${GATEWAY_URL}${FILE_ROUTE}${path.slice(path.lastIndexOf('/') + 1)}`,
+      contentType: MEDIA.discovery,
+    }),
+  ),
   stepAside: { quotaExhausted: false, renewsAt: null },
 };
 

@@ -4,6 +4,7 @@ import {
   MARKDOWN_CACHE_CONTROL,
   MARKDOWN_CONTENT_TYPE,
   MEDIA_TYPE,
+  NOSNIFF,
   VARY_VALUE,
 } from '../contract.js';
 import { headerText } from './headers.js';
@@ -49,7 +50,10 @@ export function discoveryResponse(
   { body, contentType }: DiscoveryFile,
 ): Response {
   return new Response(request.method === HTTP_METHOD.head ? null : body, {
-    headers: { [HEADER.contentType]: contentType },
+    headers: {
+      [HEADER.contentType]: contentType,
+      [HEADER.contentTypeOptions]: NOSNIFF,
+    },
   });
 }
 

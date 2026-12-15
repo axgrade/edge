@@ -28,16 +28,21 @@ export class AxgradeMiddleware {
       return customer;
     }
 
-    const route = markRouteAsHtml(customer, request);
+    // Constraint: never break the customer's site; any failure returns the customer's continuation, never a 500.
+    try {
+      const route = markRouteAsHtml(customer, request);
 
-    const response = await this.deps.edge.handle(request, {
-      next: () => Promise.resolve(route.response),
-      waitUntil: (work) => {
-        event.waitUntil(work);
-      },
-    });
+      const response = await this.deps.edge.handle(request, {
+        next: () => Promise.resolve(route.response),
+        waitUntil: (work) => {
+          event.waitUntil(work);
+        },
+      });
 
-    return route.marked ? unmarkRoute(response) : response;
+      return route.marked ? unmarkRoute(response) : response;
+    } catch {
+      return customer;
+    }
   }
 
   private async customerAnswer(

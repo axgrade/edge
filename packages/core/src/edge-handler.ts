@@ -1,11 +1,14 @@
-import { ANSWERED_METHODS, type EdgeManifest } from './contract.js';
+import { ANSWERED_METHODS } from './contract.js';
 import {
   alternateFor,
   type EdgeDecision,
   passThrough,
   responseFor,
 } from './decision.js';
-import { type DiscoveryResponder } from './discovery-responder.js';
+import {
+  type DiscoveryResponder,
+  type DiscoveryTarget,
+} from './discovery-responder.js';
 import { PassThroughReason } from './enums/pass-through-reason.enum.js';
 import { RepresentationFormat } from './enums/representation-format.enum.js';
 import { type ManifestStore } from './manifest-store.js';
@@ -72,12 +75,12 @@ export class EdgeHandler {
       context,
     });
 
-    return file ?? this.pageAnswer(request, manifest);
+    return file ?? this.pageAnswer(request, { manifest, context });
   }
 
   private async pageAnswer(
     request: Request,
-    manifest: EdgeManifest,
+    { manifest, context }: DiscoveryTarget,
   ): Promise<EdgeDecision> {
     const negotiation = await negotiate(request, manifest);
 
@@ -87,6 +90,10 @@ export class EdgeHandler {
 
     return negotiation.format === RepresentationFormat.Html
       ? alternateFor(negotiation)
-      : this.deps.markdown.answer(request, { manifest, negotiation });
+      : this.deps.markdown.answer(request, {
+          manifest,
+          negotiation,
+          context,
+        });
   }
 }

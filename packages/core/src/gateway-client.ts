@@ -1,6 +1,14 @@
-import { AUTH_SCHEME, HEADER, HTTP_METHOD, MEDIA_TYPE } from './contract.js';
+import {
+  AUTH_SCHEME,
+  GATEWAY_REDIRECT,
+  HEADER,
+  HTTP_METHOD,
+  MEDIA_TYPE,
+} from './contract.js';
 import { GatewayAccess } from './enums/gateway-access.enum.js';
 import { type EdgeConfig } from './options.js';
+import { cappedBody } from './web/capped-body.js';
+import { isInternalHost, isLoopbackHost } from './web/gateway-input.js';
 
 export interface GatewayCall {
   route: string;
@@ -25,8 +33,14 @@ export class GatewayClient {
   constructor(private readonly config: EdgeConfig) {}
 
   async call(call: GatewayCall): Promise<GatewayReply | undefined> {
+    const url = this.urlFor(call);
+
+    if (this.isForbidden(url, call.access)) {
+      return undefined;
+    }
+
     try {
-      const response = await this.config.fetch(this.requestFor(call));
+      const response = await this.config.fetch(this.requestFor(call, url));
       const { status, headers } = response;
 
       // Constraint: ADR-287 §5 — a 401 means the credential was revoked.
@@ -35,7 +49,7 @@ export class GatewayClient {
 
       const ok = response.ok || status === 304;
 
-      return { status, ok, headers, text: await response.text() };
+      return { status, ok, headers, text: await this.textOf(response, call) };
     } catch {
       return undefined;
     }
@@ -49,9 +63,7 @@ export class GatewayClient {
     this.revoked = false;
   }
 
-  private requestFor(call: GatewayCall): Request {
-    const { route, query, timeoutMs, body, access } = call;
-
+  private urlFor({ route, query, access }: GatewayCall): URL {
     // Constraint: a public file comes with its absolute URL in the manifest; keyed routes live under gatewayUrl.
     const url = new URL(
       access === GatewayAccess.Public ? route : this.config.gatewayUrl + route,
@@ -59,12 +71,41 @@ export class GatewayClient {
 
     url.search = new URLSearchParams(query).toString();
 
+    return url;
+  }
+
+  private isForbidden({ hostname }: URL, access: GatewayAccess): boolean {
+    // Constraint: a public file never comes from an internal host; loopback only in a loopback (test) setup.
+    const isTestSetup =
+      isLoopbackHost(new URL(this.config.gatewayUrl).hostname) &&
+      isLoopbackHost(hostname);
+
+    return (
+      access === GatewayAccess.Public &&
+      isInternalHost(hostname) &&
+      !isTestSetup
+    );
+  }
+
+  private requestFor(call: GatewayCall, url: URL): Request {
+    const { timeoutMs, body } = call;
+
     return new Request(url, {
       method: body === undefined ? HTTP_METHOD.get : HTTP_METHOD.post,
       headers: this.headersFor(call),
       body: body ?? null,
+      redirect: GATEWAY_REDIRECT,
       signal: AbortSignal.timeout(timeoutMs),
     });
+  }
+
+  private textOf(response: Response, { access }: GatewayCall): Promise<string> {
+    // Constraint: a public file over discoveryMaxBytes errors the read, so a truncated body is never kept.
+    return access === GatewayAccess.Public
+      ? new Response(
+          cappedBody(response.body, this.config.discoveryMaxBytes),
+        ).text()
+      : response.text();
   }
 
   private headersFor({ body, etag, access }: GatewayCall): Headers {

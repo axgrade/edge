@@ -130,6 +130,16 @@ describe('manifest lifetime', () => {
       expect(harness.pending).toHaveLength(1);
     });
 
+    it('clears the wait timer once the manifest arrives first', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+      const harness = createHarness(servingGateway());
+
+      await harness.serve(siteRequest('/docs/a'));
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
     it('keeps refreshing after the wait, so the next request is served', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout'] });
 

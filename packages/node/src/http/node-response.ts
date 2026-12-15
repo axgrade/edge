@@ -62,7 +62,12 @@ export function writeAnswer(
 }
 
 export function clearHeaders(native: ServerResponse): void {
-  for (const name of native.getHeaderNames()) {
+  // Constraint: an origin's nosniff stays; the core's file never loosens it.
+  const names = native
+    .getHeaderNames()
+    .filter((name) => name !== HEADER.contentTypeOptions);
+
+  for (const name of names) {
     native.removeHeader(name);
   }
 }

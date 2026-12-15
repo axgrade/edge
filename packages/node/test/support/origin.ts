@@ -6,6 +6,7 @@ import {
   ORIGIN_JSON,
   EARLY_HINT,
   LARGE_404,
+  MEDIUM_404,
   ORIGIN_LINK,
   PATH,
   RAW_HEADER,
@@ -97,20 +98,24 @@ const HEAD_WRITERS = new Map<string, HeadWriter>([
       native.writeHead(200);
     },
   ],
-  ...[PATH.missing, PATH.discovery, PATH.largeDiscovery].map(
-    (path): [string, HeadWriter] => [
-      path,
-      (native) => {
-        htmlHeader(native);
-        native.writeHead(404);
-      },
-    ],
-  ),
+  ...[
+    PATH.missing,
+    PATH.discovery,
+    PATH.largeDiscovery,
+    PATH.mediumDiscovery,
+  ].map((path): [string, HeadWriter] => [
+    path,
+    (native) => {
+      htmlHeader(native);
+      native.writeHead(404);
+    },
+  ]),
 ]);
 
 const BODIES = new Map<string, string>([
   [PATH.data, ORIGIN_JSON],
   [PATH.largeDiscovery, LARGE_404],
+  [PATH.mediumDiscovery, MEDIUM_404],
 ]);
 
 function answerRead(path: string, native: ServerResponse): void {

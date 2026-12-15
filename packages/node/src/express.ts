@@ -26,6 +26,7 @@ export function axgrade(options: NodeEdgeOptions = {}): RequestHandler {
         return undefined;
       },
       limitBytes: DEFAULTS.originHoldBytes,
+      notFoundLimitBytes: DEFAULTS.notFoundHoldBytes,
     });
 
     const decision = await edge.route(

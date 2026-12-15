@@ -34,6 +34,7 @@ export const HEADER = {
   authorization: 'authorization',
   cacheControl: 'cache-control',
   contentType: 'content-type',
+  contentTypeOptions: 'x-content-type-options',
   edge: 'x-axgrade-edge',
   etag: 'etag',
   ifNoneMatch: 'if-none-match',
@@ -52,6 +53,15 @@ export const MEDIA_TYPE = {
 } as const;
 
 export const MARKDOWN_CONTENT_TYPE = 'text/markdown; charset=utf-8';
+export const NOSNIFF = 'nosniff';
+
+// Constraint: a discovery file is served only as an inert type, the same set as the WordPress plugin's discovery_type_of.
+export const DISCOVERY_CONTENT_TYPE = {
+  apiCatalog:
+    'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"',
+  inert: /^(text\/(?:plain|markdown)|application\/json)(?:; ?charset=utf-8)?$/i,
+  charset: '; charset=utf-8',
+} as const;
 export const MARKDOWN_CACHE_CONTROL = 'private, max-age=300';
 export const PROBE_CACHE_CONTROL = 'no-store';
 export const AUTH_SCHEME = 'Bearer';
@@ -90,6 +100,9 @@ export const CACHE_KEY_SEPARATOR = '|';
 export const PATH_HASH_ALGORITHM = 'SHA-256';
 export const VARY_VALUE = 'Accept';
 
+// Constraint: a redirect is never followed; a 3xx is not an answer.
+export const GATEWAY_REDIRECT = 'manual';
+
 export const HTTP_METHOD = { get: 'GET', head: 'HEAD', post: 'POST' } as const;
 
 // Constraint: ADR-133 — only GET and HEAD are ever answered by the adapter.
@@ -113,6 +126,15 @@ export const SECURE_URL = {
   http: 'http:',
   loopbackHosts: new Set<string>(['localhost', '[::1]']),
   loopbackIpv4: /^127(?:\.\d{1,3}){3}$/,
+  // Constraint: a public file never comes from an unspecified (0/8, ::), private (10/8, 172.16/12, 192.168/16, fc00::/7),
+  // shared (100.64/10) or link-local (169.254/16, fe80::/10) literal host.
+  internalIpv4:
+    /^(?:(?:0|10)(?:\.\d{1,3}){3}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|192\.168(?:\.\d{1,3}){2}|169\.254(?:\.\d{1,3}){2})$/,
+  internalIpv6: /^\[(?:f[cd][\da-f]{2}:|fe[89ab][\da-f]:|::\]$)/i,
+  // Constraint: an IPv4-mapped IPv6 host (::ffff:a.b.c.d, which URL serialises as ::ffff:hhhh:hhhh) is judged by its IPv4.
+  mappedIpv4: /^\[::ffff:(?<dotted>\d{1,3}(?:\.\d{1,3}){3})\]$/i,
+  mappedIpv4Hex: /^\[::ffff:(?<high>[\da-f]{1,4}):(?<low>[\da-f]{1,4})\]$/i,
+  ipv4Separator: '.',
 } as const;
 
 // Constraint: User-Agent tokens published by each operator, matched case-insensitively.

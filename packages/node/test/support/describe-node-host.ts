@@ -7,6 +7,7 @@ import {
   LARGE_404,
   markdownOf,
   MEDIA,
+  NOSNIFF,
   ORIGIN_HTML,
   ORIGIN_JSON,
   ORIGIN_LINK,
@@ -159,11 +160,26 @@ export function describeNodeHost(start: HostStarter): void {
         const response = await visit(PATH.discovery);
 
         expect(response.status).toBe(200);
-        expect(response.headers.get(HEADER_NAME.contentType)).toBe(MEDIA.json);
+
+        expect(response.headers.get(HEADER_NAME.contentType)).toBe(
+          MEDIA.discovery,
+        );
+
+        expect(response.headers.get(HEADER_NAME.contentTypeOptions)).toBe(
+          NOSNIFF,
+        );
+
         expect(await response.text()).toBe(DISCOVERY_BODY);
       });
 
-      it("replays the origin's 404 unchanged once it passes the 64 KiB hold", async () => {
+      it('replaces an origin 404 past 64 KiB, since a 404 is held up to 1 MiB', async () => {
+        const response = await visit(PATH.mediumDiscovery);
+
+        expect(response.status).toBe(200);
+        expect(await response.text()).toBe(DISCOVERY_BODY);
+      });
+
+      it("replays the origin's 404 unchanged once it passes the 1 MiB hold", async () => {
         const response = await visit(PATH.largeDiscovery);
 
         expect(response.status).toBe(404);

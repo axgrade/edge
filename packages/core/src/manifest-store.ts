@@ -48,13 +48,17 @@ export class ManifestStore {
 
     context.waitUntil?.(refreshing);
 
-    // Constraint: a cold start delays a request by manifestWaitMs at most.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    // Constraint: a cold start delays a request by manifestWaitMs at most; the timer never outlives the race.
     return Promise.race([
       refreshing,
-      new Promise((resolve) =>
-        setTimeout(resolve, this.deps.config.manifestWaitMs),
-      ),
-    ]);
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, this.deps.config.manifestWaitMs);
+      }),
+    ]).finally(() => {
+      clearTimeout(timer);
+    });
   }
 
   private freshness(): ManifestFreshness {

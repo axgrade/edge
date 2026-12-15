@@ -14,6 +14,7 @@ export const ENV = {
 
 export const HEADER = {
   contentType: 'content-type',
+  contentTypeOptions: 'x-content-type-options',
   host: 'host',
   link: 'link',
 } as const;

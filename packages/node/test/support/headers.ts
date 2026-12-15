@@ -4,6 +4,7 @@ export const HEADER_NAME = {
   forwardedFor: 'x-forwarded-for',
   userAgent: 'user-agent',
   contentType: 'content-type',
+  contentTypeOptions: 'x-content-type-options',
   cookie: 'cookie',
   forwardedHost: 'x-forwarded-host',
   forwardedProto: 'x-forwarded-proto',

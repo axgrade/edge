@@ -43,6 +43,7 @@ export function axgradeFastify(
         native: reply.raw,
         start: started.signal,
         limitBytes: DEFAULTS.originHoldBytes,
+        notFoundLimitBytes: DEFAULTS.notFoundHoldBytes,
       });
 
       // Order: Fastify runs the route only after this hook returns, so a held origin ends the hook and the hold settles later.

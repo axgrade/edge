@@ -95,7 +95,7 @@ describe('security: origin and setup failures', () => {
   });
 
   it.each(['match', 'put'] as const)(
-    'passes through with one origin call when cache.%s rejects',
+    'serves the downloaded markdown when cache.%s rejects',
     async (failing) => {
       const harness = createWorkerHarness({
         cache: () => Promise.resolve(failingCache(failing)),
@@ -103,10 +103,29 @@ describe('security: origin and setup failures', () => {
 
       const response = await harness.serve(markdownRequest(DOCS_PATH));
 
-      expect(await response.text()).toBe(ORIGIN_HTML);
-      expect(harness.network.receivedByOrigin()).toHaveLength(1);
+      expect(await response.text()).toBe(MARKDOWN);
+      await expect(Promise.all(harness.pending)).resolves.toBeDefined();
     },
   );
+
+  it('answers from the origin without building a handler when the key is empty', async () => {
+    let opens = 0;
+
+    const harness = createWorkerHarness({
+      env: { AXGRADE_EDGE_KEY: '' },
+      cache: () => {
+        opens += 1;
+
+        return Promise.resolve(new MemoryCacheApi());
+      },
+    });
+
+    const response = await harness.serve(markdownRequest(DOCS_PATH));
+
+    expect(await response.text()).toBe(ORIGIN_HTML);
+    expect(harness.network.receivedByGateway()).toHaveLength(0);
+    expect(opens).toBe(0);
+  });
 
   it.each(['http://gateway.test', 'not a url', ''])(
     'never sends the key to the gateway URL %j and uses the default gateway instead',

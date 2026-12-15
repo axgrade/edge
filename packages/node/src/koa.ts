@@ -23,6 +23,7 @@ export function axgradeKoa(options: NodeEdgeOptions = {}): Middleware {
         return downstream.then(() => context.status);
       },
       limitBytes: DEFAULTS.originHoldBytes,
+      notFoundLimitBytes: DEFAULTS.notFoundHoldBytes,
     });
 
     const decision = await edge.route(

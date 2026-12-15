@@ -3,7 +3,7 @@ import { GatewayAccess } from './enums/gateway-access.enum.js';
 import { RepresentationFormat } from './enums/representation-format.enum.js';
 import { type GatewayClient } from './gateway-client.js';
 import { type EdgeConfig } from './options.js';
-import { type RepresentationCache } from './ports.js';
+import { type EdgeContext, type RepresentationCache } from './ports.js';
 import { cacheKeyOf } from './web/cache-key.js';
 
 export interface RepresentationLoaderDeps {
@@ -17,6 +17,13 @@ export interface RepresentationTarget {
   host: string;
   htmlPath: string;
   pathHash: string;
+  context: EdgeContext;
+}
+
+export interface CacheWrite {
+  key: string;
+  markdown: string;
+  context: EdgeContext;
 }
 
 export class RepresentationLoader {
@@ -24,7 +31,9 @@ export class RepresentationLoader {
 
   async load(target: RepresentationTarget): Promise<string | undefined> {
     const key = cacheKeyOf(target);
-    const cached = await this.deps.cache.get(key);
+
+    // Constraint: a failing cache is a miss or a skipped write, never a failed answer.
+    const cached = await this.deps.cache.get(key).catch(() => undefined);
 
     if (cached !== undefined) {
       return cached;
@@ -32,13 +41,24 @@ export class RepresentationLoader {
 
     const markdown = await this.download(target);
 
-    if (markdown === undefined) {
-      return undefined;
+    if (markdown !== undefined) {
+      await this.store({ key, markdown, context: target.context });
     }
 
-    await this.deps.cache.put(key, markdown);
-
     return markdown;
+  }
+
+  private async store({ key, markdown, context }: CacheWrite): Promise<void> {
+    const stored = this.deps.cache.put(key, markdown).catch(() => undefined);
+
+    // Order: the write runs after the response when the runtime can wait for it.
+    if (context.waitUntil === undefined) {
+      await stored;
+
+      return;
+    }
+
+    context.waitUntil(stored);
   }
 
   private async download({

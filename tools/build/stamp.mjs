@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 
 const VERSION_PLACEHOLDER = /(['"])0\.0\.0(?:-source)?\1/g;
 const BUILD_PLACEHOLDER = /(['"])0{64}\1/g;
-const PACKAGE_NAME_PLACEHOLDER = /(['"])@axgrade\/edge-node\1/g;
 
 export function sha256(text) {
   return createHash('sha256').update(text).digest('hex');
@@ -27,9 +26,7 @@ export function stampBuild(files, { name, version }) {
 
   const versioned = files.map(([path, code]) => [
     path,
-    code
-      .replace(VERSION_PLACEHOLDER, (_, quote) => quote + version + quote)
-      .replace(PACKAGE_NAME_PLACEHOLDER, (_, quote) => quote + name + quote),
+    code.replace(VERSION_PLACEHOLDER, (_, quote) => quote + version + quote),
   ]);
 
   const build = sha256(

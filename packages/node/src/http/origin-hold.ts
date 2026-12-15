@@ -23,12 +23,14 @@ export interface OriginHoldDeps {
   // Constraint: Koa writes ctx.body after its middleware chain returns, so its start resolves with the status instead.
   start: () => Promise<number> | undefined;
   limitBytes: number;
+  notFoundLimitBytes: number;
 }
 
 export class OriginHold {
   private state = HoldState.Idle;
   private answered: Promise<Response> | undefined;
   private heldBytes = 0;
+  private status: number | undefined;
   private readonly queue: (() => void)[] = [];
   private readonly writers: NativeWriters;
   private announce: ((status: number) => void) | undefined;
@@ -145,9 +147,14 @@ export class OriginHold {
 
     this.queue.push(replay);
     this.heldBytes += bytes;
+    this.status ??= status;
     this.announce?.(status);
 
-    if (this.heldBytes > this.deps.limitBytes) {
+    // Constraint: a 404 may become the core's file, so it is held longer than any other answer.
+    const limitBytes =
+      this.status === 404 ? this.deps.notFoundLimitBytes : this.deps.limitBytes;
+
+    if (this.heldBytes > limitBytes) {
       this.release();
     }
   }

@@ -79,17 +79,22 @@ describe('representation failures fall back to the origin', () => {
     expect(await response.text()).toBe(ORIGIN_HTML);
   });
 
-  it('passes through and never throws when a port throws', async () => {
-    const harness = createHarness(servingGateway(), {
-      cache: {
-        get: () => Promise.reject(new Error('cache down')),
-        put: () => Promise.resolve(),
-      },
-    });
+  it.each([
+    {
+      get: () => Promise.reject(new Error('cache down')),
+      put: () => Promise.resolve(),
+    },
+    {
+      get: () => Promise.resolve(undefined),
+      put: () => Promise.reject(new Error('cache full')),
+    },
+  ])('serves the downloaded markdown when the cache fails', async (cache) => {
+    const harness = createHarness(servingGateway(), { cache });
 
     const response = await harness.serve(startRequest());
 
-    expect(await response.text()).toBe(ORIGIN_HTML);
+    expect(await response.text()).toBe(MARKDOWN);
+    await expect(settle(harness)).resolves.toBeUndefined();
   });
 });
 

@@ -78,7 +78,8 @@ export class DiscoveryResponder {
 
     const file = this.files.get(entry.url) ?? (await this.download(entry));
 
-    if (file !== undefined) {
+    // Constraint: a download that outlived its generation is served once but never cached into the next one.
+    if (file !== undefined && generationId === this.generationId) {
       this.files.set(entry.url, file);
     }
 

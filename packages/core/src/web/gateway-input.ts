@@ -1,11 +1,13 @@
 import { isSupportedContractVersion } from '../contract-version.js';
 import {
+  DISCOVERY_CONTENT_TYPE,
   type DiscoveryFileEntry,
   type EdgeManifest,
   HEADER,
   SECURE_URL,
   type StepAsideSignal,
 } from '../contract.js';
+import { DEFAULTS } from '../defaults.js';
 import {
   completeOf,
   entriesOf,
@@ -17,6 +19,39 @@ import {
   textsOf,
 } from './parse-json.js';
 
+export function isLoopbackHost(hostname: string): boolean {
+  return (
+    SECURE_URL.loopbackHosts.has(hostname) ||
+    SECURE_URL.loopbackIpv4.test(hostname)
+  );
+}
+
+function mappedIpv4Of(hostname: string): string | undefined {
+  const hex = SECURE_URL.mappedIpv4Hex.exec(hostname)?.slice(1);
+
+  const octets = hex?.flatMap((group) => {
+    const word = Number.parseInt(group, 16);
+
+    return [word >> 8, word & 255];
+  });
+
+  return (
+    octets?.join(SECURE_URL.ipv4Separator) ??
+    SECURE_URL.mappedIpv4.exec(hostname)?.[1]
+  );
+}
+
+export function isInternalHost(hostname: string): boolean {
+  const mapped = mappedIpv4Of(hostname);
+
+  return (
+    (mapped !== undefined && isInternalHost(mapped)) ||
+    isLoopbackHost(hostname) ||
+    SECURE_URL.internalIpv4.test(hostname) ||
+    SECURE_URL.internalIpv6.test(hostname)
+  );
+}
+
 export function trustedUrlOf(candidate: unknown): string | undefined {
   // Constraint: the boundary for everything the gateway sends: manifest, receipt, file URLs and headers.
   const text = textOf(candidate);
@@ -24,9 +59,7 @@ export function trustedUrlOf(candidate: unknown): string | undefined {
 
   // Constraint: https only; plain http only on a loopback host (local and conformance gateways).
   const isLoopback =
-    url?.protocol === SECURE_URL.http &&
-    (SECURE_URL.loopbackHosts.has(url.hostname) ||
-      SECURE_URL.loopbackIpv4.test(url.hostname));
+    url?.protocol === SECURE_URL.http && isLoopbackHost(url.hostname);
 
   return url?.protocol === SECURE_URL.https || isLoopback ? text : undefined;
 }
@@ -40,13 +73,26 @@ function stepAsideOf(signal: unknown): StepAsideSignal | undefined {
   });
 }
 
+function discoveryTypeOf(candidate: unknown): string | undefined {
+  const type = textOf(candidate);
+
+  if (type === undefined || type === DISCOVERY_CONTENT_TYPE.apiCatalog) {
+    return type;
+  }
+
+  // Constraint: the anchored closed pattern rejects CR, LF and any other header text.
+  const media = DISCOVERY_CONTENT_TYPE.inert.exec(type)?.[1];
+
+  return media && media.toLowerCase() + DISCOVERY_CONTENT_TYPE.charset;
+}
+
 function fileOf(entry: unknown): DiscoveryFileEntry | undefined {
   const { path, url, contentType } = fieldsOf<keyof DiscoveryFileEntry>(entry);
 
   return completeOf({
     path: textOf(path),
     url: trustedUrlOf(url),
-    contentType: textOf(contentType),
+    contentType: discoveryTypeOf(contentType),
   });
 }
 
@@ -93,9 +139,12 @@ export function retryAtOf(headers: Headers, now: number): number {
   // Constraint: RFC 9110 §10.2.3 — Retry-After is delay seconds or an HTTP date.
   const seconds = Number(retryAfter);
 
-  return Number.isFinite(seconds)
-    ? now + seconds * 1000
-    : Date.parse(retryAfter) || now;
+  const delayMs = Number.isFinite(seconds)
+    ? seconds * 1000
+    : (Date.parse(retryAfter) || now) - now;
+
+  // Constraint: a far-off Retry-After waits at most retryAfterMaxMs, so telemetry is never parked for days.
+  return now + Math.min(delayMs, DEFAULTS.retryAfterMaxMs);
 }
 
 export function isRetryable(status: number | undefined): boolean {

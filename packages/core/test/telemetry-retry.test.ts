@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { retryAtOf } from '../src/web/gateway-input.js';
 import { type FakeGateway, TELEMETRY_PATH } from './support/fake-gateway.js';
 import { contextWith, servingGateway } from './support/fixtures.js';
 import {
@@ -106,6 +107,46 @@ describe('telemetry retry (ADR-380 billing)', () => {
 
     expect(batchesDuringRetryAfter).toBe(1);
     expect(eventIdsSent(gateway).at(-1)).toHaveLength(3);
+  });
+
+  it('stops a flush at the first 429 and keeps its unsent batches for the retry', async () => {
+    const gateway = servingGateway();
+    const underTest = telemetryFor(gateway, CAP);
+
+    failTelemetry(gateway, 429);
+
+    for (let index = 0; index < 501; index += 1) {
+      record(underTest, `/docs/p${String(index)}`);
+    }
+
+    await flush(underTest);
+    const batchesAfterThrottle = gateway.telemetryBatches().length;
+
+    underTest.clock.advance(60_000);
+    gateway.acceptTelemetry();
+    await flush(underTest);
+
+    expect(batchesAfterThrottle).toBe(1);
+
+    expect(
+      eventIdsSent(gateway)
+        .slice(1)
+        .reduce((total, ids) => total + ids.length, 0),
+    ).toBe(501);
+  });
+
+  it('waits at most one hour for a far-off Retry-After', () => {
+    const now = Date.UTC(2026, 11, 14);
+    const headers = new Headers({ 'retry-after': String(7 * 24 * 3600) });
+
+    expect(retryAtOf(headers, now)).toBe(now + 3_600_000);
+
+    expect(
+      retryAtOf(
+        new Headers({ 'retry-after': 'Fri, 31 Dec 2100 23:59:59 GMT' }),
+        now,
+      ),
+    ).toBe(now + 3_600_000);
   });
 
   it('keeps the buffer cap by dropping the oldest retried events first', async () => {

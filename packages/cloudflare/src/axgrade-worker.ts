@@ -31,6 +31,11 @@ export class AxGradeWorker {
   async fetch([request, env, ctx]: WorkerInvocation): Promise<Response> {
     const origin = new OriginForwarder(this.deps.fetch);
 
+    // Constraint: without a key the Worker is inert: the origin answers and no handler is built.
+    if (!env.AXGRADE_EDGE_KEY) {
+      return origin.send(request);
+    }
+
     try {
       const handler = await this.handlerFor(env);
 

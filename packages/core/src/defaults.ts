@@ -3,6 +3,8 @@ export const DEFAULTS = {
   gatewayTimeoutMs: 2000,
   representationTimeoutMs: 1500,
   discoveryTimeoutMs: 1500,
+  // Constraint: a public discovery file larger than this is discarded, never served truncated.
+  discoveryMaxBytes: 1024 * 1024,
   // Constraint: a down gateway is asked for the manifest at most this often, so it adds no latency.
   manifestRetryMs: 30_000,
   // Constraint: a cold start delays a request by this much at most; the refresh continues in the background.
@@ -12,4 +14,5 @@ export const DEFAULTS = {
   maxVisitAggregates: 1000,
   flushIntervalMs: 60_000,
   flushThreshold: 500,
+  retryAfterMaxMs: 60 * 60 * 1000,
 };
