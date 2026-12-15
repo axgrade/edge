@@ -61,16 +61,19 @@ class Visit_Buffer {
 	}
 
 	/**
-	 * Adds aggregates; a new one is dropped once the buffer holds the maximum.
+	 * Adds aggregates with atomic upserts; a new one is dropped once the buffer holds the maximum.
+	 *
+	 * Constraint: one COUNT guards the cap without a lock, so concurrent requests can each add their new keys past it.
 	 *
 	 * @param Visit_Aggregate[] $aggregates Aggregates of this request.
 	 * @param int               $max        Buffer bound.
+	 * @return int Buffer size as this request saw it after its writes.
 	 */
-	public function add( array $aggregates, int $max ): void {
+	public function add( array $aggregates, int $max ): int {
 		global $wpdb;
 
 		if ( self::SCHEMA_VERSION !== get_option( self::SCHEMA_OPTION ) ) {
-			return;
+			return 0;
 		}
 
 		$size = $this->size();
@@ -110,26 +113,8 @@ class Visit_Buffer {
 				)
 			);
 		}//end foreach
-	}
 
-	/**
-	 * Counts incoming keys that would occupy a new slot.
-	 *
-	 * @param Visit_Aggregate[] $aggregates Distinct aggregates of this request.
-	 */
-	public function new_count( array $aggregates ): int {
-		global $wpdb;
-
-		$ids = array_map( $this->id( ... ), $aggregates );
-
-		$count = $wpdb->get_var(
-			$wpdb->prepare(
-				'SELECT COUNT(*) FROM %i WHERE id IN (' . implode( ', ', array_fill( 0, count( $ids ), '%s' ) ) . ')',
-				array_merge( array( $this->table() ), $ids )
-			)
-		);
-
-		return null === $count ? 0 : count( $ids ) - (int) $count;
+		return $size;
 	}
 
 	/**

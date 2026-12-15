@@ -79,14 +79,8 @@ final class Plugin {
 							exit;
 						}
 
+						// Constraint: a reset starts like a new installation, without a manifest; the suite loads one when it needs it.
 						$cleaner->drop_runtime_state( $installation['revision'] );
-						$fresh = $vault->installation();
-
-						// Order: the first conformance request after a reset already sees the manifest.
-						if ( null !== $fresh ) {
-							self::refresh_manifest( $fresh );
-						}
-
 						status_header( 204 );
 						exit;
 					}

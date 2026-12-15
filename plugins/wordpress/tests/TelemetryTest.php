@@ -1,6 +1,6 @@
 <?php
 /**
- * Agent visits persisted on shutdown and sent from WP-Cron (AXG-590).
+ * Agent visits persisted on shutdown and sent after the response or from WP-Cron (AXG-590).
  *
  * @package AxGrade\Edge\Tests
  */
@@ -139,11 +139,28 @@ final class TelemetryTest extends Edge_Test_Case {
 		$this->buffer->add( $aggregates, 1000 );
 		$this->record( '/docs/guide' );
 		$this->telemetry->persist();
-		$this->assertSame( array(), $this->gateway->batches() );
-		$this->assertSame( (int) self::START, \WP_Fake::$scheduled[ Visit_Telemetry::CRON_HOOK ] );
-		$this->run_telemetry_job( $this->telemetry );
 
+		$this->assertCount( 1, $this->gateway->batches() );
 		$this->assertCount( 500, $this->gateway->batches()[0]['events'] );
+		$this->assertArrayNotHasKey( $this->config()->state( Visit_Telemetry::DUE_OPTION ), \WP_Fake::$options );
+		$this->assertSame( array(), \WP_Fake::$locks );
+	}
+
+	public function test_leaves_a_due_batch_to_the_request_already_sending(): void {
+		$aggregates = array_map(
+			static fn ( int $page ): Visit_Aggregate => new Visit_Aggregate( self::minute(), '/docs/page-' . $page, 'other', 'markdown', 200, 1, 10 ),
+			range( 1, 499 )
+		);
+		$lock       = hash( 'sha256', DB_NAME . '|wp_options|' . $this->config()->state( Visit_Telemetry::SEND_LOCK ) );
+
+		$this->buffer->add( $aggregates, 1000 );
+		\WP_Fake::$locks[ $lock ] = true;
+		$this->record( '/docs/guide' );
+		$this->telemetry->persist();
+
+		$this->assertSame( array(), $this->gateway->batches() );
+		$this->assertCount( 500, $this->buffer->aggregates );
+		$this->assertSame( (int) self::START, \WP_Fake::$scheduled[ Visit_Telemetry::CRON_HOOK ] );
 	}
 
 	public function test_keeps_the_aggregates_when_another_request_holds_the_lock(): void {
@@ -274,7 +291,7 @@ final class TelemetryTest extends Edge_Test_Case {
 		$this->assertArrayNotHasKey( 'attempted', $this->gateway->batches()[3]['events'][0] );
 	}
 
-	public function test_evicts_only_the_oldest_retries_when_new_aggregate_keys_need_space(): void {
+	public function test_evicts_only_the_oldest_retries_when_the_next_batch_exceeds_the_cap(): void {
 		$state = $this->config()->state( Visit_Telemetry::RETRY_OPTION );
 		$this->record( '/docs/first' );
 		$this->record( '/docs/second' );
@@ -283,7 +300,7 @@ final class TelemetryTest extends Edge_Test_Case {
 		$this->gateway->fail( Gateway_Fault::RateLimited );
 		$this->run_telemetry_job( $this->telemetry );
 
-		$retried = \WP_Fake::$options[ $state ];
+		$retried = array_column( \WP_Fake::$options[ $state ], 'eventId' );
 
 		foreach ( range( 1, 999 ) as $page ) {
 			$this->record( '/docs/page-' . $page );
@@ -293,8 +310,17 @@ final class TelemetryTest extends Edge_Test_Case {
 		$this->run_telemetry_job( $this->telemetry );
 
 		$this->assertCount( 999, $this->buffer->aggregates );
-		$this->assertSame( array( $retried[1] ), \WP_Fake::$options[ $state ] );
 		$this->assertCount( 1, $this->gateway->batches() );
+
+		$this->now += 120;
+		$this->gateway->recover();
+		$this->run_telemetry_job( $this->telemetry );
+
+		$sent = array_merge( $this->event_ids( 1 ), $this->event_ids( 2 ) );
+
+		$this->assertCount( 1000, $sent );
+		$this->assertNotContains( $retried[0], $sent );
+		$this->assertContains( $retried[1], $sent );
 	}
 
 	public function test_buffer_returns_no_events_and_rolls_back_when_it_cannot_delete_the_locked_rows(): void {

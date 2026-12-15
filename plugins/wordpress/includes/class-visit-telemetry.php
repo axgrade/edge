@@ -8,7 +8,7 @@
 namespace AxGrade\Edge;
 
 /**
- * Aggregates per minute, path template, class, representation and status; sends from WP-Cron.
+ * Aggregates per minute, path template, class, representation and status; sends after the response that fills a batch, else from WP-Cron.
  */
 final class Visit_Telemetry {
 
@@ -17,6 +17,7 @@ final class Visit_Telemetry {
 	const DUE_OPTION      = 'axgrade_edge_visit_due_at';
 	const CRON_HOOK       = 'axgrade_edge_flush_visits';
 	const LOCK            = 'axgrade_edge_telemetry_lock';
+	const SEND_LOCK       = 'axgrade_edge_telemetry_send_lock';
 
 	/**
 	 * Visits recorded during this request; their status is read once WordPress has answered.
@@ -50,7 +51,7 @@ final class Visit_Telemetry {
 	}
 
 	/**
-	 * Stores this request's visits and schedules delivery without calling the gateway.
+	 * Stores this request's visits; when they make a batch due, sends it after the response, as the core does.
 	 */
 	public function persist(): void {
 		$aggregates   = $this->aggregates();
@@ -66,114 +67,180 @@ final class Visit_Telemetry {
 			return;
 		}
 
-		// Order: admission and delivery share a lock so the queue and buffer share their cap.
-		$wait = (int) ceil( 2 * $this->config->gateway_timeout ) + 1;
-		with_site_lock( $this->config->state( self::LOCK ), $wait, fn () => $this->process_locked( $aggregates ) );
+		if ( ! $this->admit( $aggregates ) ) {
+			return;
+		}
+
+		// Order: the visitor gets the response before the batch goes to the gateway.
+		if ( function_exists( 'fastcgi_finish_request' ) ) {
+			fastcgi_finish_request();
+		}
+
+		$this->flush();
 	}
 
 	/**
-	 * Drains a due batch in the cron worker.
+	 * Sends the due batch; one sender at a time, and admissions never wait for the gateway.
 	 */
 	public function flush(): void {
 		if ( false === get_option( $this->config->state( self::DUE_OPTION ) ) ) {
 			return;
 		}
 
-		// Order: the event has been consumed, so wait for any concurrent admission to finish.
-		with_site_lock( $this->config->state( self::LOCK ), 1, fn () => $this->process_locked( array() ) );
+		with_site_lock( $this->config->state( self::SEND_LOCK ), 0, $this->send_due( ... ) );
 	}
 
 	/**
-	 * Admits visitor aggregates or drains the due batch, depending on the caller.
-	 *
-	 * @param Visit_Aggregate[] $aggregates This request's visits.
+	 * Takes the due events, sends them outside the admission lock, then records what is left.
 	 */
-	private function process_locked( array $aggregates ): void {
-		if ( ! $this->config->is_current() ) {
+	private function send_due(): void {
+		$taken = null;
+		$wait  = (int) ceil( 2 * $this->config->gateway_timeout ) + 1;
+
+		$this->locked(
+			$wait,
+			function () use ( &$taken ): void {
+				$taken = $this->take();
+			}
+		);
+
+		if ( null === $taken ) {
 			return;
 		}
 
-		try {
-			$this->process( $aggregates );
-		} finally {
-			$this->config->discard_if_retired(
-				function (): void {
-					$this->buffer->clear();
-					delete_option( $this->config->state( self::DUE_OPTION ) );
-					delete_option( $this->config->state( self::RETRY_OPTION ) );
-					delete_option( $this->config->state( self::RETRY_AT_OPTION ) );
-				}
-			);
-		}
+		[ $queued, $retry_after ] = $this->send( ...$taken );
+
+		$this->locked( $wait, fn () => $this->settle( $queued, $retry_after ) );
 	}
 
 	/**
-	 * Updates the buffer and delivery state under the telemetry lock.
+	 * Runs work under the delivery lock with fresh options; a retired revision drops its state.
 	 *
-	 * @param Visit_Aggregate[] $aggregates This request's visits.
+	 * @param int      $wait Maximum wait for the lock in seconds.
+	 * @param callable $work Work on the buffer and delivery state.
 	 */
-	private function process( array $aggregates ): void {
-		$due_name   = $this->config->state( self::DUE_OPTION );
-		$retry_name = $this->config->state( self::RETRY_OPTION );
-		$retry_at   = $this->config->state( self::RETRY_AT_OPTION );
+	private function locked( int $wait, callable $work ): void {
+		// Order: taking a batch and recording its outcome share a lock with the cron worker.
+		with_site_lock(
+			$this->config->state( self::LOCK ),
+			$wait,
+			function () use ( $work ): void {
+				if ( ! $this->config->is_current() ) {
+					return;
+				}
 
-		// Constraint: WordPress's request-local option cache can predate a previous lock holder's writes.
-		wp_cache_delete( 'alloptions', 'options' );
-		wp_cache_delete( 'notoptions', 'options' );
-		wp_cache_delete( $due_name, 'options' );
-		wp_cache_delete( $retry_name, 'options' );
-		wp_cache_delete( $retry_at, 'options' );
+				// Constraint: WordPress's request-local option cache can predate a previous lock holder's writes.
+				wp_cache_delete( 'alloptions', 'options' );
+				wp_cache_delete( 'notoptions', 'options' );
 
-		$due         = get_option( $due_name );
-		$now         = $this->config->now();
-		$queued      = (array) get_option( $retry_name, array() );
-		$retry_after = (float) get_option( $retry_at, 0 );
+				foreach ( array( self::DUE_OPTION, self::RETRY_OPTION, self::RETRY_AT_OPTION ) as $option ) {
+					wp_cache_delete( $this->config->state( $option ), 'options' );
+				}
 
-		if ( array() !== $aggregates ) {
-			$max = $this->config->max_visit_aggregates;
-
-			if ( array() !== $queued ) {
-				$new      = $this->buffer->new_count( $aggregates );
-				$overflow = count( $queued ) + $this->buffer->size() + $new - $max;
-
-				if ( $overflow > 0 ) {
-					$queued = array_slice( $queued, $overflow );
-					update_option( $retry_name, $queued, false );
+				try {
+					$work();
+				} finally {
+					$this->config->discard_if_retired( $this->discard_state( ... ) );
 				}
 			}
+		);
+	}
 
-			$this->buffer->add( $aggregates, $max - count( $queued ) );
-			$full = $this->buffer->size() + count( $queued ) >= $this->config->flush_threshold;
-
-			$due = $full ? $now : ( false === $due ? $now + $this->config->flush_interval : (float) $due );
-			$this->schedule_flush( max( $retry_after, $due ) );
-
-			return;
-		}//end if
+	/**
+	 * Adds this request's aggregates without the lock and plans the next batch.
+	 *
+	 * Constraint: each upsert is atomic, so admission takes no lock; the cap check counts before inserting, so
+	 * concurrent admissions may overshoot the cap by the aggregates they insert at once (one per PHP worker in practice).
+	 *
+	 * @param Visit_Aggregate[] $aggregates This request's visits.
+	 * @return bool Whether a batch is due now.
+	 */
+	private function admit( array $aggregates ): bool {
+		// Order: options as this request loaded them; take() rereads them under the lock before sending.
+		$due         = get_option( $this->config->state( self::DUE_OPTION ) );
+		$queued      = count( (array) get_option( $this->config->state( self::RETRY_OPTION ), array() ) );
+		$retry_after = (float) get_option( $this->config->state( self::RETRY_AT_OPTION ), 0 );
+		$now         = $this->config->now();
+		$full        = $this->buffer->add( $aggregates, $this->config->max_visit_aggregates ) + $queued >= $this->config->flush_threshold;
 
 		if ( false === $due ) {
-			return;
+			$next = $full ? $now : $now + $this->config->flush_interval;
+		} else {
+			$next = $full ? min( (float) $due, $now ) : (float) $due;
 		}
 
-		if ( $now < max( $retry_after, (float) $due ) ) {
+		$at = max( $retry_after, $next );
+
+		try {
+			// Constraint: an unchanged deadline writes nothing, so a busy site adds no option write per visit.
+			if ( false === $due || $at !== (float) $due ) {
+				$this->schedule_flush( $at );
+			}
+		} finally {
+			$retired = $this->config->discard_if_retired( $this->discard_state( ... ) );
+		}
+
+		return ! $retired && $at <= $now;
+	}
+
+	/**
+	 * Drops the buffer and delivery state of a revision retired while this request wrote to it.
+	 */
+	private function discard_state(): void {
+		$this->buffer->clear();
+		delete_option( $this->config->state( self::DUE_OPTION ) );
+		delete_option( $this->config->state( self::RETRY_OPTION ) );
+		delete_option( $this->config->state( self::RETRY_AT_OPTION ) );
+	}
+
+	/**
+	 * The retried events, the fresh aggregates and the retry deadline of a due batch; null when none is due.
+	 *
+	 * @return array{array<int,array<string,mixed>>,Visit_Aggregate[],float}|null
+	 */
+	private function take(): ?array {
+		$due         = get_option( $this->config->state( self::DUE_OPTION ) );
+		$now         = $this->config->now();
+		$retry_after = (float) get_option( $this->config->state( self::RETRY_AT_OPTION ), 0 );
+		$queued      = (array) get_option( $this->config->state( self::RETRY_OPTION ), array() );
+		$max         = $this->config->max_visit_aggregates;
+
+		if ( false === $due ) {
+			return null;
+		}
+
+		// Constraint: lock-free admissions can race on the deadline, so a full buffer is due whatever it says.
+		$is_full = $this->buffer->size() + count( $queued ) >= $this->config->flush_threshold;
+
+		if ( $now < $retry_after || ( $now < (float) $due && ! $is_full ) ) {
 			$this->schedule_flush( max( $retry_after, (float) $due ) );
 
-			return;
+			return null;
 		}
 
-		$fresh = $this->buffer->take( $this->config->max_visit_aggregates );
+		$fresh = $this->buffer->take( $max );
 
 		if ( null === $fresh ) {
 			$this->schedule_flush( $now + $this->config->flush_interval );
 
-			return;
+			return null;
 		}
 
-		[ $queued, $retry_after ] = $this->send( $queued, $fresh, $retry_after );
+		// Constraint: the cap holds retried events too; as in the core, the oldest retried go first.
+		$overflow = count( $queued ) + count( $fresh ) - $max;
 
-		if ( ! $this->config->is_current() ) {
-			return;
-		}
+		return array( array_slice( $queued, max( 0, $overflow ) ), $fresh, $retry_after );
+	}
+
+	/**
+	 * Records the events kept for a retry and plans the next batch.
+	 *
+	 * @param array<int,array<string,mixed>> $queued      Events kept for one retry.
+	 * @param float                          $retry_after Retry deadline.
+	 */
+	private function settle( array $queued, float $retry_after ): void {
+		$now      = $this->config->now();
+		$retry_at = $this->config->state( self::RETRY_AT_OPTION );
 
 		if ( $retry_after > $now ) {
 			update_option( $retry_at, $retry_after, false );
@@ -182,13 +249,18 @@ final class Visit_Telemetry {
 		}
 
 		if ( array() === $queued ) {
-			delete_option( $retry_name );
-			delete_option( $due_name );
+			delete_option( $this->config->state( self::RETRY_OPTION ) );
+		} else {
+			update_option( $this->config->state( self::RETRY_OPTION ), $queued, false );
+		}
+
+		// Order: visits admitted while the batch was in flight wait for the next interval.
+		if ( array() === $queued && 0 === $this->buffer->size() ) {
+			delete_option( $this->config->state( self::DUE_OPTION ) );
 
 			return;
 		}
 
-		update_option( $retry_name, $queued, false );
 		$this->schedule_flush( max( $retry_after, $now + $this->config->flush_interval ) );
 	}
 

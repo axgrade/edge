@@ -23,7 +23,7 @@ final class Memory_Visit_Buffer extends Visit_Buffer {
 
 	public function ensure_table(): void {}
 
-	public function add( array $aggregates, int $max ): void {
+	public function add( array $aggregates, int $max ): int {
 		foreach ( $aggregates as $aggregate ) {
 			$counted = $this->aggregates[ $aggregate->key() ] ?? null;
 
@@ -41,10 +41,8 @@ final class Memory_Visit_Buffer extends Visit_Buffer {
 				$counted->bytes + $aggregate->bytes
 			);
 		}
-	}
 
-	public function new_count( array $aggregates ): int {
-		return count( array_filter( $aggregates, fn ( Visit_Aggregate $aggregate ): bool => ! isset( $this->aggregates[ $aggregate->key() ] ) ) );
+		return count( $this->aggregates );
 	}
 
 	public function size(): int {
