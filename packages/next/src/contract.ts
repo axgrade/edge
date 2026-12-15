@@ -12,6 +12,10 @@ export const ENV = {
   gatewayUrl: 'AXGRADE_EDGE_GATEWAY_URL',
 } as const;
 
+// Constraint: Vercel sets VERCEL=1 on its platform and sets x-real-ip itself on every request.
+export const VERCEL_ENV = { name: 'VERCEL', value: '1' } as const;
+export const REAL_IP_HEADER = 'x-real-ip';
+
 // Constraint: the core serves a manifest discovery file only when the origin answers 404.
 export const NO_ROUTE_STATUS = 404;
 

@@ -49,8 +49,11 @@ export class NodeEdge {
         return PLAIN_ORIGIN;
       }
 
-      // Constraint: the socket peer, never X-Forwarded-For, which a visitor can forge.
-      const routed = { request, clientIp: visit.incoming.socket.remoteAddress };
+      // Constraint: the framework's own client IP, which equals the socket peer unless the operator enabled its trust-proxy setting; never X-Forwarded-For parsed here, which a visitor can forge.
+      const routed = {
+        request,
+        clientIp: visit.clientIp ?? visit.incoming.socket.remoteAddress,
+      };
 
       return isDiscoveryPath(new URL(request.url).pathname)
         ? await this.discovery(routed, origin)

@@ -5,6 +5,7 @@ import {
   type NextRequest,
   NextResponse,
 } from 'next/server.js';
+import { clientIpFrom } from './options.js';
 import {
   isContinuation,
   markRouteAsHtml,
@@ -33,6 +34,7 @@ export class AxgradeMiddleware {
       const route = markRouteAsHtml(customer, request);
 
       const response = await this.deps.edge.handle(request, {
+        clientIp: clientIpFrom(request),
         next: () => Promise.resolve(route.response),
         waitUntil: (work) => {
           event.waitUntil(work);

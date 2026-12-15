@@ -1,5 +1,5 @@
 import { type EdgeHandlerOptions } from '@axgrade/edge-core';
-import { EDGE_BUILD, ENV } from './contract.js';
+import { EDGE_BUILD, ENV, REAL_IP_HEADER, VERCEL_ENV } from './contract.js';
 
 export interface AxgradeOptions {
   key?: string | undefined;
@@ -11,6 +11,13 @@ export function optionsFromEnv(): AxgradeOptions {
     key: process.env[ENV.key],
     gatewayUrl: process.env[ENV.gatewayUrl],
   };
+}
+
+export function clientIpFrom(request: Request): string | undefined {
+  // Constraint: Vercel sets x-real-ip itself and a visitor cannot forge it; on any other host the header is client-controlled, so no IP is passed.
+  return process.env[VERCEL_ENV.name] === VERCEL_ENV.value
+    ? (request.headers.get(REAL_IP_HEADER) ?? undefined)
+    : undefined;
 }
 
 export function resolveConfig(

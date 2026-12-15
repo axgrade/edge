@@ -33,6 +33,7 @@ export function axgradeKoa(options: NodeEdgeOptions = {}): Middleware {
         url: context.originalUrl,
         protocol: context.protocol,
         trustedHostname: context.hostname,
+        clientIp: context.ip,
       },
       origin,
     );

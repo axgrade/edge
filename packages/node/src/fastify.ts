@@ -55,6 +55,7 @@ export function axgradeFastify(
             url: request.url,
             protocol: request.protocol,
             trustedHostname: request.hostname,
+            clientIp: request.ip,
           },
           origin,
         ),

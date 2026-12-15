@@ -36,6 +36,7 @@ export function axgrade(options: NodeEdgeOptions = {}): RequestHandler {
         url: request.originalUrl,
         protocol: request.protocol,
         trustedHostname: request.hostname,
+        clientIp: request.ip,
       },
       origin,
     );

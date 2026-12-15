@@ -12,6 +12,7 @@ export interface NativeVisit {
   url: string;
   protocol: string;
   trustedHostname: string;
+  clientIp?: string | undefined;
 }
 
 export interface SiteHostInput {
