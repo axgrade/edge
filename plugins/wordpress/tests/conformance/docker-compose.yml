@@ -1,0 +1,68 @@
+# Conformance fixture (AXG-589 over HTTP): WordPress with the plugin, behind Caddy, against the suite's fixture origin and fake gateway on the host.
+name: axgrade-edge-wordpress-conformance
+
+x-wordpress-config: &wordpress-config
+  WORDPRESS_DB_HOST: db
+  WORDPRESS_DB_USER: wordpress
+  WORDPRESS_DB_PASSWORD: wordpress
+  WORDPRESS_DB_NAME: wordpress
+  WORDPRESS_CONFIG_EXTRA: |
+    define( 'WP_HOME', 'http://127.0.0.1:8080' );
+    define( 'WP_SITEURL', 'http://127.0.0.1:8080' );
+    define( 'AXGRADE_EDGE_TEST_RESET', true );
+    define( 'AXGRADE_EDGE_FIXTURE_ORIGIN', 'http://host.docker.internal:4801' );
+    define( 'AXGRADE_EDGE_FIXTURE_GATEWAY', 'host.docker.internal:4802' );
+
+services:
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: wordpress
+      MARIADB_RANDOM_ROOT_PASSWORD: '1'
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 2s
+      retries: 30
+
+  wordpress:
+    image: wordpress:fpm
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: *wordpress-config
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - wordpress:/var/www/html
+      - ../..:/var/www/html/wp-content/plugins/axgrade-edge:ro
+      - ./fixture-origin.php:/var/www/html/wp-content/mu-plugins/fixture-origin.php:ro
+      - ./php-fpm.conf:/usr/local/etc/php-fpm.d/zz-conformance.conf:ro
+
+  caddy:
+    image: caddy:2
+    depends_on:
+      - wordpress
+    ports:
+      - 127.0.0.1:8080:80
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - wordpress:/var/www/html:ro
+
+  cli:
+    image: wordpress:cli
+    profiles: [setup]
+    user: '33:33'
+    depends_on:
+      - wordpress
+    environment: *wordpress-config
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - wordpress:/var/www/html
+      - ../..:/var/www/html/wp-content/plugins/axgrade-edge:ro
+      - ./fixture-origin.php:/var/www/html/wp-content/mu-plugins/fixture-origin.php:ro
+
+volumes:
+  wordpress:

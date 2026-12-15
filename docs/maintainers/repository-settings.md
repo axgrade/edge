@@ -10,7 +10,7 @@ Settings that live in GitHub and npm, not in files. A maintainer applies them on
 ## Branch ruleset for `main`
 
 - Require a pull request with 1 approving review from a code owner; dismiss stale approvals on new commits; require approval of the most recent push by someone other than its author.
-- Require these status checks, up to date with `main`: `CI / verify`, `CI / test (Node 20)`, `CI / test (Node 22)`, `CI / test (Node 24)`, `CI / test (Node 26)`, `CI / dependency audit`, `CodeQL / analyze (javascript-typescript)`, `CodeQL / analyze (actions)`, `Dependency review`.
+- Require these status checks, up to date with `main`: `CI / verify`, `CI / test (Node 20)`, `CI / test (Node 22)`, `CI / test (Node 24)`, `CI / test (Node 26)`, `CI / dependency audit`, `CI / wordpress plugin`, `CodeQL / analyze (javascript-typescript)`, `CodeQL / analyze (actions)`, `Dependency review`.
 - Require linear history; block force pushes and deletion; no bypass actors.
 - Require conversation resolution before merging.
 

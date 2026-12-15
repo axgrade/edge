@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { DISCOVERY_FILE, HEADER, MEDIA_TYPE, UCP_PATH } from '../contract.js';
 import { ORIGIN_PATH, UCP_PROFILE, WARM_UP_PATH } from '../defaults.js';
 import { ConformanceProfile } from '../enums/conformance-profile.enum.js';
@@ -27,6 +27,8 @@ export function describeDiscoveryFiles(suite: ConformanceSuite): void {
   const { adapter, checks } = suite;
 
   describe('discovery files on the customer host', () => {
+    beforeEach(() => adapter.prepareManifest());
+
     it('serves each listed file and the UCP profile the origin lacks, with the backend content type', async () => {
       const served = await Promise.all(
         [...EXPECTED_FILES.keys()].map(async (path): Promise<ServedFile> => {

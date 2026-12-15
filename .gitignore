@@ -1,6 +1,9 @@
 node_modules
 dist
 coverage
+# WordPress plugin toolchain (Composer), fetched locally
+plugins/wordpress/vendor/
+plugins/wordpress/.phpunit.cache/
 *.tsbuildinfo
 *.log
 .DS_Store

@@ -1,0 +1,15 @@
+# Constraint: the suite compares response headers with the origin's, so the web server adds no Server, Via or
+# CGI Status header and passes the visitor's X-Forwarded-For through unchanged.
+:80 {
+	root * /var/www/html
+	header {
+		-Server
+		-Via
+		defer
+	}
+	php_fastcgi wordpress:9000 {
+		header_up X-Forwarded-For {http.request.header.X-Forwarded-For}
+		header_down -Status
+	}
+	file_server
+}

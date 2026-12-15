@@ -1,9 +1,140 @@
-# AxGrade Edge for WordPress (planned)
+# AxGrade Edge for WordPress
 
-WordPress plugin implementing the edge contract in PHP. Runtime id `wordpress`.
+WordPress plugin that serves the AxGrade agent-ready version of a site on its own domain: negotiated markdown for approved pages, and the discovery files the manifest lists (for example `/llms.txt` or `/.well-known/ucp`). It is a PHP port of [`@axgrade/edge-core`](../../packages/core/README.md). Runtime id `wordpress`. Tracked in AXG-594.
 
-- Entry criterion: WordPress >= 6.2, PHP >= 8.1 with `sodium` (ADR-287, runtime #4).
+- Requires WordPress 6.2 or newer, PHP 8.1 or newer, Sodium for credential storage, and cURL for HTTPS requests.
 - License: GPL-2.0-or-later (wordpress.org requirement); the rest of the repository is Apache-2.0.
 - Own toolchain (Composer, PHPCS with WordPress Coding Standards, PHPUnit), outside the pnpm workspace.
-- Released to wordpress.org and as a GitHub release zip with its SHA-256; passes the conformance suite over HTTP.
-- Tracked in AXG-594.
+- Released to wordpress.org and as a GitHub release zip with its SHA-256; uses an HTTP conformance fixture.
+
+## Install
+
+1. Install and activate the plugin from the WordPress admin.
+2. Open **Settings > AxGrade Edge**, paste the edge key (`axge_…`) from the AxGrade admin and save.
+3. Leave the gateway URL empty for `https://edge.axgrade.info`. Any other gateway URL must be HTTPS on a host ending in `.axgrade.info`, with no port, path or query. Plain HTTP on `localhost`, `127.0.0.1` or `[::1]` is accepted only when `wp_get_environment_type()` is `local` or `development`. Changing the gateway URL requires pasting the key again in the same save; the key and URL are stored together in one option.
+4. Check probe reachability in AxGrade. To serve Markdown, alternate links or discovery files, connect the site’s origin response code as described below. **Settings > AxGrade Edge** reports which integration callbacks are registered. Verify each configured capability on the production hostname with both GET and HEAD.
+
+Without the PHP Sodium extension the plugin registers no hooks or settings and shows an admin notice. Until a key is saved, the plugin makes no external request (wordpress.org rule: no external call without the owner's consent). Saving the key is that consent.
+
+## How it works
+
+The shared behaviour is described in [packages/core/README.md, "How it works"](../../packages/core/README.md#how-it-works). This section says what this plugin does on WordPress and where it differs from the core.
+
+### 1. Connect the origin response
+
+The reserved probe runs at `parse_request`. Its success proves the public hostname and edge key can reach the gateway. With a key and no origin integration, ordinary requests pass through to WordPress. The probe does not test the site's routing, public access or discovery delivery.
+
+Install the integration in the theme, MU-plugin or controller that owns the site's final response. Register the attestation filters on both front-end and admin requests so Settings can show which callbacks are installed. Each callback must return a boolean based on the site's authoritative access and routing logic. The default is `false`.
+
+| Filter                     | Arguments after the default         | When to return `true`                                                                                                                                                                                                    |
+| -------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `axgrade_edge_public_path` | Canonical HTML path, requested path | An anonymous visitor is allowed the canonical HTML and the final access decision permits this request. For a `.md` request, the selected response is a 404 and the site's own router confirms the twin URL is unclaimed. |
+| `axgrade_edge_origin_404`  | Requested discovery path            | The site has decided on its final 404, with no route or handler that owns the URL.                                                                                                                                       |
+
+Before asking `axgrade_edge_public_path`, the plugin applies WordPress's own checks to the main query and refuses Markdown and the alternate link for a preview, for a request carrying the logged-in cookie, for a query 404 on a canonical page, and for a post that is not `publish` or has a password. For a `.md` twin, which WordPress answers with a 404, it checks the post at the canonical URL (`url_to_postid`). The site then has a last veto:
+
+```php
+// Return false to keep the origin response for this request. $is_public is true when this filter runs.
+add_filter( 'axgrade_edge_is_public', function ( bool $is_public, WP_Query $query ): bool {
+    return $is_public && ! my_site_restricts( $query );
+}, 10, 2 );
+```
+
+Use the same anonymous access rules as the origin, including any authentication, membership, password, preview, redirect or other access logic that applies. Use the request's actual routing and authorization context, including query-dependent behavior. A logged-in view, an HTML login page with status 200, a matched post, or a provisional query 404 is insufficient to attest the corresponding route.
+
+In the code that emits the response, finish routing, access checks and late redirects or denials. Prepare the final PHP status and headers, then call the following once for GET and HEAD before writing or buffering any response body or flushing headers. A normal HTML response must have status 200 and a `text/html` Content-Type. A missing twin or discovery path must have status 404.
+
+```php
+if ( apply_filters( 'axgrade_edge_before_origin_response', false ) ) {
+    return; // AxGrade emitted the replacement. Finish this response.
+}
+
+// Continue the site's existing response, streaming its body only for GET.
+```
+
+Call the filter at a point where the site controls all subsequent output. For a replacement, suppress the site's original body and entity headers, including output from shutdown callbacks. For the original response, preserve the prepared status and any appended Link through header and output callbacks. The plugin adds no output buffer and does not take over the site's header callback.
+
+For a theme that makes final decisions in its template or controller, call there. WordPress normally exits HEAD before it includes the template. If the integration relies on that template for HEAD, use `exit_on_http_head` to keep only the routes it owns on that code path and have the emitter send headers without a HEAD body. A controller that handles GET and HEAD before WordPress's template loader can call the filter for both there. A site can use a late `template_redirect` callback only for responses that callback owns through emission. Hook priority alone cannot make provisional status or access information final. If the site cannot attest final decisions or control subsequent output for a route, leave it on the existing origin path.
+
+### 2. Request flow on WordPress
+
+The hook builds a request record from `$_SERVER` with five fields only: method, `Host`, URL path (still percent-encoded, without the query string), `Accept` and `User-Agent`. Then:
+
+1. **Method.** Not `GET`/`HEAD`: nothing happens, WordPress answers normally.
+2. **Probe.** `/_axgrade/probe/<nonce>` (nonce `[A-Za-z0-9_-]`, 1 to 128 characters) is forwarded to `GET /v1/edge/probe/<nonce>?host=` with the edge key. On a 2xx or 304 the plugin answers `200` with the gateway's body, `Content-Type: text/plain; charset=utf-8` and `Cache-Control: no-store`, then ends the request. If the key is revoked, the gateway is unreachable or it answers anything else, WordPress answers normally (usually a 404). A `401` on the probe never revokes the key, because any visitor can call this path.
+3. **Manifest.** At the origin response filter, read from a transient scoped to the installation configuration. A stale, missing, or revoked manifest queues a separate WP-Cron refresh.
+4. **Discovery file.** When the manifest lists the requested path, the plugin requires an HTTP 404 and the origin integration’s confirmation before fetching the file. It serves only `text/plain`, `text/markdown` or `application/json` (the manifest may omit the UTF-8 charset), always as `<type>; charset=utf-8`, rejects any other type or a value with CR or LF, and adds `X-Content-Type-Options: nosniff`. A failed fetch keeps the origin response.
+5. **Negotiation.** The path (trailing slashes removed; `/page.md` → `/page`, `/index.md` → `/`) is approved when its SHA-256 is in `pathHashes` or it equals or sits below an `approvedPrefixes` entry by whole segments (`/docs` approves `/docs/a`, never `/docs-private`). Matching is case-sensitive. Not approved: WordPress answers normally, with no gateway call. Markdown is chosen for a `.md` twin, an `Accept` that ranks `text/markdown` strictly above `text/html`, or a declared agent class listed in `classifiedAgentOptIn`.
+6. **Step-aside.** While the quota signal says `quotaExhausted` and `renewsAt` has not passed (a null `renewsAt` waits for a later signal), a markdown request is not answered: WordPress serves the HTML page and the visit is counted with representation `origin`. The `Link` alternate and the discovery files keep being served.
+7. **Markdown.** The representation comes from the transient cache or from `GET /v1/edge/representations/<pathHash>?host=&format=markdown` (1.5 s timeout). It is used only on a `200` whose `X-AxGrade-Installation` and `X-AxGrade-Generation` match the manifest. The plugin sends status `200` with `Content-Type: text/markdown; charset=utf-8`, `Cache-Control: private, max-age=300`, `Vary: Accept`, `Link: <http(s)://<host><path>>; rel="canonical"` and `X-AxGrade-Generation`, writes the body (none for `HEAD`) and tells the integration to finish the replacement. On any failure WordPress answers normally and the visit is counted with representation `origin`.
+8. **HTML of an approved page.** When the origin has attested the path and the current response is unsent 200 HTML, the plugin appends the Markdown alternate to the existing `Link` headers. The origin retains its header callback.
+9. **Telemetry.** Visits are recorded in memory and persisted with the status available at WordPress `shutdown`. A separate WP-Cron request sends each due batch.
+
+The plugin reads no request bodies, cookies or `Authorization` headers. On successful replacement it removes entity metadata from the previous response, including length, encoding and validators. Each origin `Set-Cookie` header is retained. Pass-through leaves the origin response intact.
+
+### 3. Background work
+
+WP-Cron runs the manifest fetch and telemetry delivery in separate requests. Normal site traffic can start the cron worker over WordPress's loopback. If automatic cron is disabled or the loopback is unavailable, the host must run due WP-Cron events. The plugin does not flush or finish the visitor response on shutdown. Telemetry admission still performs database work there to persist the visit before the worker sends it. Batches are due after 60 seconds or 500 aggregates, subject to `Retry-After` and cron dispatch.
+
+The manifest worker also resolves discovery hostnames in advance. It caches a pinned IPv4 address only if every returned IPv4 address is public. It skips a URL that `wp_http_validate_url` (the `reject_unsafe_urls` check of `wp_safe_remote_get`) refuses. For an uncached file, the visitor request uses the previously validated address or a validated IPv4 literal. Without a public pin, the origin's 404 stays. The 1.5 s discovery transfer budget includes preparing the pinned HTTPS request, and TLS still validates the URL's hostname. The resolver runs in the cron worker and uses the host's DNS timeout. For WordPress discovery, the backend's OAuth issuer must serve its generated `/v1/agent-surface/…` and `/v1/ucp/…` URLs over HTTPS on port 443, with a publicly reachable IPv4 literal or a hostname whose A records are all public. The host must allow direct TLS connections to those addresses. The backend constructs these URLs from its configured issuer, which validates HTTPS in production and allows custom ports. Confirm this deployment condition against the actual manifest's `files[].url` and DNS from the WordPress host. IPv6-only hosts, other ports, missing pins and redirects leave the origin's 404 in place.
+
+### 4. Cache and storage
+
+Manifest, representation and discovery transients belong to the installation revision. Representation keys also include the installation ID, host, normalized path, content generation and format. Discovery keys include the content generation and public URL. Bodies are capped during download (manifest 1 MiB, representation 5 MiB, discovery file 1 MiB) and a truncated body is discarded. A write that lands after the key or gateway changed is removed again. Cached representations and files expire after five minutes. Telemetry rows share the blog’s visit table, with each row scoped to the active revision.
+
+### 5. Page cache compatibility
+
+Page cache plugins never store an answer of the plugin. Before sending markdown, a discovery file or a probe answer, the plugin defines `DONOTCACHEPAGE` and fires `litespeed_control_set_nocache`. WP Rocket, W3 Total Cache, LiteSpeed Cache and WP Super Cache all honour `DONOTCACHEPAGE`. Markdown also carries `Cache-Control: private` and the probe `no-store`, which shared HTTP caches honour.
+
+None of these four plugins documents an API to exclude requests by `Accept` header. If one has cached the HTML page of an approved URL, it may serve that HTML to a client asking for markdown before WordPress runs. The client gets the normal page, nothing breaks, and a public `.md` twin can still negotiate when it reaches WordPress. To negotiate by `Accept` on cached URLs, add the exclusion in the cache's server rules, for example `RewriteCond %{HTTP_ACCEPT} !text/markdown` in the WP Rocket or WP Super Cache `.htaccess` block, or an `Accept` cache vary in LiteSpeed.
+
+When `WP_CACHE` is on with a `wp-content/advanced-cache.php` drop-in, and none of the four plugins is active (detected by `WP_ROCKET_VERSION`, `W3TC`, `LSCWP_V` or `WPCACHEHOME`), the plugin cannot know whether the drop-in honours the exclusion. It then turns negotiation off: no markdown, no `Link` alternate. Discovery remains available through its own origin integration. The probe remains available and the settings report the page-cache restriction.
+
+### 6. Failure behaviour
+
+| Situation                                              | Result                                                                                        |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| No key saved, or key unreadable                        | the plugin does nothing; WordPress answers every request                                      |
+| Gateway down or slow (over 2 s / 1.5 s)                | WordPress answers normally; manifest attempts wait 30 s                                       |
+| Gateway answers neither 2xx nor 304, or garbage        | WordPress answers normally                                                                    |
+| Invalid manifest or unknown major `contractVersion`    | manifest dropped; WordPress answers everything                                                |
+| Representation from another installation or generation | not served, not cached; WordPress answers                                                     |
+| Discovery file URL unreachable or not `200`            | WordPress's own 404 stays                                                                     |
+| `401` on the manifest or a representation              | the installation is marked revoked and requests pass through until a WP-Cron refresh succeeds |
+| Quota exhausted (step-aside)                           | markdown requests get the HTML page until `renewsAt`; `Link` and files keep being served      |
+| PHP exception or error during negotiation or discovery | WordPress answers normally                                                                    |
+
+Deactivation stops the hooks and unschedules background jobs. Network deactivation does this for each blog on that network. Uninstall removes installation settings, state, cron events and visit tables across the multisite install. Representation and discovery entries held in an external object cache expire after five minutes.
+
+### 7. Known limits on WordPress
+
+- No WebMCP injection and no HTML body changes (ADR-134: Cloudflare only).
+- Code that answers before `parse_request` (page cache drop-ins, early redirects) is not seen by the plugin.
+- The first request after the manifest is missing or past its stale window passes through, even when it asks for markdown (the core waits up to 300 ms for it).
+- Files that exist on disk are served by the web server, so they always win over a manifest file at the same path.
+- Discovery files and `.md` twins need requests for paths that are not files to reach WordPress's `index.php`: pretty permalinks on Apache, or the usual `try_files` rule on nginx and Caddy.
+
+## Development
+
+The toolchain lives in this directory, outside the pnpm workspace. Composer is not required globally: download `composer.phar` into the gitignored `vendor/` and run it with PHP.
+
+```sh
+cd plugins/wordpress
+php vendor/bin/composer.phar install
+vendor/bin/phpcs     # WordPress Coding Standards (phpcs.xml.dist)
+vendor/bin/phpunit   # unit tests with an in-memory WordPress stand-in (tests/support)
+```
+
+### Conformance over HTTP
+
+```sh
+sh plugins/wordpress/tests/conformance/run.sh   # from the repository root; needs Docker
+```
+
+The script starts MariaDB, WordPress (`wordpress:fpm`) with this plugin and Caddy on `127.0.0.1:8080`. It installs WordPress with wp-cli, activates the plugin, sets the gateway URL to the suite's `http://127.0.0.1:4802` and saves the suite's edge key. It then runs the HTTP conformance CLI with the reset and refresh endpoints and removes the containers and the volume. Fixture-only pieces, never shipped:
+
+- `fixture-origin.php`, a must-use plugin that hooks `parse_request` after this plugin. It takes final status and headers from the suite origin, calls the production response and attestation filters, and relays the body in chunks when those filters leave it to the origin. The suite origin defines which twin URLs are missing. The fixture maps the suite's loopback gateway URL (`127.0.0.1:4802`) to the Docker host.
+- The test reset endpoint `POST /_axgrade/test/reset`. It drops the manifest, revocation, step-aside, retry delays, cached representations and files, and the telemetry buffer, then fetches the manifest so the first conformance request sees it. It exists only when `wp-config.php` defines `AXGRADE_EDGE_TEST_RESET` as `true`, as the fixture does.
+- The fixture handles `POST /_axgrade/test/refresh-manifest` by invoking the plugin’s manifest cron hook and returning once the attempt finishes. The suite calls it only for scenarios that require a prepared manifest.
+- The fixture routes WordPress's cron loopback through the Docker Caddy service so due telemetry runs in a separate HTTP request.
+- Caddy is configured to add no `Server`, `Via` or CGI `Status` header and to pass `X-Forwarded-For` through, because the suite compares headers with the origin's.

@@ -78,7 +78,7 @@ Caching, agent classification, installation verification and telemetry are speci
 | Next.js middleware (App and Pages Router)            | `@axgrade/edge-next`                                        | in development |
 | Vercel Routing Middleware                            | `@axgrade/edge-vercel`                                      | in development |
 | Netlify Edge Functions                               | `@axgrade/edge-netlify`                                     | in development |
-| WordPress plugin                                     | wordpress.org                                               | planned        |
+| WordPress plugin                                     | wordpress.org                                               | in development |
 | nginx, Apache, Caddy                                 | configuration generated in the Axgrade dashboard            | planned        |
 | Wix, Shopify, Squarespace and other closed platforms | no code: head tag and hosted files, guided in the dashboard | planned        |
 
@@ -90,7 +90,7 @@ Installation instructions arrive with each adapter's first release. You will nee
 | ------------------- | ------------------------------------------------------------------------------------- |
 | `packages/core`     | runtime-neutral core: every decision, on the Fetch API only                           |
 | `packages/*`        | one thin host per runtime and the conformance suite every adapter must pass (planned) |
-| `plugins/wordpress` | WordPress plugin in PHP, GPL-2.0-or-later (planned)                                   |
+| `plugins/wordpress` | WordPress plugin in PHP, GPL-2.0-or-later                                             |
 | `contracts/`        | the manifest JSON Schema published by Axgrade, pinned by SHA-256                      |
 | `docs/`             | architecture, decision records, maintainer settings and brand assets                  |
 | `tools/`            | lint policy, package generator and the `verify` gate                                  |

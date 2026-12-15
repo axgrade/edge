@@ -22,6 +22,7 @@ export interface AdapterUnderTestDeps {
   gatewayServer: GatewayServer;
   siteUrl: string;
   resetUrl: string | undefined;
+  refreshUrl: string | undefined;
 }
 
 export interface VisitorExchange {
@@ -60,19 +61,25 @@ export class AdapterUnderTest {
   }
 
   async restart(): Promise<void> {
-    const { resetUrl } = this.deps;
-
     this.adapters.clear();
 
-    if (resetUrl === undefined) {
+    await AdapterUnderTest.postControl(this.deps.resetUrl);
+  }
+
+  prepareManifest(): Promise<void> {
+    return AdapterUnderTest.postControl(this.deps.refreshUrl);
+  }
+
+  private static async postControl(url: string | undefined): Promise<void> {
+    if (url === undefined) {
       return;
     }
 
-    const response = await fetch(resetUrl, { method: HttpMethod.Post });
+    const response = await fetch(url, { method: HttpMethod.Post });
 
     if (!response.ok) {
       throw new Error(
-        `the adapter reset at ${resetUrl} answered ${String(response.status)}`,
+        `the adapter fixture endpoint at ${url} answered ${String(response.status)}`,
       );
     }
   }

@@ -3,6 +3,7 @@ import { DISCOVERY_FILE, UCP_PATH } from './contract.js';
 import { type StepAsideSignal } from './gateway-types.js';
 
 export const LOOPBACK = '127.0.0.1';
+export const LISTENING_EVENT = 'listening';
 // Constraint: what a wire reader expected, named in the message of a malformed shape.
 export const WIRE_EXPECTATION = {
   text: 'a string',
@@ -25,10 +26,13 @@ export const SITE_URL = 'http://shop.example.test';
 export const HTTP_RUN = {
   originPort: 4801,
   gatewayPort: 4802,
+  fixtureBindVariable: 'EDGE_CONFORMANCE_FIXTURE_BIND',
   adapterUrlVariable: 'EDGE_CONFORMANCE_ADAPTER_URL',
   resetUrlVariable: 'EDGE_CONFORMANCE_RESET_URL',
+  refreshUrlVariable: 'EDGE_CONFORMANCE_REFRESH_URL',
   suiteFile: 'src/over-http.conformance.ts',
-  usage: 'Usage: run-edge-conformance <adapter-url> <reset-url>\n',
+  usage:
+    'Usage: run-edge-conformance <adapter-url> <reset-url> [refresh-url]\n',
   packageRootFromCli: '..',
 } as const;
 

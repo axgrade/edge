@@ -1,11 +1,13 @@
-import { HEADER, MEDIA_TYPE } from './contract.js';
+import { HEADER, markdownTwinOf, MEDIA_TYPE } from './contract.js';
 import {
+  HASH_APPROVED_PATH,
   MISSING_DISCOVERY_PATHS,
   ORIGIN_ASSET_BYTES,
   ORIGIN_COOKIES,
   ORIGIN_LINK,
   ORIGIN_PAGE,
   ORIGIN_PATH,
+  PAGE,
 } from './defaults.js';
 import { HttpMethod } from './enums/http-method.enum.js';
 import { type ReceivedRequest } from './fixture-server.js';
@@ -20,6 +22,8 @@ const STATUS_BY_PATH = new Map<string, number>([
   [ORIGIN_PATH.redirect, 302],
   [ORIGIN_PATH.notFound, 404],
   [ORIGIN_PATH.serverError, 500],
+  [markdownTwinOf(PAGE.twin), 404],
+  [markdownTwinOf(HASH_APPROVED_PATH), 404],
   ...MISSING_DISCOVERY_PATHS.map((path): [string, number] => [path, 404]),
 ]);
 

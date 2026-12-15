@@ -26,6 +26,7 @@ export interface ConformanceRun {
   gatewayPort: number;
   // Constraint: an adapter reached over HTTP lives across tests; the suite asks it here to drop its state before each one.
   resetUrl: string | undefined;
+  refreshUrl?: string | undefined;
 }
 
 export function describeConformance(
@@ -43,8 +44,15 @@ export function describeConformance(
 }
 
 export function defineConformance(run: ConformanceRun): void {
-  const { createAdapter, profile, siteUrl, originPort, gatewayPort, resetUrl } =
-    run;
+  const {
+    createAdapter,
+    profile,
+    siteUrl,
+    originPort,
+    gatewayPort,
+    resetUrl,
+    refreshUrl,
+  } = run;
 
   const origin = new FixtureOrigin();
   const gateway = new FakeGateway();
@@ -56,6 +64,7 @@ export function defineConformance(run: ConformanceRun): void {
     gatewayServer,
     siteUrl,
     resetUrl,
+    refreshUrl,
   });
 
   const checks = new ContractChecks({

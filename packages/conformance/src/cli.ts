@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { startVitest } from 'vitest/node';
 import { KEY, HTTP_RUN, LOOPBACK } from './defaults.js';
 
-const [adapterUrl, resetUrl] = process.argv.slice(2);
+const [adapterUrl, resetUrl, refreshUrl] = process.argv.slice(2);
 
 if (adapterUrl === undefined || resetUrl === undefined) {
   process.stderr.write(HTTP_RUN.usage);
@@ -13,6 +13,10 @@ if (adapterUrl === undefined || resetUrl === undefined) {
 
 process.env[HTTP_RUN.adapterUrlVariable] = adapterUrl;
 process.env[HTTP_RUN.resetUrlVariable] = resetUrl;
+
+if (refreshUrl !== undefined) {
+  process.env[HTTP_RUN.refreshUrlVariable] = refreshUrl;
+}
 
 process.stdout.write(
   `Point the adapter at origin http://${LOOPBACK}:${String(HTTP_RUN.originPort)}, gateway http://${LOOPBACK}:${String(HTTP_RUN.gatewayPort)}, key ${KEY}\n`,

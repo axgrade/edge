@@ -40,6 +40,7 @@ export function describeTelemetry({
   const loadLongLivedManifest = async (): Promise<void> => {
     // Order: a manifest that outlives the test, loaded before the burst, so every visit counts.
     gateway.serveManifest({ ttlSeconds: SLOW_TEST_TIMEOUT_MS / 1000 });
+    await adapter.prepareManifest();
     await checks.servesMarkdownAt(WARM_UP_PATH);
   };
 
@@ -92,6 +93,7 @@ export function describeTelemetry({
   describe('step-aside when the agent answers quota is used up (ADR-380)', () => {
     it('passes markdown requests through while the manifest says the quota is exhausted, and keeps the Link alternate', async () => {
       gateway.serveManifest({ stepAside: QUOTA.exhausted });
+      await adapter.prepareManifest();
 
       await checks.passesThrough([markdownRequest(PAGE.stepAside)]);
 

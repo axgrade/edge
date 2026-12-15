@@ -1,4 +1,4 @@
-import { describe, it } from 'vitest';
+import { beforeEach, describe, it } from 'vitest';
 import { GUIDE_PATH, ORIGIN_PATH } from '../defaults.js';
 import { HttpMethod } from '../enums/http-method.enum.js';
 import {
@@ -21,8 +21,13 @@ const ORIGIN_STATUS_PATHS = [
   ORIGIN_PATH.serverError,
 ];
 
-export function describePassThrough({ checks }: ConformanceSuite): void {
+export function describePassThrough({
+  adapter,
+  checks,
+}: ConformanceSuite): void {
   describe('pass-through outside the manifest', () => {
+    beforeEach(() => adapter.prepareManifest());
+
     it('passes POST, PUT, PATCH and DELETE through unchanged, even on an approved path asking for markdown', async () => {
       await checks.passesThrough(
         WRITE_METHODS.map((method) => formRequest(method, GUIDE_PATH)),

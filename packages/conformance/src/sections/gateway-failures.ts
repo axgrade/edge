@@ -32,6 +32,7 @@ export function describeGatewayFailures({
   const failAfterManifestLoaded = async (
     fault: GatewayFault,
   ): Promise<void> => {
+    await adapter.prepareManifest();
     await checks.servesMarkdownAt(WARM_UP_PATH);
     gateway.fail(fault);
   };
@@ -47,6 +48,7 @@ export function describeGatewayFailures({
 
         await checks.passesThrough(markdownAndTwin(manifestFailurePage(fault)));
 
+        await gatewayServer.untilCalls(GATEWAY_PATH.manifest, 1);
         expect(gatewayServer.callsTo(GATEWAY_PATH.manifest)).not.toEqual([]);
       },
       SLOW_TEST_TIMEOUT_MS,
@@ -102,6 +104,7 @@ export function describeGatewayFailures({
 
       await checks.passesThrough(markdownAndTwin(PAGE.unknownMajor));
 
+      await gatewayServer.untilCalls(GATEWAY_PATH.manifest, 1);
       expect(gatewayServer.callsTo(GATEWAY_PATH.manifest)).not.toEqual([]);
     });
 
@@ -145,6 +148,7 @@ export function describeGatewayFailures({
 
   describe('revoked key', () => {
     it('keeps serving markdown after the probe route answers 401, because any visitor can call the probe path', async () => {
+      await adapter.prepareManifest();
       gateway.fail(GatewayFault.ProbeRejected);
 
       await checks.passesThrough([
