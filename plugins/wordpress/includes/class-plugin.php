@@ -1,0 +1,399 @@
+<?php
+/**
+ * Wires the components into WordPress hooks.
+ *
+ * @package AxGrade\Edge
+ */
+
+namespace AxGrade\Edge;
+
+/**
+ * Builds the object graph once and turns a decision into what WordPress sends.
+ */
+final class Plugin {
+
+	const VERSION         = '0.1.0';
+	const TEST_RESET_PATH = '/_axgrade/test/reset';
+	const BUILD_OPTION    = 'axgrade_edge_build';
+	const ORIGIN_RESPONSE = 'axgrade_edge_before_origin_response';
+	const PUBLIC_PATH     = 'axgrade_edge_public_path';
+	const ORIGIN_404      = 'axgrade_edge_origin_404';
+	const IS_PUBLIC       = 'axgrade_edge_is_public';
+
+	/**
+	 * Dependencies.
+	 *
+	 * @param Edge_Handler        $handler   Decides.
+	 * @param Discovery_Responder $discovery Serves discovery files WordPress lacks.
+	 * @param Visit_Telemetry     $telemetry Persists visits on shutdown.
+	 * @param Cache_Compatibility $cache     Keeps agent responses out of page caches.
+	 */
+	public function __construct(
+		private readonly Edge_Handler $handler,
+		private readonly Discovery_Responder $discovery,
+		private readonly Visit_Telemetry $telemetry,
+		private readonly Cache_Compatibility $cache,
+	) {}
+
+	/**
+	 * Registers the hooks; without a saved key, nothing reaches the gateway.
+	 *
+	 * @param string $main_file Plugin main file.
+	 */
+	public static function boot( string $main_file ): void {
+		register_activation_hook( $main_file, array( self::class, 'activate' ) );
+		register_deactivation_hook( $main_file, array( self::class, 'deactivate' ) );
+
+		if ( ! extension_loaded( 'sodium' ) ) {
+			add_action( 'admin_notices', array( self::class, 'show_sodium_notice' ) );
+
+			return;
+		}
+
+		$vault   = new Key_Vault();
+		$cache   = new Cache_Compatibility();
+		$cleaner = new State_Cleaner();
+
+		if ( is_admin() ) {
+			( new Settings_Page( $vault, $cleaner, $cache ) )->register();
+		}
+
+		add_action(
+			'parse_request',
+			static function () use ( $vault, $cache, $cleaner ): void {
+				$installation = $vault->installation();
+
+				if ( null === $installation ) {
+					return;
+				}
+
+				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Edge_Request narrows the request fields.
+				$request = Edge_Request::from_server( $_SERVER );
+
+				if ( ! in_array( $request->method, Contract::ANSWERED_METHODS, true ) ) {
+					if ( self::is_test_reset( $request ) && is_fixture_gateway( $installation['url'] ) ) {
+						if ( ! $vault->save( $installation['key'], $installation['url'] ) ) {
+							status_header( 500 );
+							exit;
+						}
+
+						$cleaner->drop_runtime_state( $installation['revision'] );
+						$fresh = $vault->installation();
+
+						// Order: the first conformance request after a reset already sees the manifest.
+						if ( null !== $fresh ) {
+							self::refresh_manifest( $fresh );
+						}
+
+						status_header( 204 );
+						exit;
+					}
+
+					return;
+				}//end if
+
+				if ( 1 === preg_match( Contract::PROBE_PATH, $request->path ) ) {
+					if ( self::create( $installation, $cache )->serve( $request ) ) {
+						exit;
+					}
+
+					return;
+				}
+
+				add_filter(
+					self::ORIGIN_RESPONSE,
+					static function ( bool $replaced ) use ( $installation, $cache, $request ): bool {
+						if ( $replaced || headers_sent() ) {
+							return $replaced;
+						}
+
+						if ( ! in_array( http_response_code(), array( 200, 404 ), true ) ) {
+							return false;
+						}
+
+						if ( ! has_filter( self::PUBLIC_PATH ) && ! has_filter( self::ORIGIN_404 ) ) {
+							return false;
+						}
+
+						return self::create( $installation, $cache )->serve( $request );
+					}
+				);
+			},
+			1
+		);
+
+		add_action(
+			Manifest_Store::CRON_HOOK,
+			static function ( string $revision = '' ) use ( $vault ): void {
+				$installation = $vault->installation();
+
+				if ( null === $installation || ( $revision !== $installation['revision']
+					&& ! ( '' === $revision && is_fixture_gateway( $installation['url'] ) ) ) ) {
+					return;
+				}
+
+				self::refresh_manifest( $installation );
+			}
+		);
+
+		add_action(
+			Visit_Telemetry::CRON_HOOK,
+			static function ( string $revision ) use ( $vault ): void {
+				$installation = $vault->installation();
+
+				if ( null === $installation || $revision !== $installation['revision'] ) {
+					return;
+				}
+
+				$config = self::config_for( $installation, true );
+				$buffer = new Visit_Buffer( $revision );
+				( new Visit_Telemetry( $config, new Gateway_Client( $config ), $buffer, new Step_Aside( $config ) ) )->flush();
+			}
+		);
+	}
+
+	/**
+	 * Downloads the manifest of an installation.
+	 *
+	 * @param array{key:string,url:string,revision:string} $installation Installation snapshot.
+	 */
+	private static function refresh_manifest( array $installation ): void {
+		$config = self::config_for( $installation, true );
+
+		( new Manifest_Store( $config, new Gateway_Client( $config ), new Step_Aside( $config ) ) )->refresh();
+	}
+
+	/**
+	 * Without Sodium the key cannot be stored, so the plugin stays off.
+	 */
+	public static function show_sodium_notice(): void {
+		if ( current_user_can( 'manage_options' ) ) {
+			printf(
+				'<div class="notice notice-error"><p>%s</p></div>',
+				esc_html( 'AxGrade Edge is off: it needs the PHP Sodium extension to store the edge key.' )
+			);
+		}
+	}
+
+	/**
+	 * Builds the object graph for one installation.
+	 *
+	 * @param array{key:string,url:string,revision:string} $installation Installation snapshot.
+	 * @param Cache_Compatibility                          $cache Page cache check.
+	 */
+	private static function create( array $installation, Cache_Compatibility $cache ): self {
+		$config     = self::config_for( $installation, has_filter( self::PUBLIC_PATH ) && $cache->allows_negotiation() );
+		$gateway    = new Gateway_Client( $config );
+		$step_aside = new Step_Aside( $config );
+		$buffer     = new Visit_Buffer( $config->revision );
+
+		$buffer->ensure_table();
+
+		$handler = new Edge_Handler(
+			$config,
+			new Manifest_Store( $config, $gateway, $step_aside ),
+			new Probe_Responder( $config, $gateway ),
+			new Markdown_Responder( new Representation_Loader( $config, $gateway ), $step_aside )
+		);
+
+		return new self(
+			$handler,
+			new Discovery_Responder( $config, $gateway ),
+			new Visit_Telemetry( $config, $gateway, $buffer, $step_aside ),
+			$cache
+		);
+	}
+
+	/**
+	 * Applies a decision at the origin's response boundary, or answers the reserved probe.
+	 *
+	 * @param Edge_Request $request Request to decide.
+	 * @return bool Whether the plugin emitted a replacement.
+	 */
+	private function serve( Edge_Request $request ): bool {
+		$status   = http_response_code();
+		$decision = $this->handler->handle( $request, self::allows_public_path( ... ) );
+
+		if ( Decision_Kind::File === $decision->kind ) {
+			$decision = $this->discovery_decision( $request, $decision );
+		}
+
+		if ( null === $decision || headers_sent() || http_response_code() !== $status ) {
+			return false;
+		}
+
+		if ( null !== $decision->visit ) {
+			$this->telemetry->record( $decision->visit );
+			add_action( 'shutdown', array( $this->telemetry, 'persist' ), PHP_INT_MAX - 1 );
+		}
+
+		if ( Decision_Kind::Respond === $decision->kind ) {
+			$this->send( $decision->response );
+
+			return true;
+		}
+
+		if ( Decision_Kind::Alternate === $decision->kind ) {
+			$twin = markdown_twin_of( $decision->html_path );
+
+			if ( 1 === preg_match( '#\A/(?!/)[^<>\x00-\x20\x7f]*\z#', $twin ) ) {
+				add_alternate_link( '<' . $twin . '>; rel="alternate"; type="' . Contract::MEDIA_MARKDOWN . '"' );
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * WordPress must answer the page publicly, the origin integration must attest it, and the site may veto.
+	 *
+	 * @param string       $path    Canonical HTML path.
+	 * @param Edge_Request $request Request being negotiated.
+	 */
+	private static function allows_public_path( string $path, Edge_Request $request ): bool {
+		$status        = http_response_code();
+		[ , $is_twin ] = request_path_of( $request->path );
+		$can_serve     = $is_twin ? 404 === $status : 200 === $status && has_html_content_type();
+		$query         = $GLOBALS['wp_the_query'] ?? null;
+
+		return $can_serve && $query instanceof \WP_Query && is_public_view( $path, $is_twin )
+			&& true === apply_filters( self::PUBLIC_PATH, false, $path, $request->path )
+			&& true === apply_filters( self::IS_PUBLIC, true, $query );
+	}
+
+	/**
+	 * Loads a listed file only when the origin confirms its final 404.
+	 *
+	 * @param Edge_Request $request Visitor request.
+	 * @param Decision     $file    Manifest entry and generation.
+	 */
+	private function discovery_decision( Edge_Request $request, Decision $file ): ?Decision {
+		try {
+			if ( 404 !== http_response_code() || true !== apply_filters( self::ORIGIN_404, false, $request->path ) ) {
+				return null;
+			}
+
+			return $this->discovery->answer( $request, $file->file, $file->generation );
+		} catch ( \Throwable $error ) {
+			// Constraint: keep the origin's 404 when the integration or the gateway fails.
+			return null;
+		}
+	}
+
+	/**
+	 * Activation: the build hash is computed again for the new sources.
+	 */
+	public static function activate(): void {
+		delete_option( self::BUILD_OPTION );
+	}
+
+	/**
+	 * Deactivation: unschedules background jobs on the affected blogs.
+	 *
+	 * @param bool $network_wide Whether the plugin was deactivated across the network.
+	 */
+	public static function deactivate( bool $network_wide = false ): void {
+		$unschedule = static function (): void {
+			wp_unschedule_hook( Manifest_Store::CRON_HOOK );
+			wp_unschedule_hook( Visit_Telemetry::CRON_HOOK );
+		};
+
+		if ( $network_wide && is_multisite() ) {
+			for_each_site( $unschedule, get_current_network_id() );
+
+			return;
+		}
+
+		$unschedule();
+	}
+
+	/**
+	 * Installation config.
+	 *
+	 * @param array{key:string,url:string,revision:string} $installation Installation snapshot.
+	 * @param bool                                         $negotiation_enabled Whether page caches allow negotiation.
+	 */
+	private static function config_for( array $installation, bool $negotiation_enabled ): Config {
+		return new Config(
+			$installation['url'],
+			$installation['key'],
+			// Constraint: ADR-287 §5 — X-AxGrade-Edge: <runtime>/<semver>+<sha256>.
+			Contract::RUNTIME . '/' . self::VERSION . '+' . self::build(),
+			$negotiation_enabled,
+			revision: $installation['revision']
+		);
+	}
+
+	/**
+	 * SHA-256 of this version's sources, computed once per version.
+	 */
+	private static function build(): string {
+		$stored = fields_of( get_option( self::BUILD_OPTION ) );
+
+		if ( self::VERSION === ( $stored['version'] ?? null ) ) {
+			return (string) ( $stored['hash'] ?? '' );
+		}
+
+		$hash = build_hash( dirname( __DIR__ ) );
+
+		update_option(
+			self::BUILD_OPTION,
+			array(
+				'version' => self::VERSION,
+				'hash'    => $hash,
+			)
+		);
+
+		return $hash;
+	}
+
+	/**
+	 * Whether the request is the conformance reset, enabled only by a constant in the test fixture.
+	 *
+	 * @param Edge_Request $request Visitor request.
+	 */
+	private static function is_test_reset( Edge_Request $request ): bool {
+		return defined( 'AXGRADE_EDGE_TEST_RESET' ) && true === AXGRADE_EDGE_TEST_RESET
+			&& 'POST' === $request->method
+			&& self::TEST_RESET_PATH === $request->path;
+	}
+
+	/**
+	 * Sends a plugin response.
+	 *
+	 * @param Edge_Response $response Response.
+	 */
+	private function send( Edge_Response $response ): void {
+		$this->cache->exclude_current_response();
+
+		// Order: discard metadata for the previous body without removing origin cookies or security headers.
+		foreach ( array(
+			'Content-Length',
+			'Content-Encoding',
+			'Content-Range',
+			'Content-Location',
+			'Content-Language',
+			'Content-Disposition',
+			'Content-MD5',
+			'Digest',
+			'Content-Digest',
+			'Repr-Digest',
+			'ETag',
+			'Last-Modified',
+			'Accept-Ranges',
+			'Transfer-Encoding',
+			'Trailer',
+		) as $header ) {
+			header_remove( $header );
+		}
+
+		status_header( 200 );
+
+		foreach ( $response->headers as $name => $value ) {
+			header( $name . ': ' . $value );
+		}
+
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- markdown or a discovery file, sent as is with its own Content-Type.
+		echo $response->body;
+	}
+}

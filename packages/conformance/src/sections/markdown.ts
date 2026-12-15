@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { ADDED_LINK } from '../contract-checks.js';
 import {
   alternateLink,
@@ -35,6 +35,8 @@ export function describeMarkdown(suite: ConformanceSuite): void {
   const { gatewayServer, adapter, checks, siteUrl } = suite;
 
   describe('markdown representation of an approved path', () => {
+    beforeEach(() => adapter.prepareManifest());
+
     it('serves the representation to GET with Accept: text/markdown', async () => {
       await checks.servesMarkdownAt(GUIDE_PATH);
     });
@@ -62,6 +64,8 @@ export function describeMarkdown(suite: ConformanceSuite): void {
   });
 
   describe('HTML of an approved path', () => {
+    beforeEach(() => adapter.prepareManifest());
+
     it('adds only the Link alternate and leaves the rest as the origin sent it', async () => {
       const path = PAGE.html;
 
@@ -104,8 +108,10 @@ export function describeMarkdown(suite: ConformanceSuite): void {
 
   describe('manifest revalidation', () => {
     it('sends If-None-Match with the last ETag once the manifest expires and keeps it on 304', async () => {
+      await adapter.prepareManifest();
       await checks.servesMarkdownAt(GUIDE_PATH);
       await waitForManifestExpiry();
+      await adapter.prepareManifest();
 
       await checks.servesMarkdownAt(PAGE.revalidated);
 
@@ -121,6 +127,7 @@ export function describeMarkdown(suite: ConformanceSuite): void {
 
   describe('gateway calls', () => {
     it('carry the edge key and X-AxGrade-Edge on every keyed call, and no key on the public routes', async () => {
+      await adapter.prepareManifest();
       await adapter.send(markdownRequest(PAGE.calls));
 
       checks.gatewayCallsAreClean();

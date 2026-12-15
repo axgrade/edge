@@ -1,0 +1,54 @@
+<?xml version="1.0"?>
+<ruleset name="AxGrade Edge for WordPress">
+	<description>WordPress Coding Standards for the plugin.</description>
+
+	<file>.</file>
+	<exclude-pattern>/vendor/*</exclude-pattern>
+
+	<arg name="extensions" value="php"/>
+	<arg value="sp"/>
+
+	<config name="minimum_wp_version" value="6.2"/>
+	<config name="testVersion" value="8.1-"/>
+
+	<rule ref="WordPress"/>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="axgrade-edge"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!-- Visit aggregates are counted in the plugin table and plugin state is dropped with atomic SQL on purpose; object caching would lose concurrent visits. -->
+	<rule ref="WordPress.DB.DirectDatabaseQuery">
+		<exclude-pattern>/includes/class-visit-buffer\.php</exclude-pattern>
+		<exclude-pattern>/includes/class-state-cleaner\.php</exclude-pattern>
+	</rule>
+
+	<!-- Tests are not shipped and run without WordPress: PHPUnit names them, test names document them, and they replace WordPress globals. -->
+	<rule ref="WordPress.Files.FileName">
+		<exclude-pattern>/tests/*</exclude-pattern>
+	</rule>
+	<rule ref="Squiz.Commenting">
+		<exclude-pattern>/tests/*</exclude-pattern>
+	</rule>
+	<rule ref="Generic.Commenting.DocComment">
+		<exclude-pattern>/tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.WP.AlternativeFunctions">
+		<exclude-pattern>/tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.WP.GlobalVariablesOverride">
+		<exclude-pattern>/tests/*</exclude-pattern>
+	</rule>
+	<rule ref="WordPress.PHP.DiscouragedPHPFunctions">
+		<exclude-pattern>/tests/*</exclude-pattern>
+	</rule>
+
+	<!-- The conformance fixture's stand-in origin relays the visitor request and the origin answer byte for byte, on purpose. -->
+	<rule ref="WordPress.Security">
+		<exclude-pattern>/tests/conformance/*</exclude-pattern>
+	</rule>
+</ruleset>

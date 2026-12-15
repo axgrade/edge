@@ -43,10 +43,12 @@ It changes two cases to the documented middleware behaviour; every other case is
 
 ```sh
 pnpm --filter @axgrade/edge-conformance build
-node packages/conformance/dist/cli.js <adapter-url> <reset-url>
+node packages/conformance/dist/cli.js <adapter-url> <reset-url> [refresh-url]
 ```
 
 Configure the adapter first: origin `http://127.0.0.1:4801`, gateway `http://127.0.0.1:4802`, key `axge_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_Y29uZm9ybWFuY2UtYQ`. The origin answers 404 on `/.well-known/mcp/server-card.json`, `/.well-known/agent-card.json` and `/.well-known/ucp`, and serves `/llms.txt` itself. The same `describe`/`it` blocks run through Vitest over HTTP. Before each test the suite sends `POST <reset-url>` and expects a 2xx once the adapter has dropped all its state: cached manifest and its ETag, revocation, step-aside, manifest retry delay, cached representations and discovery files, and telemetry buffer. Expose that endpoint only in the test deployment. The two-installation cache test (P14) runs only for JS adapters.
+
+For a host that refreshes its manifest after the response, give the suite a test-only refresh URL. It sends `POST <refresh-url>` after arranging the gateway response in cases that need the current manifest. The endpoint returns 2xx when the refresh attempt finishes. Cold gateway failure cases start with only the reset.
 
 Reverse proxies are not run here: their configuration is rendered by the backend (ADR-287 §5) and holds no manifest, so the manifest-dependent cases do not apply to them.
 

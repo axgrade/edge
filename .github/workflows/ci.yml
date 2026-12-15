@@ -83,6 +83,39 @@ jobs:
       - name: Unit tests on the target runtime
         run: npx --no-install vitest run
 
+  wordpress:
+    name: CI / wordpress plugin
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: plugins/wordpress
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Constraint: the runner image ships PHP 8.3 with sodium and Composer; the plugin requires PHP >= 8.1.
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Coding standards
+        run: vendor/bin/phpcs
+      - name: Unit tests
+        run: vendor/bin/phpunit
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install pinned package manager
+        run: npm install --global pnpm@10.20.0
+      - name: Install Node dependencies
+        working-directory: .
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: HTTP conformance
+        working-directory: .
+        timeout-minutes: 8
+        run: timeout --kill-after=30s 7m sh plugins/wordpress/tests/conformance/run.sh
+
   audit:
     name: CI / dependency audit
     runs-on: ubuntu-24.04

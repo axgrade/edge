@@ -83,6 +83,10 @@ Where code runs, the adapter verifies [Web Bot Auth](https://datatracker.ietf.or
 
 AxGrade requests `https://<your-host>/_axgrade/probe/<nonce>` on your production hostname. The adapter forwards it to the gateway with its edge key; representation is turned on only after the gateway receives that nonce, from that key, for that host, within 10 seconds.
 
+WordPress uses an [opt-in origin integration](../plugins/wordpress/README.md#1-connect-the-origin-response). A successful probe verifies the hostname and credential for that request. Representation readiness also requires the site's final response hook and anonymous access decision. The origin must confirm that its twin URL is free or that a listed discovery path ends in a final 404, as applicable. Without an integration, WordPress serves ordinary traffic as usual. The site's emission code calls the integration before writing any body, so it can keep streaming the original response whenever AxGrade does not replace it.
+
+WordPress fetches discovery URLs over HTTPS on port 443 through public IPv4 peers resolved by its manifest cron worker. The backend's configured public issuer must provide compatible URLs in the manifest. When a file is unreachable through that transport, the origin's 404 is returned.
+
 ## Telemetry
 
 Adapters count `agent.visit` per minute by path template, agent class, representation (`markdown`, `origin` or `file`) and response status, in a bounded buffer, and post the aggregates after the response has been delivered: `{ adapterVersion, events: [{ eventId, occurredAt, payload }] }`, at most 500 events per batch. The payload is the collector's: `class`, `confidence`, `pathTemplate`, `representation`, `status`, `bytes`, `count` and `windowSeconds` (60).

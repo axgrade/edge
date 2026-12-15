@@ -26,7 +26,14 @@ const PACKAGE_SOURCES = 'packages/*/src/**/*.ts';
 const PACKAGE_TESTS = 'packages/*/test/**/*.ts';
 
 export default defineConfig(
-  { ignores: ['**/dist/**', '**/coverage/**', '**/node_modules/**'] },
+  {
+    ignores: [
+      '**/dist/**',
+      '**/coverage/**',
+      '**/node_modules/**',
+      '**/vendor/**',
+    ],
+  },
   eslint.configs.recommended,
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   {

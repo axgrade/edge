@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import {
   createServer,
   type IncomingHttpHeaders,
@@ -6,7 +7,7 @@ import {
   type ServerResponse,
 } from 'node:http';
 import { buffer } from 'node:stream/consumers';
-import { LOOPBACK } from './defaults.js';
+import { HTTP_RUN, LISTENING_EVENT, LOOPBACK } from './defaults.js';
 import { portOf } from './server-port.js';
 
 export interface ReceivedRequest {
@@ -38,9 +39,9 @@ export class FixtureServer {
   }
 
   async listen(port: number): Promise<void> {
-    await new Promise<void>((resolve) => {
-      this.server.listen(port, LOOPBACK, resolve);
-    });
+    const bind = process.env[HTTP_RUN.fixtureBindVariable] ?? LOOPBACK;
+
+    await once(this.server.listen(port, bind), LISTENING_EVENT);
   }
 
   url(): string {

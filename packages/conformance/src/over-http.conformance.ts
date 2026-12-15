@@ -9,4 +9,5 @@ defineConformance({
   originPort: HTTP_RUN.originPort,
   gatewayPort: HTTP_RUN.gatewayPort,
   resetUrl: process.env[HTTP_RUN.resetUrlVariable] ?? '',
+  refreshUrl: process.env[HTTP_RUN.refreshUrlVariable],
 });

@@ -1,0 +1,52 @@
+<?php
+/**
+ * The few visitor request fields the adapter reads.
+ *
+ * @package AxGrade\Edge
+ */
+
+namespace AxGrade\Edge;
+
+/**
+ * Built once at the boundary; cookies, Authorization and the IP are never read, so they cannot reach the gateway.
+ */
+final class Edge_Request {
+
+	/**
+	 * Request fields.
+	 *
+	 * @param string $method     HTTP method.
+	 * @param string $host       Host header.
+	 * @param string $path       URL path, still percent-encoded.
+	 * @param string $accept     Accept header.
+	 * @param string $user_agent User-Agent, used only to classify the agent.
+	 */
+	public function __construct(
+		public readonly string $method,
+		public readonly string $host,
+		public readonly string $path,
+		public readonly string $accept,
+		public readonly string $user_agent,
+	) {}
+
+	/**
+	 * Reads the request from the server globals.
+	 *
+	 * @param array<string,mixed> $server $_SERVER.
+	 */
+	public static function from_server( array $server ): self {
+		$field = static fn ( string $name ): string => isset( $server[ $name ] ) && is_string( $server[ $name ] )
+			? $server[ $name ]
+			: '';
+
+		$path = wp_parse_url( $field( 'REQUEST_URI' ), PHP_URL_PATH );
+
+		return new self(
+			strtoupper( $field( 'REQUEST_METHOD' ) ),
+			$field( 'HTTP_HOST' ),
+			is_string( $path ) ? $path : Contract::ROOT_PATH,
+			$field( 'HTTP_ACCEPT' ),
+			$field( 'HTTP_USER_AGENT' ),
+		);
+	}
+}

@@ -29,6 +29,7 @@ export function describeTelemetrySplit({
 
   const holdOneFlush = async (): Promise<number> => {
     gateway.serveManifest({ ttlSeconds: SLOW_TEST_TIMEOUT_MS / 1000 });
+    await adapter.prepareManifest();
     await checks.servesMarkdownAt(WARM_UP_PATH);
     gateway.fail(GatewayFault.TelemetrySlow);
     // Order: 500 visits flush by count; the gateway holds that flush while more than one batch accumulates.
