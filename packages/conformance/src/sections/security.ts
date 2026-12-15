@@ -18,6 +18,7 @@ import {
   htmlRequest,
   markdownAndTwin,
   markdownRequest,
+  signedRequest,
   telemetryVisits,
 } from '../visitor-requests.js';
 import { type ConformanceSuite } from './suite.js';
@@ -54,6 +55,23 @@ export function describeSecurity({
         htmlRequest(path),
         htmlRequest(`${SITE_PROBE_PREFIX}${PROBE_NONCE}`),
       ]);
+
+      checks.gatewayCallsAreClean();
+    });
+
+    it('answers a Web Bot Auth signed visitor like any other and never forwards its signature to the gateway', async () => {
+      const path = PAGE.leak;
+
+      await adapter.prepareManifest();
+
+      await checks.passesThrough(
+        [signedRequest(htmlRequest(path))],
+        ADDED_LINK,
+      );
+
+      await checks.servesMarkdown(signedRequest(markdownRequest(path)), {
+        path,
+      });
 
       checks.gatewayCallsAreClean();
     });

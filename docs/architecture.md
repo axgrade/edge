@@ -83,7 +83,7 @@ Representations are cached through the cache port (an in-memory LRU by default, 
 
 ## Agent classification
 
-Where code runs, the adapter verifies [Web Bot Auth](https://datatracker.ietf.org/wg/webbotauth/about/) signatures (Ed25519) and published IP ranges against the operator directory named in the manifest; otherwise it falls back to the declared User-Agent. Classification only matters for the opt-in above and for statistics; it never blocks anyone.
+Where code runs, the adapter verifies [Web Bot Auth](https://datatracker.ietf.org/wg/webbotauth/about/) signatures (RFC 9421 HTTP Message Signatures with Ed25519, as in `draft-ietf-webbotauth-httpsig-protocol-01`) against the keys of the operator directory named in the manifest. The signature must carry `tag="web-bot-auth"`, be within its `created`/`expires` window, and cover `@authority` and the `Signature-Agent` header. Checking the IP ranges operators publish is planned for hosts that can see the visitor's address; the address will never leave the adapter. Otherwise it falls back to the declared User-Agent, and any directory failure does too. `agent_browser` is never opted in. Classification only matters for the opt-in above and for statistics; it never blocks anyone.
 
 ## Installation verification
 
@@ -95,7 +95,7 @@ WordPress fetches discovery URLs over HTTPS on port 443 through public IPv4 peer
 
 ## Telemetry
 
-Adapters count `agent.visit` per minute by path template, agent class, representation (`markdown`, `origin` or `file`) and response status, in a bounded buffer, and post the aggregates after the response has been delivered: `{ adapterVersion, events: [{ eventId, occurredAt, payload }] }`, at most 500 events per batch. The payload is the collector's: `class`, `confidence`, `pathTemplate`, `representation`, `status`, `bytes`, `count` and `windowSeconds` (60).
+Adapters count `agent.visit` per minute by path template, agent class, representation (`markdown`, `origin` or `file`) and response status, in a bounded buffer, and post the aggregates after the response has been delivered: `{ adapterVersion, events: [{ eventId, occurredAt, payload }] }`, at most 500 events per batch. The payload is the collector's: `class`, `confidence` (`verified` only after a signature check, otherwise `declared`), `operator` and `agent` (directory tokens, when verified), `pathTemplate`, `representation`, `status`, `bytes`, `count` and `windowSeconds` (60).
 
 The path template is the normalised path of an approved public page or discovery file: a segment of digits becomes `:n`, a UUID or 16 or more hex characters becomes `:id`, with no query, no fragment and no trailing slash, a `.md` twin reported as its HTML path, at most 512 characters. Visitors who ask for markdown without declaring an agent are counted as class `other` with confidence `declared`, because the request itself declares agent intent.
 

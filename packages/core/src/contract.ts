@@ -42,6 +42,9 @@ export const HEADER = {
   installation: 'x-axgrade-installation',
   link: 'link',
   retryAfter: 'retry-after',
+  signature: 'signature',
+  signatureAgent: 'signature-agent',
+  signatureInput: 'signature-input',
   userAgent: 'user-agent',
   vary: 'vary',
 } as const;
@@ -85,6 +88,7 @@ export const GATEWAY_PATH = {
   representations: '/v1/edge/representations/',
   probe: '/v1/edge/probe/',
   agentVisits: '/v1/edge/agent-visits',
+  operatorDirectory: '/v1/edge/operator-directory/',
 } as const;
 
 // Constraint: the collector accepts at most 500 events per batch (edge-agent-visit-batch.schema.ts).
@@ -149,3 +153,37 @@ export const DECLARED_AGENT_TOKENS: Readonly<Record<string, AgentClass>> = {
   'claude-user': AgentClass.AssistantUser,
   'perplexity-user': AgentClass.AssistantUser,
 };
+
+// Constraint: the backend's operator directory (get-edge-operator-directory, ADR-263); a version is a decimal integer.
+export const OPERATOR_DIRECTORY = {
+  version: /^[1-9]\d{0,9}$/,
+  cacheKey: 'operator-directory',
+  // Constraint: agent.visit operator and agent are directory tokens, never a raw User-Agent.
+  token: /^[A-Za-z\d][\w.-]{0,79}$/,
+  // Constraint: RFC 8037 — an Ed25519 public key is 32 bytes, 43 unpadded base64url characters.
+  publicKey: /^[\w-]{43}$/,
+} as const;
+
+// Constraint: draft-ietf-webbotauth-httpsig-protocol-01 over RFC 9421 — a Web Bot Auth signature carries
+// tag="web-bot-auth", created, expires and keyid, and covers @authority and the Signature-Agent header.
+export const WEB_BOT_AUTH = {
+  tag: 'web-bot-auth',
+  authority: '"@authority"',
+  signatureAgent: '"signature-agent"',
+  signatureParams: '"@signature-params"',
+  lineSeparator: '\n',
+  valueSeparator: ': ',
+  algorithm: 'Ed25519',
+  keyFormat: 'jwk',
+  keyType: 'OKP',
+  usage: 'verify',
+  parameter: {
+    keyId: 'keyid',
+    tag: 'tag',
+    created: 'created',
+    expires: 'expires',
+  },
+} as const;
+
+// Constraint: RFC 4291 §2.2 — IPv6 text groups.
+export const IPV6_TEXT = { separator: ':', elision: '::', zero: '0' } as const;

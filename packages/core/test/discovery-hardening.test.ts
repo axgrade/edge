@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { AgentClassifier } from '../src/agent-classifier.js';
 import { type DiscoveryFileEntry } from '../src/contract.js';
 import { DiscoveryResponder } from '../src/discovery-responder.js';
 import { GatewayClient } from '../src/gateway-client.js';
+import { MemoryRepresentationCache } from '../src/memory-cache.js';
+import { OperatorDirectoryStore } from '../src/operator-directory-store.js';
 import { resolveConfig } from '../src/options.js';
 import { isInternalHost, parseManifest } from '../src/web/gateway-input.js';
 import { type FakeGateway } from './support/fake-gateway.js';
@@ -260,9 +263,19 @@ describe('discovery generations', () => {
     const gateway = servingGateway();
     const config = resolveConfig(testOptions(gateway));
 
+    const client = new GatewayClient(config);
+
     const responder = new DiscoveryResponder({
       config,
-      gateway: new GatewayClient(config),
+      gateway: client,
+      classifier: new AgentClassifier({
+        config,
+        directories: new OperatorDirectoryStore({
+          config,
+          gateway: client,
+          cache: new MemoryRepresentationCache(config.cacheBytes),
+        }),
+      }),
     });
 
     const slow = deferred();

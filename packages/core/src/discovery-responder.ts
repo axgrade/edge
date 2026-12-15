@@ -1,3 +1,4 @@
+import { type AgentClassifier } from './agent-classifier.js';
 import { type DiscoveryFileEntry, type EdgeManifest } from './contract.js';
 import { type Respond } from './decision.js';
 import { AgentVisitRepresentation } from './enums/agent-visit-representation.enum.js';
@@ -6,7 +7,6 @@ import { GatewayAccess } from './enums/gateway-access.enum.js';
 import { type GatewayClient } from './gateway-client.js';
 import { type EdgeConfig } from './options.js';
 import { type EdgeContext } from './ports.js';
-import { classifyAgent } from './web/classify-agent.js';
 import {
   bodyBytesOf,
   type DiscoveryFile,
@@ -16,6 +16,7 @@ import {
 export interface DiscoveryResponderDeps {
   config: EdgeConfig;
   gateway: GatewayClient;
+  classifier: AgentClassifier;
 }
 
 export interface DiscoveryTarget {
@@ -59,7 +60,10 @@ export class DiscoveryResponder {
       response: discoveryResponse(request, file),
       visit: {
         htmlPath: pathname,
-        classification: classifyAgent(request.headers),
+        classification: await this.deps.classifier.classify(request, {
+          manifest,
+          context,
+        }),
         representation: AgentVisitRepresentation.File,
         bytes: bodyBytesOf(request, file.body),
       },

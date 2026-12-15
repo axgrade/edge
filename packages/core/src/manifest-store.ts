@@ -7,6 +7,7 @@ import { type EdgeContext } from './ports.js';
 import { SingleFlight } from './single-flight.js';
 import { type StepAside } from './step-aside.js';
 import { parseManifest } from './web/gateway-input.js';
+import { waitAtMost } from './web/wait.js';
 
 export interface ManifestStoreDeps {
   config: EdgeConfig;
@@ -48,17 +49,8 @@ export class ManifestStore {
 
     context.waitUntil?.(refreshing);
 
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    // Constraint: a cold start delays a request by manifestWaitMs at most; the timer never outlives the race.
-    return Promise.race([
-      refreshing,
-      new Promise((resolve) => {
-        timer = setTimeout(resolve, this.deps.config.manifestWaitMs);
-      }),
-    ]).finally(() => {
-      clearTimeout(timer);
-    });
+    // Constraint: a cold start delays a request by manifestWaitMs at most.
+    return waitAtMost(refreshing, this.deps.config.manifestWaitMs);
   }
 
   private freshness(): ManifestFreshness {

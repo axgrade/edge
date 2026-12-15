@@ -159,3 +159,11 @@ export const WIRE_FIELD = {
   files: 'files',
   stepAside: 'stepAside',
 } as const;
+
+// Constraint: draft-ietf-webbotauth-httpsig-protocol-01 headers; expired, so no adapter can verify them.
+export const WEB_BOT_AUTH_HEADERS: Record<string, string> = {
+  'signature-agent': '"https://visitor-secret-directory.example"',
+  'signature-input':
+    'sig1=("@authority" "signature-agent");created=1;expires=2;keyid="visitor-secret-keyid";tag="web-bot-auth"',
+  signature: 'sig1=:dmlzaXRvci1zZWNyZXQtc2lnbmF0dXJl:',
+};

@@ -149,6 +149,8 @@ export const VISITOR_HEADERS: Record<string, string> = {
   'x-forwarded-for': '203.0.113.77',
 };
 export const VISITOR_SECRETS = [
+  'visitor-secret-directory',
+  'visitor-secret-keyid',
   'visitor-secret-cookie',
   'visitor-secret-token',
   'visitor-secret-agent',

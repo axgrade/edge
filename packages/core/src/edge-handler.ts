@@ -1,3 +1,4 @@
+import { type AgentClassifier } from './agent-classifier.js';
 import { ANSWERED_METHODS } from './contract.js';
 import {
   alternateFor,
@@ -24,6 +25,7 @@ export interface EdgeHandlerDeps {
   discovery: DiscoveryResponder;
   markdown: MarkdownResponder;
   telemetry: VisitTelemetry;
+  classifier: AgentClassifier;
 }
 
 export class EdgeHandler {
@@ -82,7 +84,11 @@ export class EdgeHandler {
     request: Request,
     { manifest, context }: DiscoveryTarget,
   ): Promise<EdgeDecision> {
-    const negotiation = await negotiate(request, manifest);
+    const negotiation = await negotiate(request, {
+      manifest,
+      classify: () =>
+        this.deps.classifier.classify(request, { manifest, context }),
+    });
 
     if (negotiation === undefined) {
       return passThrough(PassThroughReason.NotApproved);

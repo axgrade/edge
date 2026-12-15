@@ -1,4 +1,9 @@
-import { HEADER, markdownTwinOf, MEDIA_TYPE } from './contract.js';
+import {
+  HEADER,
+  markdownTwinOf,
+  MEDIA_TYPE,
+  WEB_BOT_AUTH_HEADERS,
+} from './contract.js';
 import {
   ACCEPT,
   PAGE,
@@ -30,6 +35,13 @@ export function htmlRequest(path: string): VisitorRequest {
     method: HttpMethod.Get,
     path,
     headers: { ...VISITOR_HEADERS, [HEADER.accept]: ACCEPT.html },
+  };
+}
+
+export function signedRequest(visitor: VisitorRequest): VisitorRequest {
+  return {
+    ...visitor,
+    headers: { ...visitor.headers, ...WEB_BOT_AUTH_HEADERS },
   };
 }
 

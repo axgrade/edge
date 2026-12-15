@@ -1,8 +1,9 @@
 import { type EdgeManifest, HEADER } from '../contract.js';
+import { AgentClass } from '../enums/agent-class.enum.js';
 import { AgentLevel } from '../enums/agent-level.enum.js';
 import { RepresentationFormat } from '../enums/representation-format.enum.js';
 import { prefersMarkdown } from './accept.js';
-import { type AgentClassification, classifyAgent } from './classify-agent.js';
+import { type AgentClassification } from './classify-agent.js';
 import { headerText } from './headers.js';
 import { sha256Hex, isUnderPrefix, requestPathOf } from './request-path.js';
 
@@ -13,9 +14,14 @@ export interface Negotiation {
   classification: AgentClassification;
 }
 
+export interface NegotiationInput {
+  manifest: EdgeManifest;
+  classify: () => Promise<AgentClassification>;
+}
+
 export async function negotiate(
   request: Request,
-  manifest: EdgeManifest,
+  { manifest, classify }: NegotiationInput,
 ): Promise<Negotiation | undefined> {
   const { htmlPath, isMarkdownTwin } = requestPathOf(new URL(request.url));
   const pathHash = await sha256Hex(htmlPath);
@@ -28,10 +34,13 @@ export async function negotiate(
     return undefined;
   }
 
-  const classification = classifyAgent(request.headers);
+  // Order: only an approved path is classified, so other requests never wait for the operator directory.
+  const classification = await classify();
 
+  // Constraint: ADR-287 — agent_browser is never opted in, whatever the manifest lists.
   const isOptedIn =
     classification.level !== AgentLevel.None &&
+    classification.agentClass !== AgentClass.AgentBrowser &&
     manifest.classifiedAgentOptIn.includes(classification.agentClass);
 
   const accept = headerText(request.headers, HEADER.accept);

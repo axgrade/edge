@@ -6,6 +6,8 @@ import { headerText } from './headers.js';
 export interface AgentClassification {
   agentClass: AgentClass;
   level: AgentLevel;
+  operator?: string | undefined;
+  agent?: string | undefined;
 }
 
 const UNCLASSIFIED: AgentClassification = {
@@ -13,8 +15,12 @@ const UNCLASSIFIED: AgentClassification = {
   level: AgentLevel.None,
 };
 
+export function userAgentOf(headers: Headers): string {
+  return headerText(headers, HEADER.userAgent).toLowerCase();
+}
+
 export function classifyAgent(headers: Headers): AgentClassification {
-  const userAgent = headerText(headers, HEADER.userAgent).toLowerCase();
+  const userAgent = userAgentOf(headers);
 
   const declared = Object.entries(DECLARED_AGENT_TOKENS).find(([token]) =>
     userAgent.includes(token),

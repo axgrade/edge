@@ -1,9 +1,11 @@
+import { AgentClassifier } from './agent-classifier.js';
 import { DiscoveryResponder } from './discovery-responder.js';
 import { EdgeHandler } from './edge-handler.js';
 import { GatewayClient } from './gateway-client.js';
 import { ManifestStore } from './manifest-store.js';
 import { MarkdownResponder } from './markdown-responder.js';
 import { MemoryRepresentationCache } from './memory-cache.js';
+import { OperatorDirectoryStore } from './operator-directory-store.js';
 import { type EdgeHandlerOptions, resolveConfig } from './options.js';
 import { ProbeResponder } from './probe-responder.js';
 import { RepresentationLoader } from './representation-loader.js';
@@ -21,14 +23,20 @@ export function createEdgeHandler(options: EdgeHandlerOptions): EdgeHandler {
 
   const representations = new RepresentationLoader({ config, gateway, cache });
 
+  const classifier = new AgentClassifier({
+    config,
+    directories: new OperatorDirectoryStore({ config, gateway, cache }),
+  });
+
   return new EdgeHandler({
     manifests: new ManifestStore({ config, gateway, stepAside }),
     probe: new ProbeResponder({ config, gateway }),
-    discovery: new DiscoveryResponder({ config, gateway }),
+    discovery: new DiscoveryResponder({ config, gateway, classifier }),
     markdown: new MarkdownResponder({ representations, stepAside }),
     telemetry: new VisitTelemetry({
       config,
       sender: new VisitBatchSender({ config, gateway, stepAside }),
     }),
+    classifier,
   });
 }
