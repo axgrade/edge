@@ -1,0 +1,26 @@
+cases:
+  - name: sha-ef7bb59
+    base: d07518be61b7ba110494b7b5e1573ba6f6110d26
+    head: ef7bb59db33bf278662a701c67ff7f5951b9c255
+    expected_findings:
+      - file: packages/core/src/visit-telemetry.ts
+        line: 76
+        severity: important
+        summary: 'A flush only starts when new visits are buffered, so events the batch sender kept for a retry after a 429 or 5xx are never resent if no new visit arrives; those agent answers are never counted.'
+        failure_scenario: 'The gateway answers a batch of 40 aggregates with 429 and Retry-After 120. No agent visits the site for the next hour, so the 40 kept events stay in the sender and are never sent.'
+      - file: packages/core/src/web/gateway-input.ts
+        line: 49
+        severity: important
+        summary: "A discovery file's contentType from the manifest is accepted as any string and served unchanged without X-Content-Type-Options nosniff, so the manifest can make the customer's origin serve active content."
+        failure_scenario: "A files entry for /.well-known/x has contentType text/html and an HTML body with a script; when the origin answers 404, the customer's domain serves that page as HTML."
+      - file: packages/core/src/discovery-responder.ts
+        line: 82
+        severity: important
+        summary: 'The generation is checked before the download is awaited but not after, so a slow download for an old generation is cached under the new one and served for it.'
+        failure_scenario: A download of /llms.txt for generation g1 is slow; meanwhile a request for /agents.md switches the cache to g2; the g1 body is then stored and served for /llms.txt under g2.
+      - file: packages/core/src/gateway-client.ts
+        line: 62
+        severity: important
+        summary: "The public discovery file fetch follows redirects, accepts private and internal https hosts and reads the whole body with no size cap, so a manifest URL makes the customer's server fetch and publish an internal address."
+        failure_scenario: The manifest lists url https://10.0.0.5/admin for /llms.txt; a self-hosted Node server fetches it from inside its network and serves the response at /llms.txt on the next origin 404.
+    source: 'fixes 70f5933, fd69db2'
