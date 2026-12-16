@@ -5,7 +5,12 @@ import {
   SERVED_UCP_CONTENT_TYPE,
   UCP_PATH,
 } from '../contract.js';
-import { ORIGIN_PATH, UCP_PROFILE, WARM_UP_PATH } from '../defaults.js';
+import {
+  ORIGIN_PATH,
+  SLOW_TEST_TIMEOUT_MS,
+  UCP_PROFILE,
+  WARM_UP_PATH,
+} from '../defaults.js';
 import { ConformanceProfile } from '../enums/conformance-profile.enum.js';
 import { GatewayFault } from '../enums/gateway-fault.enum.js';
 import { discoveryFileBody } from '../fixture-text.js';
@@ -61,40 +66,61 @@ export function describeDiscoveryFiles(suite: ConformanceSuite): void {
   });
 }
 
+// Constraint: the file host may be unreachable, hang past the adapter's timeout or answer an error; none may break the page.
+const BACKEND_FILE_FAULTS = [
+  GatewayFault.Down,
+  GatewayFault.Slow,
+  GatewayFault.DiscoveryFileError,
+];
+
 function describeBackendFileFailure({
   gateway,
   adapter,
   checks,
   profile,
 }: ConformanceSuite): void {
-  const failBackendFiles = async (): Promise<void> => {
+  const failBackendFiles = async (fault: GatewayFault): Promise<void> => {
     await checks.servesMarkdownAt(WARM_UP_PATH);
-    gateway.fail(GatewayFault.Down);
+    gateway.fail(fault);
   };
 
   if (profile !== ConformanceProfile.Default) {
     // Constraint: a middleware host serves these files from its own route, which Next reaches only when the
     // origin has no such file, so a failure answers that route's empty 404, not the origin's 404 page.
-    it('answers a 404 without a file when the backend file cannot be fetched (middleware profile)', async () => {
-      await failBackendFiles();
+    for (const fault of BACKEND_FILE_FAULTS) {
+      it(
+        `answers a 404 without a file when the backend file fetch fails: ${fault} (middleware profile)`,
+        async () => {
+          await failBackendFiles(fault);
 
-      const response = await adapter.send(
-        htmlRequest(DISCOVERY_FILE.agentCard.path),
+          const response = await adapter.send(
+            htmlRequest(DISCOVERY_FILE.agentCard.path),
+          );
+
+          expect(response.status).toBe(404);
+
+          expect(await response.text()).not.toBe(
+            discoveryFileBody(DISCOVERY_FILE.agentCard.fileName),
+          );
+        },
+        SLOW_TEST_TIMEOUT_MS,
       );
-
-      expect(response.status).toBe(404);
-
-      expect(await response.text()).not.toBe(
-        discoveryFileBody(DISCOVERY_FILE.agentCard.fileName),
-      );
-    });
+    }
 
     return;
   }
 
-  it("answers the origin's own 404 when the backend file cannot be fetched", async () => {
-    await failBackendFiles();
+  for (const fault of BACKEND_FILE_FAULTS) {
+    it(
+      `answers the origin's own 404 when the backend file fetch fails: ${fault}`,
+      async () => {
+        await failBackendFiles(fault);
 
-    await checks.passesThrough([htmlRequest(DISCOVERY_FILE.agentCard.path)]);
-  });
+        await checks.passesThrough([
+          htmlRequest(DISCOVERY_FILE.agentCard.path),
+        ]);
+      },
+      SLOW_TEST_TIMEOUT_MS,
+    );
+  }
 }

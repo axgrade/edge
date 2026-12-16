@@ -9,4 +9,5 @@ export enum GatewayFault {
   ForeignGeneration = 'foreign-generation',
   ProbeRejected = 'probe-rejected',
   TelemetryError = 'telemetry-error',
+  DiscoveryFileError = 'discovery-file-error',
 }

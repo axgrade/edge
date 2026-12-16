@@ -65,7 +65,14 @@ export class FakeGateway {
     const url = gatewayUrlOf(request);
 
     // Constraint: the agent-surface and UCP routes are public; they need no key.
-    return publicAnswer(url) ?? this.keyedAnswer(request, url);
+    const file = publicAnswer(url);
+
+    // Constraint: only the discovery files fail; the manifest and representations keep answering.
+    if (file !== undefined && this.fault === GatewayFault.DiscoveryFileError) {
+      return textAnswer(500, GATEWAY_BODY.failure);
+    }
+
+    return file ?? this.keyedAnswer(request, url);
   }
 
   private keyedAnswer(request: ReceivedRequest, url: URL): GatewayAnswer {
