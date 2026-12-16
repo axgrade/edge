@@ -126,7 +126,7 @@ jobs:
       fail-fast: false
       matrix:
         # One folder per host: e2e/<host>/run.sh serves the host on its real runtime for the HTTP suite.
-        host: [cloudflare, node]
+        host: [cloudflare, netlify, node]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -1,0 +1,13 @@
+{
+  "name": "@axgrade/e2e-netlify",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Runs the Netlify edge function on Deno, the Netlify Edge Functions runtime, for the HTTP conformance suite. Never published.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "devDependencies": {
+    "@axgrade/edge-conformance": "workspace:^",
+    "@axgrade/edge-netlify": "workspace:^",
+    "deno": "2.9.9"
+  }
+}

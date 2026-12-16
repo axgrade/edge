@@ -9,7 +9,9 @@ minimumReleaseAgeExclude:
   - '@axgrade/*'
 strictDepBuilds: true
 onlyBuiltDependencies: []
-# workerd (via miniflare in e2e/) and sharp ship their binaries as optionalDependencies; their scripts only re-check them.
+# workerd (via miniflare in e2e/), deno (e2e/netlify) and sharp ship their binaries as optionalDependencies;
+# their scripts only re-check them or copy the binary over the bin launcher.
 ignoredBuiltDependencies:
+  - deno
   - sharp
   - workerd

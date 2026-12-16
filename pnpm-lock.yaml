@@ -87,6 +87,18 @@ importers:
         specifier: 5.20261208.1
         version: 5.20261208.1(@types/node@26.6.12)
 
+  e2e/netlify:
+    devDependencies:
+      '@axgrade/edge-conformance':
+        specifier: workspace:^
+        version: link:../../packages/conformance
+      '@axgrade/edge-netlify':
+        specifier: workspace:^
+        version: link:../../packages/netlify
+      deno:
+        specifier: 2.9.9
+        version: 2.9.9
+
   e2e/node:
     devDependencies:
       '@axgrade/edge-conformance':
@@ -425,6 +437,38 @@ packages:
   '@cspotcode/source-map-support@0.8.1':
     resolution: {integrity: sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw==}
     engines: {node: '>=12'}
+
+  '@deno/darwin-arm64@2.9.9':
+    resolution: {integrity: sha512-cDEVlGbA+EOkT68v9t5oqbMVtx9eKSqDVX04/Ht5R7oWLf0By9C0/qNWWtxqqRQ4Aw55mfmBebNJ3ClNnsePDA==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@deno/darwin-x64@2.9.9':
+    resolution: {integrity: sha512-cBJuweQpFfxM6pDbskxcjSCvUbm08jBjgzuJ3Fn+BSaZaiG0tcGR6uN8ihJ4XuHnwqTQ0VKalcsAAVqt98F22w==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@deno/linux-arm64-glibc@2.9.9':
+    resolution: {integrity: sha512-DimkAN9Q2gou9J7nk/LrBDIjmyozAMaWZl45wcSvhhtKCwO5cuYwm/a5ygPLzj3W2jAWG07KW0clNV/09C+UVA==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@deno/linux-x64-glibc@2.9.9':
+    resolution: {integrity: sha512-4nHu+o07n/pof1W6x1gdZXkZ2r+5P1XOaNWxDS5hzUppR2CBA5pLby8qm7d8e/+XsJrwNJwJRhINia6OFeKHXg==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@deno/win32-arm64@2.9.9':
+    resolution: {integrity: sha512-eccifH9k1lh47qQDWAJP0O351ukdIJsPy3coFphNmVLij/82UHTK8MlKIXhG0UyUqeBJnqZTJd+Zp2s/t1PtPQ==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@deno/win32-x64@2.9.9':
+    resolution: {integrity: sha512-8SHHdnMa5+71OWTIGf2bcGFVqMkhwTLWW9EFVixL7Js6aMr+oAik9tHbk5aV0Sinwrg4+UnOPSBq9zoF47nnqA==}
+    cpu: [x64]
+    os: [win32]
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
@@ -1597,6 +1641,10 @@ packages:
 
   delegates@1.0.0:
     resolution: {integrity: sha512-bd2L678uiWATM6m5Z1VzNCErI3jiGzt6HGY8OVICs40JQq/HALfbyNJmp0UDakEY4pMMaN0Ly5om/B1VI/+xfQ==}
+
+  deno@2.9.9:
+    resolution: {integrity: sha512-DaHqHMlDlqAdABRy4tYObwexyTq1rucmsxFsElF8ZifEKzoFfE82bP8Usr1EDEM0PK4WlYJe5pRPlfKPDJ/+kw==}
+    hasBin: true
 
   depd@1.1.2:
     resolution: {integrity: sha512-7emPTl6Dpo6JRXOXjLRxck+FlLRX5847cLKEn00PLAgc3g2hTZZgr+e4c2v6QpSmLeFP3n5yUo7ft6avBK/5jQ==}
@@ -3227,6 +3275,24 @@ snapshots:
     dependencies:
       '@jridgewell/trace-mapping': 0.3.9
 
+  '@deno/darwin-arm64@2.9.9':
+    optional: true
+
+  '@deno/darwin-x64@2.9.9':
+    optional: true
+
+  '@deno/linux-arm64-glibc@2.9.9':
+    optional: true
+
+  '@deno/linux-x64-glibc@2.9.9':
+    optional: true
+
+  '@deno/win32-arm64@2.9.9':
+    optional: true
+
+  '@deno/win32-x64@2.9.9':
+    optional: true
+
   '@emnapi/runtime@1.11.3':
     dependencies:
       tslib: 2.9.1
@@ -4173,6 +4239,15 @@ snapshots:
   deep-is@0.1.4: {}
 
   delegates@1.0.0: {}
+
+  deno@2.9.9:
+    optionalDependencies:
+      '@deno/darwin-arm64': 2.9.9
+      '@deno/darwin-x64': 2.9.9
+      '@deno/linux-arm64-glibc': 2.9.9
+      '@deno/linux-x64-glibc': 2.9.9
+      '@deno/win32-arm64': 2.9.9
+      '@deno/win32-x64': 2.9.9
 
   depd@1.1.2: {}
 
