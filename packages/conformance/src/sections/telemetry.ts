@@ -18,6 +18,7 @@ import {
   SLOW_TEST_TIMEOUT_MS,
   WARM_UP_PATH,
 } from '../defaults.js';
+import { GatewayFault } from '../enums/gateway-fault.enum.js';
 import {
   htmlRequest,
   markdownRequest,
@@ -87,6 +88,27 @@ export function describeTelemetry({
         );
       },
       SLOW_TEST_TIMEOUT_MS,
+    );
+  });
+
+  describe('telemetry collector failures', () => {
+    it(
+      'keeps serving markdown and the original pages while the collector fails',
+      async () => {
+        await loadLongLivedManifest();
+        gateway.fail(GatewayFault.TelemetryError);
+
+        // Order: the burst triggers a flush that the collector answers 500.
+        const exchanges = await adapter.sendAll(telemetryVisits());
+
+        await gatewayServer.untilCalls(GATEWAY_PATH.telemetry, 1);
+
+        expect(exchanges.filter(({ response }) => !response.ok)).toEqual([]);
+
+        await checks.servesMarkdownAt(WARM_UP_PATH);
+        await checks.passesThrough([htmlRequest(WARM_UP_PATH)], ADDED_LINK);
+      },
+      SLOW_TEST_TIMEOUT_MS * 2,
     );
   });
 

@@ -46,7 +46,13 @@ export function describeGatewayFailures({
       async () => {
         gateway.fail(fault);
 
-        await checks.passesThrough(markdownAndTwin(manifestFailurePage(fault)));
+        const page = manifestFailurePage(fault);
+
+        // Constraint: agents and people alike get the site's own answer while the backend is unavailable.
+        await checks.passesThrough([
+          ...markdownAndTwin(page),
+          htmlRequest(page),
+        ]);
 
         await gatewayServer.untilCalls(GATEWAY_PATH.manifest, 1);
         expect(gatewayServer.callsTo(GATEWAY_PATH.manifest)).not.toEqual([]);
