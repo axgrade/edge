@@ -25,7 +25,7 @@ Settings that live in GitHub and npm, not in files. A maintainer applies them on
 - Workflow permissions: read repository contents only; do not allow Actions to approve pull requests.
 - Allow only actions pinned to a full commit SHA (Settings → Actions → "Require actions to be pinned to a full-length commit SHA").
 - Fork pull requests from first-time contributors require approval to run workflows.
-- Label `protected-config`: only maintainers apply it; it lets CI accept a change to lint, tsconfig, CI or `contracts/` (see `tools/agent/integrity.mjs`).
+- Label `protected-config`: only maintainers apply it; it lets CI accept a change to lint, tsconfig, CI or `contracts/` (see `tools/agent/integrity.mjs`). Push runs on `main` accept those changes without the label, since the branch ruleset admits only reviewed pull requests; without that ruleset the check has no gate.
 
 ## npm
 

@@ -25,7 +25,8 @@ jobs:
       contents: read
     env:
       AGENT_BASE_REF: ${{ github.event_name == 'push' && github.event.before || '' }}
-      AGENT_ALLOW_PROTECTED: ${{ contains(github.event.pull_request.labels.*.name, 'protected-config') && '1' || '' }}
+      # Constraint: main only takes merged pull requests (ruleset), so a protected change on a push already passed the labelled PR run.
+      AGENT_ALLOW_PROTECTED: ${{ (github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'protected-config')) && '1' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
