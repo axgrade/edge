@@ -1,10 +1,6 @@
 import { createEdgeHandler } from '@axgrade/edge-core';
 import { NO_ROUTE_STATUS } from './contract.js';
-import {
-  type AxgradeOptions,
-  optionsFromEnv,
-  resolveConfig,
-} from './options.js';
+import { type AxgradeOptions, resolveConfig } from './options.js';
 
 export type RouteHandler = (request: Request) => Promise<Response>;
 
@@ -12,7 +8,7 @@ const noRoute = (): Promise<Response> =>
   Promise.resolve(new Response(null, { status: NO_ROUTE_STATUS }));
 
 export function axgradeDiscoveryRoute(
-  options: AxgradeOptions = optionsFromEnv(),
+  options: AxgradeOptions = {},
 ): RouteHandler {
   const config = resolveConfig(options);
 

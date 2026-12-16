@@ -34,3 +34,13 @@ export const CONTENT_TYPE_HEADER = 'content-type';
 
 // Constraint: the core adds the Link alternate only to an HTML answer; see route-marker.ts.
 export const ROUTE_CONTENT_TYPE = 'text/html';
+
+// Constraint: on `next start` the site host comes from these request headers; Next fills X-Forwarded-Host
+// and X-Forwarded-Proto from the Host header and its own protocol when no proxy set them.
+export const HOST_HEADER = 'host';
+export const FORWARDED_HOST_HEADER = 'x-forwarded-host';
+export const FORWARDED_PROTO_HEADER = 'x-forwarded-proto';
+export const HEADER_LIST_SEPARATOR = ',';
+export const SITE_PROTOCOLS: readonly string[] = ['http:', 'https:'];
+export const PROTOCOL_SEPARATOR = ':';
+export const AUTHORITY_PREFIX = '//';

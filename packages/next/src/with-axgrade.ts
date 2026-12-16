@@ -1,15 +1,11 @@
 import { createEdgeHandler } from '@axgrade/edge-core';
 import { type NextMiddleware, NextResponse } from 'next/server.js';
 import { AxgradeMiddleware } from './axgrade-middleware.js';
-import {
-  type AxgradeOptions,
-  optionsFromEnv,
-  resolveConfig,
-} from './options.js';
+import { type AxgradeOptions, hostsOf, resolveConfig } from './options.js';
 
 export function withAxgrade(
   middleware?: NextMiddleware,
-  options: AxgradeOptions = optionsFromEnv(),
+  options: AxgradeOptions = {},
 ): NextMiddleware {
   const config = resolveConfig(options);
 
@@ -20,6 +16,7 @@ export function withAxgrade(
   const host = new AxgradeMiddleware({
     edge: createEdgeHandler(config),
     middleware,
+    hosts: hostsOf(options),
   });
 
   return (request, event) => host.handle(request, event);

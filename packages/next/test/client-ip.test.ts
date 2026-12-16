@@ -19,7 +19,11 @@ async function clientIpSeen(): Promise<string | undefined> {
     .spyOn(edge, 'handle')
     .mockResolvedValue(NextResponse.next());
 
-  const host = new AxgradeMiddleware({ edge, middleware: undefined });
+  const host = new AxgradeMiddleware({
+    edge,
+    middleware: undefined,
+    hosts: [],
+  });
 
   const { request, event } = visit(APPROVED_PATH, {
     headers: {

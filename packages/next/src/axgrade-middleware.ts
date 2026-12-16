@@ -11,10 +11,12 @@ import {
   markRouteAsHtml,
   unmarkRoute,
 } from './route-marker.js';
+import { siteRequest } from './site-request.js';
 
 export interface AxgradeMiddlewareDeps {
   edge: EdgeHandler;
   middleware: NextMiddleware | undefined;
+  hosts: readonly string[];
 }
 
 export class AxgradeMiddleware {
@@ -25,15 +27,20 @@ export class AxgradeMiddleware {
     // also covers the markdown; a redirect, 401 or custom answer is returned without asking the core.
     const customer = await this.customerAnswer(request, event);
 
-    if (!isContinuation(customer)) {
+    // Constraint: a host outside the verified hosts, or a malformed one, passes through like any other answer.
+    const site = isContinuation(customer)
+      ? siteRequest(request, this.deps.hosts)
+      : undefined;
+
+    if (site === undefined) {
       return customer;
     }
 
     // Constraint: never break the customer's site; any failure returns the customer's continuation, never a 500.
     try {
-      const route = markRouteAsHtml(customer, request);
+      const route = markRouteAsHtml(customer, site);
 
-      const response = await this.deps.edge.handle(request, {
+      const response = await this.deps.edge.handle(site, {
         clientIp: clientIpFrom(request),
         next: () => Promise.resolve(route.response),
         waitUntil: (work) => {

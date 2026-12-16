@@ -29,6 +29,7 @@ export default defineConfig(
   {
     ignores: [
       '**/dist/**',
+      '**/.next/**',
       '**/coverage/**',
       '**/node_modules/**',
       '**/vendor/**',

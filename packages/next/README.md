@@ -49,6 +49,8 @@ What it does per request:
 
 Telemetry and the background manifest refresh run after the response through `event.waitUntil`.
 
+`withAxgrade(middleware, options)` and `axgradeDiscoveryRoute(options)` take optional `key` and `gatewayUrl`; a missing one is read from the environment variables above. The middleware also takes `hosts` (the route handlers ignore it, as they never use the host). `hosts` lists the installation's verified hosts (for example `withAxgrade(middleware, { hosts: ['shop.example'] })`): a request for any other host gets your middleware's answer without any gateway call, and on `next start` behind a reverse proxy it is what lets the proxy's `X-Forwarded-Host` count (see [Site host](#site-host)). Pass it when you can.
+
 ### Discovery route handlers
 
 A middleware runs before your routes, so it cannot tell whether your site has its own `/llms.txt`. The core serves a discovery file only where the origin answers 404, so these files need routes. Add three route handlers; Next reaches each one only when no public file or more specific route owns the path, so a file of your own always wins:
@@ -118,6 +120,18 @@ Only requests that match `config.matcher` reach it. The core answers only `GET` 
 
 How the `Link` header is added: the middleware runs before the route, so a continuation has no content type, and the core only adds `Link` to an HTML answer. The host therefore gives the core a copy of the continuation marked `Content-Type: text/html`, and removes that mark before returning it, so Next receives only the added `Link`. If your middleware set a content type on the continuation itself, the host leaves it alone and the core decides from it. App Router RSC requests (`RSC: 1`) and Pages Router data requests (`x-nextjs-data: 1`) are never marked, because their payload is not HTML.
 
+#### Site host
+
+The core builds the canonical `Link`, the probe's `host` and the representation request from the site host, so the host decides which site the gateway answers for.
+
+| Runtime                     | Site host                                                                                                                                                                                                           |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vercel (`VERCEL=1`)         | the request URL, which Vercel builds from the domain the visitor reached                                                                                                                                            |
+| `next start`                | the `Host` header and Next's protocol. Next builds the request URL from its own listening hostname (`http://localhost:<port>`), so the URL is not used                                                              |
+| `next start` behind a proxy | `X-Forwarded-Host` (first value) and `X-Forwarded-Proto` (`http` or `https`), only when `X-Forwarded-Host` names one of `hosts`, compared case-insensitively without the port; otherwise the `Host` header as above |
+
+A visitor controls `Host` and `X-Forwarded-Host`. A forged value changes only the answer to that visitor's own request: the gateway answers a host only for the installation that owns the edge key, the cache is keyed by host, and the markdown is `private`. Without `hosts`, a client sending random `Host` values can still make the middleware call the gateway and fill its cache with one entry per host; with `hosts`, any other host passes through, and a forwarded host outside the list is ignored. A proxy that rewrites `Host` (for example nginx without `proxy_set_header Host $host`) and terminates TLS needs `hosts`, or the canonical `Link` names the proxy's upstream host and `http`. A `Host` that is not a bare `host[:port]` passes through.
+
 What it buffers or streams: nothing of yours. The middleware never sees a route's response body, and it does not read the request body. The only bodies it builds are the markdown and the discovery files, each read whole.
 
 What it never touches: the HTML body, the route's status, your cookies, request bodies, `/_next/*` and anything outside the matcher.
@@ -175,7 +189,8 @@ AxGrade never answers with an error page or a 503 of its own. To turn it off, se
 ### 7. Known limits of a middleware
 
 - The middleware runs before your route, so it cannot see the route's status or content type. An approved page that answers 404 or a non-HTML body still gets the `Link` alternate header (the body is untouched), and telemetry counts it as status 200. AxGrade only approves HTML pages.
-- `Link` headers are not merged. Next applies `next.config.js` `headers()` first and the middleware's headers over them, so on an approved HTML page the AxGrade `Link` alternate replaces a `Link` you declare there. A `Link` that the route itself sets (in `getServerSideProps` or a route handler response) is applied last and replaces the AxGrade one.
+- `Link` headers are not merged. Next applies `next.config.js` `headers()` first and the middleware's headers over them, so on an approved HTML page the AxGrade `Link` alternate replaces a `Link` you declare there. A `Link` that the route itself sets (in `getServerSideProps`, a route handler response or any other route code) is applied last and replaces the AxGrade one, so that page loses the alternate.
+- On `next start`, a path your site proxies to an external origin with a `next.config.js` rewrite does not get your middleware's response headers, so it loses the `Link` alternate. A rewrite to a page of the same Next app keeps it.
 - A redirect or any other non-continuation answer from your middleware wins: no `Link` and no markdown. A rewrite (`NextResponse.rewrite()`, used by i18n and multi-tenant sites) still renders a page, so it gets the `Link` alternate for the URL the visitor asked for.
 - App Router navigations and prefetches (`RSC: 1`) and Pages Router data requests (`x-nextjs-data: 1`) never get the `Link` alternate. If one asks for markdown with `Accept`, it gets the markdown like any other request.
 - The markdown answer replaces your continuation, so headers and cookies your middleware set on `NextResponse.next()` are not on it.

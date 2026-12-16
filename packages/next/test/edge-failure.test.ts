@@ -21,6 +21,7 @@ describe('core failure in the Next host', () => {
     const host = new AxgradeMiddleware({
       edge,
       middleware: () => continuation,
+      hosts: [],
     });
 
     const { request, event } = htmlVisit(APPROVED_PATH);

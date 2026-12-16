@@ -11,6 +11,7 @@ import { AxgradeMiddleware } from '../../src/axgrade-middleware.js';
 export interface HostInput {
   middleware?: NextMiddleware;
   clock?: Clock;
+  hosts?: readonly string[];
 }
 
 export interface VisitInit {
@@ -75,7 +76,7 @@ function gatewayAnswer(request: Request): Response {
 }
 
 export function hostWith(input: HostInput = {}): AxgradeMiddleware {
-  const { middleware, clock = Date } = input;
+  const { middleware, clock = Date, hosts = [] } = input;
 
   const edge = createEdgeHandler({
     key: KEY,
@@ -86,7 +87,7 @@ export function hostWith(input: HostInput = {}): AxgradeMiddleware {
     clock,
   });
 
-  return new AxgradeMiddleware({ edge, middleware });
+  return new AxgradeMiddleware({ edge, middleware, hosts });
 }
 
 export function visit(path: string, init: VisitInit): MiddlewareCall {
