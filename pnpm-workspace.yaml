@@ -15,3 +15,6 @@ ignoredBuiltDependencies:
   - deno
   - sharp
   - workerd
+# next 15 pins postcss 8.4.31 (GHSA-6g55-p6wh-862q and follow-ups); it only compiles CSS at build time (e2e/next has none).
+overrides:
+  'next>postcss': ^8.5.23

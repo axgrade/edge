@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ADDED_LINK } from '../contract-checks.js';
 import { GATEWAY_PATH, SITE_PROBE_PREFIX } from '../contract.js';
 import {
@@ -85,13 +85,12 @@ export function describeSecurity({
         await checks.servesMarkdownAt(WARM_UP_PATH);
         await adapter.sendAll(telemetryVisits());
 
-        await vi.waitFor(() => {
-          expect(gatewayServer.callsTo(GATEWAY_PATH.telemetry)).not.toEqual([]);
-        });
+        // Order: hosts may flush after answering the visitor (waitUntil, fastcgi_finish_request).
+        await gatewayServer.untilCalls(GATEWAY_PATH.telemetry, 1);
 
         checks.gatewayCallsAreClean();
       },
-      SLOW_TEST_TIMEOUT_MS,
+      SLOW_TEST_TIMEOUT_MS * 2,
     );
 
     itRejectsForeignAnswer(

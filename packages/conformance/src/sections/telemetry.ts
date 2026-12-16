@@ -48,9 +48,8 @@ export function describeTelemetry({
   const flushVisits = async (): Promise<void> => {
     await adapter.sendAll(telemetryVisits());
 
-    await vi.waitFor(() => {
-      expect(batches()).not.toEqual([]);
-    });
+    // Order: hosts may flush after answering the visitor (waitUntil, fastcgi_finish_request).
+    await gatewayServer.untilCalls(GATEWAY_PATH.telemetry, 1);
   };
 
   describe('telemetry batch', () => {
