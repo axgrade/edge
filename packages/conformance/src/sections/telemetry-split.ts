@@ -29,7 +29,8 @@ export function describeTelemetrySplit({
     gatewayServer.callsTo(GATEWAY_PATH.telemetry).map(telemetryBatchOf);
 
   const failFirstFlush = async (): Promise<number> => {
-    gateway.serveManifest({ ttlSeconds: SLOW_TEST_TIMEOUT_MS / 1000 });
+    // Constraint: WordPress never waits on an expired manifest and refreshes it via WP-Cron, so it must outlive the test's timeout.
+    gateway.serveManifest({ ttlSeconds: TWO_FLUSHES_TIMEOUT_MS / 1000 });
     await adapter.prepareManifest();
     await checks.servesMarkdownAt(WARM_UP_PATH);
     gateway.fail(GatewayFault.TelemetryError);

@@ -40,7 +40,8 @@ export function describeTelemetry({
 
   const loadLongLivedManifest = async (): Promise<void> => {
     // Order: a manifest that outlives the test, loaded before the burst, so every visit counts.
-    gateway.serveManifest({ ttlSeconds: SLOW_TEST_TIMEOUT_MS / 1000 });
+    // Constraint: WordPress never waits on an expired manifest and refreshes it via WP-Cron, so it must outlive the test's timeout.
+    gateway.serveManifest({ ttlSeconds: (SLOW_TEST_TIMEOUT_MS * 2) / 1000 });
     await adapter.prepareManifest();
     await checks.servesMarkdownAt(WARM_UP_PATH);
   };
