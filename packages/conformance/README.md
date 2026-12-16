@@ -43,8 +43,10 @@ It changes two cases to the documented middleware behaviour; every other case is
 
 ```sh
 pnpm --filter @axgrade/edge-conformance build
-node packages/conformance/dist/cli.js <adapter-url> <reset-url> [refresh-url]
+node packages/conformance/dist/cli.js [--profile <name>] <adapter-url> <reset-url> [refresh-url]
 ```
+
+`--profile` picks the `ConformanceProfile` (default `default`): a middleware host passes `middleware`, or `middleware-origin-link` where its platform keeps the origin's own `Link`.
 
 Configure the adapter first: origin `http://127.0.0.1:4801`, gateway `http://127.0.0.1:4802`, key `axge_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_Y29uZm9ybWFuY2UtYQ`. The origin answers 404 on `/.well-known/mcp/server-card.json`, `/.well-known/agent-card.json` and `/.well-known/ucp`, and serves `/llms.txt` itself. The same `describe`/`it` blocks run through Vitest over HTTP. Before each test the suite sends `POST <reset-url>` and expects a 2xx once the adapter has dropped all its state: cached manifest and its ETag, revocation, step-aside, manifest retry delay, cached representations and discovery files, and telemetry buffer. Expose that endpoint only in the test deployment. The two-installation cache test (P14) runs only for JS adapters.
 

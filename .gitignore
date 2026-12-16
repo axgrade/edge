@@ -1,5 +1,6 @@
 node_modules
 dist
+.next
 coverage
 # WordPress plugin toolchain (Composer), fetched locally
 plugins/wordpress/vendor/

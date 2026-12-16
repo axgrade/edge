@@ -26,4 +26,4 @@ until curl -s -o /dev/null "$control/"; do
 	sleep 1
 done
 
-node "$root/packages/conformance/dist/cli.js" http://127.0.0.1:8787 "$control/_axgrade/test/reset"
+node "$root/packages/conformance/dist/cli.js" http://127.0.0.1:8787 "$control/_axgrade/test/reset" --profile middleware-origin-link

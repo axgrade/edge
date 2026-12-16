@@ -30,9 +30,11 @@ export const HTTP_RUN = {
   adapterUrlVariable: 'EDGE_CONFORMANCE_ADAPTER_URL',
   resetUrlVariable: 'EDGE_CONFORMANCE_RESET_URL',
   refreshUrlVariable: 'EDGE_CONFORMANCE_REFRESH_URL',
+  profileVariable: 'EDGE_CONFORMANCE_PROFILE',
+  options: { profile: { type: 'string' } },
   suiteFile: 'src/over-http.conformance.ts',
   usage:
-    'Usage: run-edge-conformance <adapter-url> <reset-url> [refresh-url]\n',
+    'Usage: run-edge-conformance [--profile <name>] <adapter-url> <reset-url> [refresh-url]\n',
   packageRootFromCli: '..',
 } as const;
 
@@ -161,10 +163,8 @@ export function sha256Hex(text: string): string {
   return createHash('sha256').update(text).digest('hex');
 }
 
-export function manifestFailurePage(fault: string): string {
-  return `${APPROVED_PREFIX}/manifest-${fault}`;
-}
+export const manifestFailurePage = (fault: string): string =>
+  `${APPROVED_PREFIX}/manifest-${fault}`;
 
-export function representationFailurePage(fault: string): string {
-  return `${APPROVED_PREFIX}/representation-${fault}`;
-}
+export const representationFailurePage = (fault: string): string =>
+  `${APPROVED_PREFIX}/representation-${fault}`;

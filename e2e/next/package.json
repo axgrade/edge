@@ -1,0 +1,17 @@
+{
+  "name": "@axgrade/e2e-next",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Runs a sample Next.js app with the edge-next middleware under next start for the HTTP conformance suite. Never published.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "next": "15.5.29",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@axgrade/edge-conformance": "workspace:^",
+    "@axgrade/edge-next": "workspace:^"
+  }
+}

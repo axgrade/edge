@@ -1,10 +1,16 @@
 #!/usr/bin/env node
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { startVitest } from 'vitest/node';
 import { KEY, HTTP_RUN, LOOPBACK } from './defaults.js';
 
-const [adapterUrl, resetUrl, refreshUrl] = process.argv.slice(2);
+const { values, positionals } = parseArgs({
+  options: HTTP_RUN.options,
+  allowPositionals: true,
+});
+
+const [adapterUrl, resetUrl, refreshUrl] = positionals;
 
 if (adapterUrl === undefined || resetUrl === undefined) {
   process.stderr.write(HTTP_RUN.usage);
@@ -16,6 +22,10 @@ process.env[HTTP_RUN.resetUrlVariable] = resetUrl;
 
 if (refreshUrl !== undefined) {
   process.env[HTTP_RUN.refreshUrlVariable] = refreshUrl;
+}
+
+if (values.profile !== undefined) {
+  process.env[HTTP_RUN.profileVariable] = values.profile;
 }
 
 process.stdout.write(
