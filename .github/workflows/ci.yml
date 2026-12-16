@@ -116,6 +116,32 @@ jobs:
         timeout-minutes: 8
         run: timeout --kill-after=30s 7m sh plugins/wordpress/tests/conformance/run.sh
 
+  runtime-conformance:
+    name: CI / runtime conformance (${{ matrix.host }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # One folder per host: e2e/<host>/run.sh serves the host on its real runtime for the HTTP suite.
+        host: [cloudflare]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install pinned package manager
+        run: npm install --global pnpm@10.20.0
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: HTTP conformance
+        timeout-minutes: 8
+        run: timeout --kill-after=30s 7m sh e2e/${{ matrix.host }}/run.sh
+
   audit:
     name: CI / dependency audit
     runs-on: ubuntu-24.04

@@ -1,5 +1,6 @@
 packages:
   - 'packages/*'
+  - 'e2e/*'
 
 # Supply chain: a version must be public for 3 days before install (most hijacked
 # releases are pulled sooner), and no dependency runs install scripts unless listed.
@@ -8,3 +9,7 @@ minimumReleaseAgeExclude:
   - '@axgrade/*'
 strictDepBuilds: true
 onlyBuiltDependencies: []
+# workerd (via miniflare in e2e/) and sharp ship their binaries as optionalDependencies; their scripts only re-check them.
+ignoredBuiltDependencies:
+  - sharp
+  - workerd

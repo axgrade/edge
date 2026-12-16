@@ -7,6 +7,8 @@ Two layers, both in Vitest:
 | Unit | `packages/<name>/test/**/*.test.ts` | one module's decisions with plain `Request`/`Response` objects; no network, no timers left running |
 | Conformance | `packages/conformance` | the whole adapter against a fixture origin and a fake gateway that can be down, slow or return garbage; every host runs the same suite in CI, the PHP plugin runs it over HTTP |
 
+Runtime conformance runs the same suite over HTTP against a host on its real runtime: `e2e/<host>/run.sh` builds the host, starts it on loopback with the suite's key, origin and gateway, and runs `node packages/conformance/dist/cli.js <url> <reset-url> [<refresh-url>]` (the CLI prints the ports and key). Test control routes (reset, refresh) live only in the `e2e/<host>` fixture, never in a published package. CI runs every folder in the `runtime conformance` job, one `matrix.host` entry each; `e2e/cloudflare` (the Worker bundle on workerd) is the pattern, `plugins/wordpress/tests/conformance` the PHP equivalent.
+
 Rules:
 
 - Every behaviour change has a test written to fail without it; CI runs it. Agents write tests but do not run suites locally.

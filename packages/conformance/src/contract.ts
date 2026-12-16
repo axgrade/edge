@@ -4,6 +4,7 @@ export const UNKNOWN_MAJOR_CONTRACT_VERSION = 'edge-manifest/2';
 
 export const HEADER = {
   accept: 'accept',
+  acceptEncoding: 'accept-encoding',
   authorization: 'authorization',
   cacheControl: 'cache-control',
   contentType: 'content-type',
@@ -167,3 +168,6 @@ export const WEB_BOT_AUTH_HEADERS: Record<string, string> = {
     'sig1=("@authority" "signature-agent");created=1;expires=2;keyid="visitor-secret-keyid";tag="web-bot-auth"',
   signature: 'sig1=:dmlzaXRvci1zZWNyZXQtc2lnbmF0dXJl:',
 };
+
+// Constraint: Node's fetch asks for gzip and edge platforms then compress; the suite checks bytes, not transport.
+export const IDENTITY_ENCODING = 'identity';
