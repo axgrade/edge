@@ -1,0 +1,15 @@
+{
+  "name": "@axgrade/e2e-vercel",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Runs the Vercel middleware, bundled as a customer project would be, on Vercel's Edge Runtime for the HTTP conformance suite. Never published.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "devDependencies": {
+    "@axgrade/edge-conformance": "workspace:^",
+    "@axgrade/edge-vercel": "workspace:^",
+    "@vercel/functions": "4.0.0",
+    "edge-runtime": "4.0.1",
+    "rolldown": "1.4.0"
+  }
+}
