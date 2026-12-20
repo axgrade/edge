@@ -1,0 +1,78 @@
+{
+  "store": "Northwind Outfitters",
+  "currency": "USD",
+  "products": [
+    {
+      "slug": "trail-runner-backpack",
+      "name": "Trail Runner Backpack",
+      "description": "A 20 L pack with a hydration sleeve and two hip pockets.",
+      "category": "bags",
+      "price": {
+        "amount": 89.0,
+        "currency": "USD"
+      },
+      "inStock": true,
+      "url": "/products/trail-runner-backpack"
+    },
+    {
+      "slug": "summit-down-jacket",
+      "name": "Summit Down Jacket",
+      "description": "800-fill down jacket that packs into its own pocket.",
+      "category": "apparel",
+      "price": {
+        "amount": 249.0,
+        "currency": "USD"
+      },
+      "inStock": true,
+      "url": "/products/summit-down-jacket"
+    },
+    {
+      "slug": "ridge-trekking-poles",
+      "name": "Ridge Trekking Poles",
+      "description": "Carbon poles with cork grips and quick-lock length adjustment.",
+      "category": "gear",
+      "price": {
+        "amount": 129.0,
+        "currency": "USD"
+      },
+      "inStock": true,
+      "url": "/products/ridge-trekking-poles"
+    },
+    {
+      "slug": "canyon-water-filter",
+      "name": "Canyon Water Filter",
+      "description": "Squeeze filter that removes 99.9999% of bacteria; 1 L pouch included.",
+      "category": "gear",
+      "price": {
+        "amount": 39.0,
+        "currency": "USD"
+      },
+      "inStock": false,
+      "url": "/products/canyon-water-filter"
+    },
+    {
+      "slug": "alpine-wool-socks",
+      "name": "Alpine Wool Socks",
+      "description": "Merino blend hiking socks, cushioned heel and toe, pair of two.",
+      "category": "apparel",
+      "price": {
+        "amount": 24.0,
+        "currency": "USD"
+      },
+      "inStock": true,
+      "url": "/products/alpine-wool-socks"
+    },
+    {
+      "slug": "basecamp-tent-2p",
+      "name": "Basecamp Tent 2P",
+      "description": "Two-person freestanding tent, 1.9 kg, two doors and vestibules.",
+      "category": "shelter",
+      "price": {
+        "amount": 329.0,
+        "currency": "USD"
+      },
+      "inStock": true,
+      "url": "/products/basecamp-tent-2p"
+    }
+  ]
+}
