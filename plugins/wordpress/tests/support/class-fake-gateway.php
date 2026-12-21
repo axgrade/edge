@@ -20,6 +20,8 @@ final class Fake_Gateway {
 
 	private array $manifest_changes = array();
 
+	private array $files = array();
+
 	private array $receipt = array(
 		'accepted'       => 1,
 		'quotaExhausted' => false,
@@ -40,6 +42,10 @@ final class Fake_Gateway {
 
 	public function serve_manifest( array $changes ): void {
 		$this->manifest_changes = $changes;
+	}
+
+	public function serve_file( string $url, string $body ): void {
+		$this->files[ $url ] = $body;
 	}
 
 	public function serve_receipt( array $changes ): void {
@@ -118,7 +124,7 @@ final class Fake_Gateway {
 			Gateway_Fault::RateLimited === $this->fault => self::reply( 429, 'slow down', array( 'Retry-After' => '120' ) ),
 			Gateway_Fault::BadRequest === $this->fault => self::reply( 400, 'invalid' ),
 			Gateway_Fault::Garbage === $this->fault => self::reply( 200, "{\"contractVersion\": \x00" ),
-			str_starts_with( $url, self::FILES_URL ) => self::reply( 200, self::file_of( $url ) ),
+			str_starts_with( $url, self::FILES_URL ) => self::reply( 200, $this->files[ $url ] ?? self::file_of( $url ) ),
 			'/v1/edge/manifest' === $route => $this->manifest_reply( $args ),
 			str_starts_with( $route, '/v1/edge/representations/' ) => $this->owned_reply( substr( $route, strlen( '/v1/edge/representations/' ) ) ),
 			str_starts_with( $route, '/v1/edge/probe/' ) => self::reply( 200, 'probe received' ),

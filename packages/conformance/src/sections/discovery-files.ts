@@ -1,9 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  DISCOVERY_CSP,
   DISCOVERY_FILE,
   HEADER,
+  NOSNIFF,
+  OFF_SITEMAP_XML_PATH,
   SERVED_UCP_CONTENT_TYPE,
+  SITEMAP_PATH,
   UCP_PATH,
+  XML_UTF8,
 } from '../contract.js';
 import {
   ORIGIN_PATH,
@@ -13,7 +18,7 @@ import {
 } from '../defaults.js';
 import { ConformanceProfile } from '../enums/conformance-profile.enum.js';
 import { GatewayFault } from '../enums/gateway-fault.enum.js';
-import { discoveryFileBody } from '../fixture-text.js';
+import { discoveryFileBody, SITEMAP_BODY } from '../fixture-text.js';
 import { htmlRequest } from '../visitor-requests.js';
 import { type ConformanceSuite } from './suite.js';
 
@@ -34,6 +39,7 @@ const EXPECTED_FILES = new Map<string, ServedFile>([
     UCP_PATH,
     { status: 200, contentType: SERVED_UCP_CONTENT_TYPE, body: UCP_PROFILE },
   ],
+  [SITEMAP_PATH, { status: 200, contentType: XML_UTF8, body: SITEMAP_BODY }],
 ]);
 
 export function describeDiscoveryFiles(suite: ConformanceSuite): void {
@@ -62,7 +68,47 @@ export function describeDiscoveryFiles(suite: ConformanceSuite): void {
       await checks.passesThrough([htmlRequest(ORIGIN_PATH.ownDiscoveryFile)]);
     });
 
+    describeSitemap(suite);
     describeBackendFileFailure(suite);
+  });
+}
+
+function describeSitemap({ gateway, adapter }: ConformanceSuite): void {
+  it('serves every discovery file as data: nosniff and a sandboxing CSP', async () => {
+    const hardening = await Promise.all(
+      [SITEMAP_PATH, DISCOVERY_FILE.agentCard.path].map(async (path) => {
+        const { headers } = await adapter.send(htmlRequest(path));
+
+        return {
+          contentTypeOptions: headers.get(HEADER.contentTypeOptions),
+          contentSecurityPolicy: headers.get(HEADER.contentSecurityPolicy),
+        };
+      }),
+    );
+
+    const expected = {
+      contentTypeOptions: NOSNIFF,
+      contentSecurityPolicy: DISCOVERY_CSP,
+    };
+
+    expect(hardening).toEqual([expected, expected]);
+  });
+
+  // Constraint: profile-neutral: a middleware host answers its own empty 404 where the default one relays the origin's.
+  it('never serves XML the manifest lists outside /sitemap.xml', async () => {
+    const response = await adapter.send(htmlRequest(OFF_SITEMAP_XML_PATH));
+
+    expect(response.status).toBe(404);
+    expect(await response.text()).not.toBe(SITEMAP_BODY);
+  });
+
+  it('never serves a sitemap that carries an xml-stylesheet', async () => {
+    gateway.fail(GatewayFault.UnsafeSitemap);
+
+    const response = await adapter.send(htmlRequest(SITEMAP_PATH));
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get(HEADER.contentType)).not.toBe(XML_UTF8);
   });
 }
 

@@ -32,12 +32,13 @@ final class Discovery_File {
 	 */
 	public static function of( mixed $entry ): ?self {
 		$fields = fields_of( $entry );
+		$path   = text_of( $fields['path'] ?? null );
 
 		$values = complete_of(
 			array(
-				'path'         => text_of( $fields['path'] ?? null ),
+				'path'         => $path,
 				'url'          => discovery_url_of( $fields['url'] ?? null ),
-				'content_type' => discovery_type_of( $fields['contentType'] ?? null ),
+				'content_type' => discovery_type_of( $fields['contentType'] ?? null, $path ?? '' ),
 			)
 		);
 

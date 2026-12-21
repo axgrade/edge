@@ -1,4 +1,4 @@
-import { authorizationFor, GATEWAY_PATH } from './contract.js';
+import { authorizationFor, GATEWAY_PATH, XML_UTF8 } from './contract.js';
 import {
   GATEWAY_BODY,
   INSTALLATION,
@@ -9,7 +9,11 @@ import {
 import { GatewayDelivery } from './enums/gateway-delivery.enum.js';
 import { GatewayFault } from './enums/gateway-fault.enum.js';
 import { type ReceivedRequest } from './fixture-server.js';
-import { manifestFor } from './fixture-text.js';
+import {
+  manifestFor,
+  SITEMAP_ROUTE,
+  UNSAFE_SITEMAP_BODY,
+} from './fixture-text.js';
 import {
   type GatewayAnswer,
   gatewayBaseOf,
@@ -70,6 +74,14 @@ export class FakeGateway {
     // Constraint: only the discovery files fail; the manifest and representations keep answering.
     if (file !== undefined && this.fault === GatewayFault.DiscoveryFileError) {
       return textAnswer(500, GATEWAY_BODY.failure);
+    }
+
+    // Constraint: the sitemap route answers an XSLT-carrying body; every other route answers as usual.
+    if (
+      this.fault === GatewayFault.UnsafeSitemap &&
+      url.pathname === SITEMAP_ROUTE
+    ) {
+      return { status: 200, contentType: XML_UTF8, body: UNSAFE_SITEMAP_BODY };
     }
 
     return file ?? this.keyedAnswer(request, url);

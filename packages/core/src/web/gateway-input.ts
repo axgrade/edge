@@ -8,6 +8,7 @@ import {
   type StepAsideSignal,
 } from '../contract.js';
 import { DEFAULTS } from '../defaults.js';
+import { SITEMAP_PATH } from '../discovery-paths.js';
 import {
   completeOf,
   entriesOf,
@@ -18,6 +19,7 @@ import {
   textOf,
   textsOf,
 } from './parse-json.js';
+import { isSitemapXml } from './sitemap-xml.js';
 
 export function isLoopbackHost(hostname: string): boolean {
   return (
@@ -73,7 +75,10 @@ function stepAsideOf(signal: unknown): StepAsideSignal | undefined {
   });
 }
 
-function discoveryTypeOf(candidate: unknown): string | undefined {
+function discoveryTypeOf(
+  candidate: unknown,
+  path: string | undefined,
+): string | undefined {
   const type = textOf(candidate);
 
   if (type === undefined || type === DISCOVERY_CONTENT_TYPE.apiCatalog) {
@@ -81,7 +86,12 @@ function discoveryTypeOf(candidate: unknown): string | undefined {
   }
 
   // Constraint: the anchored closed pattern rejects CR, LF and any other header text.
-  const media = DISCOVERY_CONTENT_TYPE.inert.exec(type)?.[1];
+  const pattern =
+    path === SITEMAP_PATH
+      ? DISCOVERY_CONTENT_TYPE.sitemap
+      : DISCOVERY_CONTENT_TYPE.inert;
+
+  const media = pattern.exec(type)?.[1];
 
   return media && media.toLowerCase() + DISCOVERY_CONTENT_TYPE.charset;
 }
@@ -92,8 +102,15 @@ function fileOf(entry: unknown): DiscoveryFileEntry | undefined {
   return completeOf({
     path: textOf(path),
     url: trustedUrlOf(url),
-    contentType: discoveryTypeOf(contentType),
+    contentType: discoveryTypeOf(contentType, textOf(path)),
   });
+}
+
+export function discoveryBodyOf(
+  path: string,
+  text: string,
+): string | undefined {
+  return path !== SITEMAP_PATH || isSitemapXml(text) ? text : undefined;
 }
 
 function versionOf(contractVersion: unknown): string | undefined {

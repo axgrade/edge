@@ -58,9 +58,21 @@ final class Contract {
 	const EDGE_KEY_PREFIX        = 'axge_';
 	const FIXTURE_GATEWAY_URL    = 'http://127.0.0.1:4802';
 	const HEADER_NOSNIFF         = 'X-Content-Type-Options';
+	const HEADER_CSP             = 'Content-Security-Policy';
 	const ANSWERED_METHODS       = array( 'GET', 'HEAD' );
 	const MARKDOWN_CACHE_CONTROL = 'private, max-age=300';
 	const MARKDOWN_CONTENT_TYPE  = 'text/markdown; charset=utf-8';
+
+	// Constraint: a discovery file is data, never a page.
+	const DISCOVERY_CSP = "default-src 'none'; sandbox";
+
+	// Constraint: XML can run XSLT or XHTML, so it is listed only at the sitemap path and served only when the body is
+	// an optional XML declaration, then a sitemaps.org 0.9 urlset or sitemapindex root, and no other `<?` or `<!`.
+	const SITEMAP_PATH        = '/sitemap.xml';
+	const SITEMAP_TYPE        = '#\A(?<media>application/xml)(?:; ?charset=utf-8)?\z#i';
+	const SITEMAP_DECLARATION = '#\A<\?xml\s[^<>?]*\?>#';
+	const SITEMAP_ROOT        = '#\A\s*<(?:urlset|sitemapindex)(?:\s[^<>]*)?\sxmlns=["\']http://www\.sitemaps\.org/schemas/sitemap/0\.9["\']#';
+	const SITEMAP_MARKUP      = '#<[?!]#';
 
 	// Constraint: one route per resource; the edge key identifies the installation.
 	const GATEWAY_MANIFEST        = '/v1/edge/manifest';

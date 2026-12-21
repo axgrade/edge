@@ -10,4 +10,5 @@ export enum GatewayFault {
   ProbeRejected = 'probe-rejected',
   TelemetryError = 'telemetry-error',
   DiscoveryFileError = 'discovery-file-error',
+  UnsafeSitemap = 'unsafe-sitemap',
 }

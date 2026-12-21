@@ -211,11 +211,12 @@ function is_public_ipv4( string $ip ): bool {
 }
 
 /**
- * An inert discovery media type, always served with a UTF-8 charset.
+ * An inert discovery media type, or XML at the sitemap path, always served with a UTF-8 charset.
  *
- * @param mixed $candidate Content-Type from the manifest.
+ * @param mixed  $candidate Content-Type from the manifest.
+ * @param string $path      Path of the entry on the customer host.
  */
-function discovery_type_of( mixed $candidate ): ?string {
+function discovery_type_of( mixed $candidate, string $path ): ?string {
 	$type = text_of( $candidate ) ?? '';
 
 	// Constraint: the backend serves /.well-known/api-catalog with this exact RFC 9727 media type.
@@ -224,11 +225,29 @@ function discovery_type_of( mixed $candidate ): ?string {
 	}
 
 	// Constraint: \z and the closed character set reject CR, LF and any other header text.
-	if ( 1 !== preg_match( '#\A(?<media>text/(?:plain|markdown)|application/json)(?:; ?charset=utf-8)?\z#i', $type, $match ) ) {
+	$pattern = Contract::SITEMAP_PATH === $path ? Contract::SITEMAP_TYPE : '#\A(?<media>text/(?:plain|markdown)|application/json)(?:; ?charset=utf-8)?\z#i';
+
+	if ( 1 !== preg_match( $pattern, $type, $match ) ) {
 		return null;
 	}
 
 	return strtolower( $match['media'] ) . '; charset=utf-8';
+}
+
+/**
+ * The discovery file body, or null when a sitemap fails Contract::SITEMAP_* (a failed download).
+ *
+ * @param string $path Path of the entry on the customer host.
+ * @param string $body Body the public URL answered.
+ */
+function discovery_body_of( string $path, string $body ): ?string {
+	if ( Contract::SITEMAP_PATH !== $path ) {
+		return $body;
+	}
+
+	$rest = (string) preg_replace( Contract::SITEMAP_DECLARATION, '', $body );
+
+	return 1 === preg_match( Contract::SITEMAP_ROOT, $rest ) && 0 === preg_match( Contract::SITEMAP_MARKUP, $rest ) ? $body : null;
 }
 
 /**
