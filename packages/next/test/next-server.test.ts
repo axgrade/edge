@@ -2,7 +2,6 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { NextResponse } from 'next/server.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { axgradeDiscoveryRoute } from '../src/index.js';
 import { SITE } from './support/fixtures.js';
 import { NextServer } from './support/next-server.js';
 
@@ -36,7 +35,6 @@ describe('Next server model', () => {
       middleware: () => NextResponse.next(),
       originUrl: SITE,
       configuredHeaders: [],
-      discoveryRoute: axgradeDiscoveryRoute({}),
     });
 
     const answers = await Promise.all(

@@ -16,8 +16,22 @@ export const ENV = {
 export const VERCEL_ENV = { name: 'VERCEL', value: '1' } as const;
 export const REAL_IP_HEADER = 'x-real-ip';
 
-// Constraint: the core serves a manifest discovery file only when the origin answers 404.
-export const NO_ROUTE_STATUS = 404;
+// Constraint: the core serves a discovery file only on the origin's 404 (contract §7); the middleware runs before
+// the route and never sees its answer, so for these paths the host asks the site itself with a HEAD request that
+// carries ORIGIN_CHECK_HEADER, as the Vercel host does. No route handler to add.
+export const DISCOVERY_FILE_PATHS: ReadonlySet<string> = new Set([
+  '/llms.txt',
+  '/agents.md',
+]);
+export const WELL_KNOWN_PREFIX = '/.well-known/';
+export const ORIGIN_CHECK_HEADER = 'x-axgrade-origin-check';
+export const ORIGIN_CHECK_VALUE = '1';
+export const ORIGIN_CHECK_METHOD = 'HEAD';
+// Constraint: a redirect is the site's own answer, never followed.
+export const ORIGIN_CHECK_REDIRECT: NonNullable<RequestInit['redirect']> =
+  'manual';
+// Constraint: the core's discovery file timeout.
+export const ORIGIN_CHECK_TIMEOUT_MS = 1500;
 
 // Constraint: Next.js marks a middleware answer that continues to a route (next or rewrite) with one of these headers.
 export const CONTINUATION_HEADERS = [

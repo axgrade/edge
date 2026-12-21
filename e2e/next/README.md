@@ -10,7 +10,7 @@ The script builds the core, the conformance kit and the host, runs `next build`,
 
 The sample:
 
-- `middleware.js` is `withAxgrade()` with the recommended matcher; `app/agents.md` and `app/.well-known/[...path]` are discovery route handlers. There is no `app/llms.txt`: the site serves its own `/llms.txt`, and the package README adds a route only where the site has none.
+- `middleware.js` is `withAxgrade()` with the recommended matcher, and nothing else: the middleware serves the discovery files itself, asking the site with a `HEAD` request whether it has its own (the suite's origin serves its own `/llms.txt`).
 - `pages/[[...path]].js` stands for the site's own pages and files: its `getServerSideProps` writes what the suite's fixture origin (`http://127.0.0.1:4801`) answers, so Next serves it as one of its pages, middleware headers included. It is a Pages Router page because Next adds `Vary: rsc, next-router-state-tree, …` to every App Router answer, and a fallback rewrite because `next start` drops the middleware's headers on a path proxied to an external origin.
 - The page sets the origin's own `Link` itself, and a route's header wins over the middleware's, hence the `middleware-origin-link` profile (the host's in-process run models a `next.config.js` `headers()` Link, which the middleware replaces).
 - `next.config.mjs` turns compression off (as behind a compressing proxy): Next's gzip adds `Vary: Accept-Encoding` to every answer, with or without the middleware.

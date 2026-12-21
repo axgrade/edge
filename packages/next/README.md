@@ -1,8 +1,8 @@
 # @axgrade/edge-next
 
-Next.js host of `@axgrade/edge-core`. Runtime id `nextjs`. A middleware wrapper serves the AxGrade markdown representation of approved pages to agents that ask for it and adds a `Link` alternate header to their HTML; three small route handlers serve the AxGrade discovery files (`/llms.txt`, `/agents.md`, `/.well-known/*`, including the UCP profile) when your site has none. Every other request goes to your middleware and your routes.
+Next.js host of `@axgrade/edge-core`. Runtime id `nextjs`. A middleware wrapper serves the AxGrade markdown representation of approved pages to agents that ask for it and adds a `Link` alternate header to their HTML; the same middleware serves the AxGrade discovery files (`/llms.txt`, `/agents.md`, `/.well-known/*`, including the UCP profile) when your site has none, with no route to add. Every other request goes to your middleware and your routes.
 
-- Entry criterion: Next.js `^13.5.9 || ^14.2.25 || >=15.2.3` (releases with the CVE-2025-29927 middleware bypass fix), App or Pages Router, on Vercel or `next start`, Edge or Node middleware runtime (ADR-287, runtime #3). The discovery route handlers need the `app` directory, which works next to `pages/`.
+- Entry criterion: Next.js `^13.5.9 || ^14.2.25 || >=15.2.3` (releases with the CVE-2025-29927 middleware bypass fix), App or Pages Router, on Vercel or `next start`, Edge or Node middleware runtime (ADR-287, runtime #3).
 - Out of scope: `output: 'export'` sites (use the Vercel or Netlify host) and body rewrites.
 - Tracked in AXG-593.
 
@@ -35,7 +35,11 @@ function middleware(request: NextRequest) {
 export default withAxgrade(middleware);
 
 export const config = {
-  matcher: ['/((?!_next/|api/|.*\\.(?!md$)[^/]+$).*)'],
+  matcher: [
+    '/((?!_next/|api/|.*\\.(?!md$)[^/]+$).*)',
+    '/llms.txt',
+    '/.well-known/:path*',
+  ],
 };
 ```
 
@@ -49,29 +53,24 @@ What it does per request:
 
 Telemetry and the background manifest refresh run after the response through `event.waitUntil`.
 
-`withAxgrade(middleware, options)` and `axgradeDiscoveryRoute(options)` take optional `key` and `gatewayUrl`; a missing one is read from the environment variables above. The middleware also takes `hosts` (the route handlers ignore it, as they never use the host). `hosts` lists the installation's verified hosts (for example `withAxgrade(middleware, { hosts: ['shop.example'] })`): a request for any other host gets your middleware's answer without any gateway call, and on `next start` behind a reverse proxy it is what lets the proxy's `X-Forwarded-Host` count (see [Site host](#site-host)). Pass it when you can.
+`withAxgrade(middleware, options)` takes optional `key`, `gatewayUrl` and `hosts`; a missing key or gateway URL is read from the environment variables above. `hosts` lists the installation's verified hosts (for example `withAxgrade(middleware, { hosts: ['shop.example'] })`): a request for any other host gets your middleware's answer without any gateway call, and on `next start` behind a reverse proxy it is what lets the proxy's `X-Forwarded-Host` count (see [Site host](#site-host)). Pass it when you can.
 
-### Discovery route handlers
+### Discovery files
 
-A middleware runs before your routes, so it cannot tell whether your site has its own `/llms.txt`. The core serves a discovery file only where the origin answers 404, so these files need routes. Add three route handlers; Next reaches each one only when no public file or more specific route owns the path, so a file of your own always wins:
-
-```ts
-// app/llms.txt/route.ts, app/agents.md/route.ts and app/.well-known/[...path]/route.ts
-import { axgradeDiscoveryRoute } from '@axgrade/edge-next';
-
-export const GET = axgradeDiscoveryRoute();
-export const HEAD = GET;
-```
-
-The handler serves only the paths the manifest lists (for example `/llms.txt`, `/agents.md`, `/.well-known/mcp/server-card.json`, `/.well-known/agent-card.json`, `/.well-known/ucp`) and answers an empty `404` for anything else. If you already serve some `/.well-known/*` files, keep them: a public file or a more specific route wins over the catch-all.
+A middleware runs before your routes and never sees their answer, and the core serves a discovery file only where your site answers `404`. So for `/llms.txt`, `/agents.md` and `/.well-known/*` the middleware first sends a `HEAD` request for the same URL to your site, with only the header `x-axgrade-origin-check: 1` (the middleware lets that request straight through). If your site answers `404`, the middleware serves the file the manifest lists (for example `/llms.txt`, `/.well-known/mcp/server-card.json`, `/.well-known/agent-card.json`, `/.well-known/ucp`); any other answer, or a check that fails or takes longer than 1.5 s, leaves your site's answer untouched. A file of your own always wins, and there is no route to add.
 
 ### Matcher
 
-Next reads `config.matcher` statically, so copy it into `middleware.ts`; it cannot be imported. The recommended matcher runs the middleware on pages, their `.md` twins, `/agents.md`, `/.well-known/*` and `/_axgrade/probe/*`, and skips `/_next/*`, `/api/*` and every other file with an extension (the discovery files reach their route handlers either way). If you already have a matcher, keep it and add the recommended one; Next accepts an array:
+Next reads `config.matcher` statically, so copy it into `middleware.ts`; it cannot be imported. The recommended matcher runs the middleware on pages, their `.md` twins, the discovery files (`/llms.txt`, `/agents.md`, `/.well-known/*`) and `/_axgrade/probe/*`, and skips `/_next/*`, `/api/*` and every other file with an extension. If you already have a matcher, keep it and add the recommended one; Next accepts an array:
 
 ```ts
 export const config = {
-  matcher: ['/((?!_next/|api/|.*\\.(?!md$)[^/]+$).*)', '/dashboard/:path*'],
+  matcher: [
+    '/((?!_next/|api/|.*\\.(?!md$)[^/]+$).*)',
+    '/llms.txt',
+    '/.well-known/:path*',
+    '/dashboard/:path*',
+  ],
 };
 ```
 
@@ -104,8 +103,6 @@ If your middleware throws, the error propagates exactly as it would without the 
 
 Only requests that match `config.matcher` reach it. The core answers only `GET` and `HEAD`; every other method gets your middleware's answer untouched.
 
-`axgradeDiscoveryRoute` returns an App Router route handler. Next calls it only for its own path, after the middleware, when nothing more specific owns that path; the handler gives the core a `404` as the origin's answer.
-
 ### 2. Request flow on Next.js
 
 | Step                                                   | What this host does                                                                                                                                                                                                                                        |
@@ -114,7 +111,7 @@ Only requests that match `config.matcher` reach it. The core answers only `GET` 
 | approved page, asking for HTML                         | the continuation goes back to Next with one header added, `Link: </page.md>; rel="alternate"; type="text/markdown"`. Next copies middleware response headers onto the page response, so the HTML, its status and its cache stay as the route produces them |
 | approved page, asking for markdown (or the `.md` twin) | the middleware itself answers with the markdown; the route does not run                                                                                                                                                                                    |
 | quota used up (step-aside, ADR-380)                    | while the manifest or the last telemetry receipt says the agent answers quota is used up, a markdown request gets your middleware's answer instead, and is still counted; the `Link` alternate and the discovery files keep being served                   |
-| discovery file listed in the manifest                  | the route handler serves it with the manifest's content type; the middleware passes the request on to that route                                                                                                                                           |
+| discovery file listed in the manifest                  | the middleware asks your site with a `HEAD` request (see [Discovery files](#discovery-files)); on a `404` it serves the file with the manifest's content type, otherwise your site answers                                                                 |
 | probe `/_axgrade/probe/<nonce>`                        | the middleware answers with the gateway's reply (`Cache-Control: no-store`), or continues to your route if the gateway refuses                                                                                                                             |
 | anything else                                          | your middleware's answer, unchanged                                                                                                                                                                                                                        |
 
@@ -152,23 +149,23 @@ What it never touches: the HTML body, the route's status, your cookies, request 
 
 Keyed calls go to the gateway (`https://edge.axgrade.info`, or `AXGRADE_EDGE_GATEWAY_URL` when it is `https` or a loopback `http` URL) with `Authorization: Bearer <AXGRADE_EDGE_KEY>` and `X-AxGrade-Edge: nextjs/<version>+<build>`. Discovery files are fetched from the public URLs the manifest lists, without the key.
 
-| Call                                                            | When                                                                                    | What it carries                           |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `GET /v1/edge/manifest`                                         | when the manifest is missing or stale (timeout 2 s; at most every 30 s after a failure) | the last `ETag`; nothing from the visitor |
-| `GET /v1/edge/representations/<pathHash>?host=&format=markdown` | on a cache miss for an approved markdown request (timeout 1.5 s)                        | the request host and the path hash        |
-| `GET /v1/edge/probe/<nonce>?host=`                              | when AxGrade verifies the installation                                                  | the nonce and the request host            |
-| `GET <files[].url>` (public URL from the manifest)              | when a discovery route handler runs and the file is not cached (timeout 1.5 s), no key  | nothing from the visitor                  |
-| `POST /v1/edge/agent-visits`                                    | after a response, at most once a minute or at 500 aggregates, through `event.waitUntil` | the visit batch below                     |
+| Call                                                            | When                                                                                        | What it carries                           |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `GET /v1/edge/manifest`                                         | when the manifest is missing or stale (timeout 2 s; at most every 30 s after a failure)     | the last `ETag`; nothing from the visitor |
+| `GET /v1/edge/representations/<pathHash>?host=&format=markdown` | on a cache miss for an approved markdown request (timeout 1.5 s)                            | the request host and the path hash        |
+| `GET /v1/edge/probe/<nonce>?host=`                              | when AxGrade verifies the installation                                                      | the nonce and the request host            |
+| `GET <files[].url>` (public URL from the manifest)              | when your site answers `404` for a listed discovery file not cached (timeout 1.5 s), no key | nothing from the visitor                  |
+| `POST /v1/edge/agent-visits`                                    | after a response, at most once a minute or at 500 aggregates, through `event.waitUntil`     | the visit batch below                     |
 
 The batch is `{ "adapterVersion", "events": [{ "eventId", "occurredAt", "payload" }] }`, at most 500 events. Each payload is a per-minute aggregate: `class`, `confidence` (`declared`), `pathTemplate` (the normalised path of an approved page or discovery file: digit segments become `:n`, UUIDs and long hex become `:id`, never a query), `representation` (`markdown`, `origin` or `file`), `status`, `bytes`, `count` and `windowSeconds` (60). For a request the middleware passes on, `status` is the continuation's (200), because the middleware never sees the route's real status. A batch lost to a network error, a timeout, a `429` or a `5xx` is resent once; otherwise it is dropped.
 
 Never sent: cookies, `Authorization`, the visitor's IP, the User-Agent, any other visitor header, request bodies, queries, and raw paths in telemetry.
 
-The key is read from `process.env.AXGRADE_EDGE_KEY` when `middleware.ts` and each route handler module load, and kept in the memory of that instance. It is never written to a response, a cache or telemetry. Whoever can read your deployment's environment variables (Vercel project members with access to environment variables, the operator of your container or host) can read it.
+The key is read from `process.env.AXGRADE_EDGE_KEY` when `middleware.ts` loads, and kept in the memory of that instance. It is never written to a response, a cache or telemetry. Whoever can read your deployment's environment variables (Vercel project members with access to environment variables, the operator of your container or host) can read it.
 
 ### 5. Caching
 
-Representations are cached in memory, in each instance (a Vercel or Netlify edge isolate, a serverless function, or a `next start` process), in an LRU bounded at 8 MiB under the key `tenant|host|path|generation|format`. Discovery files are kept in memory per manifest generation and dropped when the generation changes. The middleware and the route handlers are separate instances, each with its own manifest. A new instance starts empty; its first request waits at most 300 ms for the manifest and passes through if it is not there yet, while the download continues in the background.
+Representations are cached in memory, in each instance (a Vercel or Netlify edge isolate, a serverless function, or a `next start` process), in an LRU bounded at 8 MiB under the key `tenant|host|path|generation|format`. Discovery files are kept in memory per manifest generation and dropped when the generation changes. A new instance starts empty; its first request waits at most 300 ms for the manifest and passes through if it is not there yet, while the download continues in the background.
 
 The markdown answer never enters a shared or page cache: it comes from the middleware, not from a route, so Next's ISR, SSG and Data Cache never see it, and it carries `Cache-Control: private, max-age=300` and `Vary: Accept`. ISR and SSG pages keep their cache on Vercel and on `next start`: Next serves the cached page and applies the middleware's `Link` header on the way out. With a self-hosted `next start` behind a CDN that caches HTML without varying on `Accept`, the CDN answers agents from its cache with HTML; this is safe, because the markdown is `private` and never reaches humans, and agents get the markdown only on CDN misses.
 
@@ -180,7 +177,7 @@ The markdown answer never enters a shared or page cache: it comes from the middl
 | `401` on the manifest or a representation (key revoked)                      | the same, for every request (no `Link`, no markdown) until a manifest refresh succeeds; a probe `401` revokes nothing |
 | invalid manifest, unknown contract major, expired manifest                   | the same                                                                                                              |
 | representation of another installation or generation                         | the same; it is neither served nor cached                                                                             |
-| discovery file cannot be fetched                                             | the route handler's empty `404`                                                                                       |
+| discovery file cannot be fetched, or the `HEAD` check fails                  | your site's own answer for that path                                                                                  |
 | an error thrown inside AxGrade                                               | the same as a gateway failure                                                                                         |
 | an error thrown by your middleware                                           | your error, exactly as without the wrapper                                                                            |
 
@@ -194,7 +191,7 @@ AxGrade never answers with an error page or a 503 of its own. To turn it off, se
 - A redirect or any other non-continuation answer from your middleware wins: no `Link` and no markdown. A rewrite (`NextResponse.rewrite()`, used by i18n and multi-tenant sites) still renders a page, so it gets the `Link` alternate for the URL the visitor asked for.
 - App Router navigations and prefetches (`RSC: 1`) and Pages Router data requests (`x-nextjs-data: 1`) never get the `Link` alternate. If one asks for markdown with `Accept`, it gets the markdown like any other request.
 - The markdown answer replaces your continuation, so headers and cookies your middleware set on `NextResponse.next()` are not on it.
-- Discovery files need the three route handlers above; a site without the `app` directory, or with its own catch-all on `/.well-known/[...path]`, cannot get them from this package. When the backend file cannot be fetched, the route answers an empty `404`, not your site's 404 page.
+- Discovery files cost a second request: the middleware cannot see your route's answer, so for `/llms.txt`, `/agents.md` and `/.well-known/*` it sends one `HEAD` to your site (timeout 1.5 s). On `next start` behind a reverse proxy, that request goes to the public host (see [Site host](#site-host)).
 - No WebMCP injection and no HTML body rewriting: those need a streaming HTML rewriter, which only the Cloudflare host has.
 - Each instance keeps its own manifest and cache in memory.
 
@@ -204,11 +201,11 @@ AxGrade never answers with an error page or a 503 of its own. To turn it off, se
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Vercel                    | set `AXGRADE_EDGE_KEY` in Project → Settings → Environment Variables (Production), redeploy                                                                          |
 | Docker / `next start`     | pass `AXGRADE_EDGE_KEY` to the container or process at runtime (`docker run -e AXGRADE_EDGE_KEY=…`); each server process keeps its own manifest and caches in memory |
-| Netlify (Next.js runtime) | set `AXGRADE_EDGE_KEY` in Site configuration → Environment variables; Netlify runs `middleware.ts` as an edge function and the route handlers as functions           |
+| Netlify (Next.js runtime) | set `AXGRADE_EDGE_KEY` in Site configuration → Environment variables; Netlify runs `middleware.ts` as an edge function                                               |
 
 The middleware works on the Edge runtime (default) and on the Node.js middleware runtime (`runtime: 'nodejs'` in `config`; stable from Next 15.5, behind `experimental.nodeMiddleware` in 15.2–15.4).
 
 ## Turn it off
 
-- Remove or empty `AXGRADE_EDGE_KEY` and redeploy: `withAxgrade` then returns your middleware itself (or `NextResponse.next()` without one), and the discovery route handlers answer `404`.
-- Or export your middleware directly instead of `withAxgrade(...)` and delete the three route handlers.
+- Remove or empty `AXGRADE_EDGE_KEY` and redeploy: `withAxgrade` then returns your middleware itself (or `NextResponse.next()` without one).
+- Or export your middleware directly instead of `withAxgrade(...)`.
