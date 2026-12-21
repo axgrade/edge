@@ -4,5 +4,9 @@ import { withAxgrade } from '@axgrade/edge-next';
 export default withAxgrade();
 
 export const config = {
-  matcher: ['/((?!_next/|api/|.*\\.(?!md$)[^/]+$).*)'],
+  matcher: [
+    '/((?!_next/|api/|.*\\.(?!md$)[^/]+$).*)',
+    '/llms.txt',
+    '/.well-known/:path*',
+  ],
 };
