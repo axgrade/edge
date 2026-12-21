@@ -1,6 +1,7 @@
 packages:
   - 'packages/*'
   - 'e2e/*'
+  - 'examples/*'
 
 # Supply chain: a version must be public for 3 days before install (most hijacked
 # releases are pulled sooner), and no dependency runs install scripts unless listed.
