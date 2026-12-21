@@ -30,6 +30,18 @@ export function markdownRequest(path: string): VisitorRequest {
   };
 }
 
+export function agentMarkdownRequest(
+  path: string,
+  userAgent: string,
+): VisitorRequest {
+  const request = markdownRequest(path);
+
+  return {
+    ...request,
+    headers: { ...request.headers, [HEADER.userAgent]: userAgent },
+  };
+}
+
 export function htmlRequest(path: string): VisitorRequest {
   return {
     method: HttpMethod.Get,

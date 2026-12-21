@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { TELEMETRY_LIMITS } from '../../src/contract.js';
 import { sha256Hex, TELEMETRY_FLUSH_VISITS } from '../../src/defaults.js';
+import { type ReferenceAgent } from './reference-agents.js';
 
 export interface ReferenceTelemetryDeps {
   adapterVersion: string;
@@ -8,8 +9,7 @@ export interface ReferenceTelemetryDeps {
   send: (body: string) => Promise<boolean>;
 }
 
-export interface ReferencePayload {
-  class: string;
+export interface ReferencePayload extends ReferenceAgent {
   confidence: string;
   pathTemplate: string;
   representation: string;
@@ -17,6 +17,11 @@ export interface ReferencePayload {
   bytes: number;
   count: number;
   windowSeconds: number;
+}
+
+export interface ReferenceVisit {
+  representation: string;
+  agent: ReferenceAgent;
 }
 
 // Constraint: test-only; the buffer cap and the minute window match the core.
@@ -37,14 +42,17 @@ export class ReferenceTelemetry {
 
   constructor(private readonly deps: ReferenceTelemetryDeps) {}
 
-  record(pathTemplate: string, representation: string): void {
+  record(
+    pathTemplate: string,
+    { representation, agent }: ReferenceVisit,
+  ): void {
     const counted = this.visits.get(pathTemplate);
 
     if (counted !== undefined) {
       counted.count += 1;
     } else if (this.visits.size < MAX_AGGREGATES) {
       this.visits.set(pathTemplate, {
-        class: 'other',
+        ...agent,
         confidence: 'declared',
         pathTemplate,
         representation,

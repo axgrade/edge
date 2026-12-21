@@ -6,7 +6,7 @@ import {
   MEDIA_TYPE,
 } from './contract.js';
 import { GatewayAccess } from './enums/gateway-access.enum.js';
-import { type EdgeConfig } from './options.js';
+import type { EdgeConfig } from './options.js';
 import { cappedBody } from './web/capped-body.js';
 import { isInternalHost, isLoopbackHost } from './web/gateway-input.js';
 

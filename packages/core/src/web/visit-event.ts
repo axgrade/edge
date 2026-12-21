@@ -3,11 +3,11 @@ import {
   ISO_MINUTE_START,
   VISIT_WINDOW_SECONDS,
 } from '../contract.js';
-import { type AgentClass } from '../enums/agent-class.enum.js';
+import type { AgentClass } from '../enums/agent-class.enum.js';
 import { AgentLevel } from '../enums/agent-level.enum.js';
-import { type AgentVisitRepresentation } from '../enums/agent-visit-representation.enum.js';
+import type { AgentVisitRepresentation } from '../enums/agent-visit-representation.enum.js';
 import { compositeKey } from './cache-key.js';
-import { type AgentClassification } from './classify-agent.js';
+import type { AgentClassification } from './classify-agent.js';
 import { pathTemplateOf } from './path-template.js';
 import { sha256Hex } from './request-path.js';
 

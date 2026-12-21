@@ -293,3 +293,76 @@ function is_retryable( ?Gateway_Reply $reply ): bool {
 		|| Contract::TOO_MANY_REQUESTS === $reply->status
 		|| $reply->status >= Contract::FIRST_SERVER_ERROR;
 }
+
+/**
+ * The agents of an operator directory, flattened for User-Agent matching; null when the body is not that version.
+ *
+ * @param string $body    Directory JSON.
+ * @param string $version Version the manifest names.
+ * @return list<array{operator:string,agent:string,class:string,patterns:string[]}>|null
+ */
+function directory_agents_of( string $body, string $version ): ?array {
+	$fields    = fields_of( parse_json( $body ) );
+	$disabled  = texts_of( $fields['disabledOperators'] ?? null );
+	$operators = entries_of( $fields['operators'] ?? null, 'AxGrade\Edge\directory_operator_of' );
+
+	// Constraint: a directory of another version, or one without its lists, is not used at all.
+	if ( (string) seconds_of( $fields['version'] ?? null ) !== $version || null === $disabled || null === $operators ) {
+		return null;
+	}
+
+	$agents = array();
+
+	foreach ( $operators as $operator ) {
+		if ( ! in_array( $operator['operator'], $disabled, true ) ) {
+			array_push( $agents, ...$operator['agents'] );
+		}
+	}
+
+	return $agents;
+}
+
+/**
+ * One directory operator with its agents tagged by its key; null when it is malformed.
+ *
+ * @param mixed $entry Decoded operator.
+ * @return array{operator:string,agents:list<array{operator:string,agent:string,class:string,patterns:string[]}>}|null
+ */
+function directory_operator_of( mixed $entry ): ?array {
+	$fields   = fields_of( $entry );
+	$operator = directory_token_of( $fields['operatorKey'] ?? null );
+	$agents   = entries_of(
+		$fields['agents'] ?? null,
+		static function ( mixed $agent ) use ( $operator ): ?array {
+			$agent_fields = fields_of( $agent );
+
+			$patterns = texts_of( $agent_fields['userAgentPatterns'] ?? null );
+
+			// Constraint: User-Agent patterns match case-insensitively, like the declared tokens; an empty one never matches.
+			return complete_of(
+				array(
+					'operator' => $operator,
+					'agent'    => directory_token_of( $agent_fields['name'] ?? null ),
+					'class'    => Agent_Class::tryFrom( text_of( $agent_fields['agentClass'] ?? null ) ?? '' )?->value,
+					'patterns' => null === $patterns ? null : array_values( array_filter( array_map( 'strtolower', $patterns ), 'strlen' ) ),
+				)
+			);
+		}
+	);
+
+	return null === $operator || null === $agents ? null : array(
+		'operator' => $operator,
+		'agents'   => $agents,
+	);
+}
+
+/**
+ * An operator key or agent name the collector accepts.
+ *
+ * @param mixed $field Field value.
+ */
+function directory_token_of( mixed $field ): ?string {
+	$token = text_of( $field );
+
+	return null !== $token && 1 === preg_match( Contract::DIRECTORY_TOKEN, $token ) ? $token : null;
+}

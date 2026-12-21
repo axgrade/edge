@@ -72,6 +72,53 @@ function signedBy(
   });
 }
 
+function uaRequest(userAgent: string): Request {
+  return siteRequest(START_PATH, { headers: { 'user-agent': userAgent } });
+}
+
+interface NamedCase {
+  userAgent: string;
+  agentClass: AgentClass;
+  operator: string;
+  agent: string;
+}
+
+interface PendingDirectory {
+  release: () => void;
+}
+
+function pendingDirectory({
+  gateway,
+  key,
+}: ClassificationSetup): PendingDirectory {
+  let release: () => void = () => undefined;
+
+  const answer = new Promise<Response>((resolve) => {
+    release = () => {
+      resolve(Response.json(directoryFor(key)));
+    };
+  });
+
+  gateway.answerWith(DIRECTORY_PATH, () => answer);
+
+  return {
+    release: () => {
+      release();
+    },
+  };
+}
+
+async function namedSetup(): Promise<ClassificationSetup> {
+  const setup = await classificationSetup();
+
+  // Order: a first request loads the directory in the background; the visits counted after it are named.
+
+  await setup.harness.serve(siteRequest(START_PATH));
+  await settle(setup.harness);
+
+  return setup;
+}
+
 function assistantRequest(): Request {
   return siteRequest(START_PATH, { headers: { 'user-agent': ASSISTANT_UA } });
 }
@@ -130,11 +177,16 @@ const VERIFIED_ASSISTANT: AgentVisitPayload = {
   windowSeconds: 60,
 };
 
-const DECLARED_ASSISTANT: AgentVisitPayload = {
+// Constraint: a declared agent the cached directory lists carries its operator and agent.
+const NAMED_ASSISTANT: AgentVisitPayload = {
   ...VERIFIED_ASSISTANT,
+  confidence: AgentLevel.Declared,
+};
+
+const DECLARED_ASSISTANT: AgentVisitPayload = {
+  ...NAMED_ASSISTANT,
   operator: undefined,
   agent: undefined,
-  confidence: AgentLevel.Declared,
 };
 
 describe('Web Bot Auth', () => {
@@ -147,17 +199,17 @@ describe('Web Bot Auth', () => {
     expect(await payloadsOf(setup)).toEqual([VERIFIED_ASSISTANT]);
   });
 
-  it('keeps a tampered signature declared', async () => {
+  it('keeps a tampered signature declared, named by the directory', async () => {
     const setup = await classificationSetup();
 
     await setup.harness.serve(
       await signedBy(setup, { signedAuthority: 'other.example' }),
     );
 
-    expect(await payloadsOf(setup)).toEqual([DECLARED_ASSISTANT]);
+    expect(await payloadsOf(setup)).toEqual([NAMED_ASSISTANT]);
   });
 
-  it('keeps an expired signature declared', async () => {
+  it('keeps an expired signature declared, named by the directory', async () => {
     const setup = await classificationSetup();
 
     await setup.harness.serve(
@@ -166,10 +218,10 @@ describe('Web Bot Auth', () => {
       }),
     );
 
-    expect(await payloadsOf(setup)).toEqual([DECLARED_ASSISTANT]);
+    expect(await payloadsOf(setup)).toEqual([NAMED_ASSISTANT]);
   });
 
-  it('keeps a signature created in the future declared', async () => {
+  it('keeps a signature created in the future declared, named by the directory', async () => {
     const setup = await classificationSetup();
 
     await setup.harness.serve(
@@ -178,25 +230,25 @@ describe('Web Bot Auth', () => {
       }),
     );
 
-    expect(await payloadsOf(setup)).toEqual([DECLARED_ASSISTANT]);
+    expect(await payloadsOf(setup)).toEqual([NAMED_ASSISTANT]);
   });
 
-  it('keeps a signature by an unknown key id declared', async () => {
+  it('keeps a signature by an unknown key id declared, named by the directory', async () => {
     const setup = await classificationSetup();
 
     await setup.harness.serve(await signedBy(setup, { keyId: 'unknown-key' }));
 
-    expect(await payloadsOf(setup)).toEqual([DECLARED_ASSISTANT]);
+    expect(await payloadsOf(setup)).toEqual([NAMED_ASSISTANT]);
   });
 
-  it('keeps a signature that does not cover Signature-Agent declared', async () => {
+  it('keeps a signature that does not cover Signature-Agent declared, named by the directory', async () => {
     const setup = await classificationSetup();
 
     await setup.harness.serve(
       await signedBy(setup, { components: ['"@authority"'] }),
     );
 
-    expect(await payloadsOf(setup)).toEqual([DECLARED_ASSISTANT]);
+    expect(await payloadsOf(setup)).toEqual([NAMED_ASSISTANT]);
   });
 
   it('keeps a signature by a disabled operator declared', async () => {
@@ -253,12 +305,12 @@ describe('published IP ranges', () => {
     expect(await payloadsOf(setup)).toEqual([VERIFIED_ASSISTANT]);
   });
 
-  it('keeps a declared agent outside every range declared', async () => {
+  it('keeps a declared, named by the directory agent outside every range declared, named by the directory', async () => {
     const setup = await classificationSetup();
 
     await serveFrom(setup, { clientIp: OUTSIDE });
 
-    expect(await payloadsOf(setup)).toEqual([DECLARED_ASSISTANT]);
+    expect(await payloadsOf(setup)).toEqual([NAMED_ASSISTANT]);
   });
 
   it.each(['23.98.142.999', '23.98.142', '2a01:4f8::c0c::5', 'not-an-ip', ''])(
@@ -272,7 +324,7 @@ describe('published IP ranges', () => {
     },
   );
 
-  it('never matches a malformed published range', async () => {
+  it('never matches a malformed published range, and names the declared agent', async () => {
     const setup = await classificationSetup();
 
     serveDirectory(
@@ -287,7 +339,7 @@ describe('published IP ranges', () => {
 
     await serveFrom(setup, { clientIp: IPV4_INSIDE });
 
-    expect(await payloadsOf(setup)).toEqual([DECLARED_ASSISTANT]);
+    expect(await payloadsOf(setup)).toEqual([NAMED_ASSISTANT]);
   });
 
   it('keeps a declared agent from the range of a disabled operator declared', async () => {
@@ -303,17 +355,28 @@ describe('published IP ranges', () => {
     expect(await payloadsOf(setup)).toEqual([DECLARED_ASSISTANT]);
   });
 
-  it('keeps a declared agent without a client IP declared and never asks for the directory', async () => {
+  it('keeps a declared agent without a client IP declared, never waits for the directory, and names it once cached', async () => {
     const setup = await classificationSetup();
+    const directory = pendingDirectory(setup);
 
+    const response = await setup.harness.serve(assistantRequest());
+
+    expect(await response.text()).toBe(ORIGIN_HTML);
+
+    directory.release();
+    await settle(setup.harness);
     await setup.harness.serve(assistantRequest());
 
-    expect(await payloadsOf(setup)).toEqual([DECLARED_ASSISTANT]);
-    expect(setup.gateway.callsTo(DIRECTORY_PATH)).toBe(0);
+    expect(await payloadsOf(setup)).toEqual([
+      DECLARED_ASSISTANT,
+      NAMED_ASSISTANT,
+    ]);
   });
 
   it('never makes a human from a published range wait for the directory', async () => {
     const setup = await classificationSetup();
+
+    const directory = pendingDirectory(setup);
 
     const response = await serveFrom(setup, {
       clientIp: IPV4_INSIDE,
@@ -321,7 +384,7 @@ describe('published IP ranges', () => {
     });
 
     expect(await response.text()).toBe(ORIGIN_HTML);
-    expect(setup.gateway.callsTo(DIRECTORY_PATH)).toBe(0);
+    directory.release();
   });
 
   it('verifies by range after a tampered signature', async () => {
@@ -337,14 +400,107 @@ describe('published IP ranges', () => {
 });
 
 describe('declared agents', () => {
-  it('keeps an agent User-Agent with an ordinary Accept declared and never asks for the directory', async () => {
+  it('keeps an agent User-Agent with an ordinary Accept declared and never waits for the directory', async () => {
     const setup = await classificationSetup();
+
+    const directory = pendingDirectory(setup);
 
     const response = await setup.harness.serve(assistantRequest());
 
     expect(await response.text()).toBe(ORIGIN_HTML);
+
+    directory.release();
+
     expect(await payloadsOf(setup)).toEqual([DECLARED_ASSISTANT]);
-    expect(setup.gateway.callsTo(DIRECTORY_PATH)).toBe(0);
+  });
+
+  it.each<NamedCase>([
+    {
+      userAgent:
+        'Mozilla/5.0 (compatible; GPTBot/1.2; +https://openai.com/gptbot)',
+      agentClass: AgentClass.TrainingCrawler,
+      operator: 'openai',
+      agent: 'GPTBot',
+    },
+    {
+      userAgent: 'Mozilla/5.0 (compatible; gptbot/1.2)',
+      agentClass: AgentClass.TrainingCrawler,
+      operator: 'openai',
+      agent: 'GPTBot',
+    },
+    {
+      userAgent: 'Mozilla/5.0 (compatible; OAI-SearchBot/1.0)',
+      agentClass: AgentClass.SearchCrawler,
+      operator: 'openai',
+      agent: 'OAI-SearchBot',
+    },
+    {
+      userAgent:
+        'Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)',
+      agentClass: AgentClass.TrainingCrawler,
+      operator: 'anthropic',
+      agent: 'ClaudeBot',
+    },
+    {
+      userAgent: 'Mozilla/5.0 (compatible; bingbot/2.0)',
+      agentClass: AgentClass.SearchCrawler,
+      operator: 'microsoft',
+      agent: 'bingbot',
+    },
+  ])(
+    'names $userAgent from the cached directory, whatever its case',
+    async ({ userAgent, agentClass, operator, agent }) => {
+      const setup = await namedSetup();
+
+      await setup.harness.serve(uaRequest(userAgent));
+
+      expect(await payloadsOf(setup)).toEqual([
+        {
+          ...NAMED_ASSISTANT,
+          class: agentClass,
+          operator,
+          agent,
+        } satisfies AgentVisitPayload,
+      ]);
+    },
+  );
+
+  it('counts an unknown bot as other, with no operator or agent', async () => {
+    const setup = await namedSetup();
+
+    await setup.harness.serve(
+      siteRequest(START_PATH, {
+        headers: { 'user-agent': 'UnknownBot/1.0', accept: 'text/markdown' },
+      }),
+    );
+
+    expect(await payloadsOf(setup)).toEqual([
+      {
+        ...DECLARED_ASSISTANT,
+        class: AgentClass.Other,
+        representation: AgentVisitRepresentation.Markdown,
+        bytes: new TextEncoder().encode(MARKDOWN).byteLength,
+      } satisfies AgentVisitPayload,
+    ]);
+  });
+
+  it('classifies a token bot without the directory, with no operator or agent', async () => {
+    const setup = await classificationSetup();
+
+    const directory = pendingDirectory(setup);
+
+    await setup.harness.serve(
+      uaRequest('Mozilla/5.0 (compatible; GPTBot/1.2)'),
+    );
+
+    directory.release();
+
+    expect(await payloadsOf(setup)).toEqual([
+      {
+        ...DECLARED_ASSISTANT,
+        class: AgentClass.TrainingCrawler,
+      } satisfies AgentVisitPayload,
+    ]);
   });
 });
 

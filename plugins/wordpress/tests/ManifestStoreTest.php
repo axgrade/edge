@@ -9,6 +9,7 @@ namespace AxGrade\Edge\Tests;
 
 use AxGrade\Edge\Decision_Kind;
 use AxGrade\Edge\Manifest_Store;
+use AxGrade\Edge\Operator_Directory;
 use AxGrade\Edge\Step_Aside;
 
 final class ManifestStoreTest extends Edge_Test_Case {
@@ -180,7 +181,7 @@ final class ManifestStoreTest extends Edge_Test_Case {
 			);
 		};
 
-		( new Manifest_Store( $config, $client, new Step_Aside( $config ) ) )->refresh();
+		( new Manifest_Store( $config, $client, new Step_Aside( $config ), new Operator_Directory( $config, $client ) ) )->refresh();
 
 		$this->assertNotSame( $old['revision'], $vault->installation()['revision'] );
 		$this->assertArrayNotHasKey( $config->state( Manifest_Store::TRANSIENT ), \WP_Fake::$transients );

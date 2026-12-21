@@ -14,7 +14,7 @@ class Visit_Buffer {
 
 	const TABLE          = 'axgrade_edge_visits';
 	const SCHEMA_OPTION  = 'axgrade_edge_schema';
-	const SCHEMA_VERSION = '2';
+	const SCHEMA_VERSION = '3';
 
 	/**
 	 * Uses the site's table and one installation's key prefix.
@@ -41,6 +41,8 @@ class Visit_Buffer {
 					minute CHAR(16) NOT NULL,
 					path_template VARCHAR(512) NOT NULL,
 					agent_class VARCHAR(32) NOT NULL,
+					operator VARCHAR(80) NOT NULL DEFAULT \'\',
+					agent VARCHAR(80) NOT NULL DEFAULT \'\',
 					representation VARCHAR(16) NOT NULL,
 					status SMALLINT UNSIGNED NOT NULL,
 					visits BIGINT UNSIGNED NOT NULL,
@@ -51,8 +53,20 @@ class Visit_Buffer {
 			)
 		);
 
-		if ( '1' === get_option( self::SCHEMA_OPTION ) && false !== $created ) {
+		$previous = get_option( self::SCHEMA_OPTION );
+
+		if ( '1' === $previous && false !== $created ) {
 			$created = $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ENGINE=InnoDB', $this->table() ) );
+		}
+
+		// Constraint: a table from schema 1 or 2 gains the operator and agent columns once; a concurrent upgrade may have added them.
+		$is_upgrade = in_array( $previous, array( '1', '2' ), true ) && false !== $created
+			&& array() === $wpdb->get_results( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $this->table(), 'operator' ) );
+
+		if ( $is_upgrade ) {
+			$created = $wpdb->query(
+				$wpdb->prepare( "ALTER TABLE %i ADD COLUMN operator VARCHAR(80) NOT NULL DEFAULT '', ADD COLUMN agent VARCHAR(80) NOT NULL DEFAULT ''", $this->table() )
+			);
 		}
 
 		if ( false !== $created ) {
@@ -84,12 +98,14 @@ class Visit_Buffer {
 			if ( $size < $max ) {
 				$changed = $wpdb->query(
 					$wpdb->prepare(
-						'INSERT INTO %i (id, minute, path_template, agent_class, representation, status, visits, bytes) VALUES (%s, %s, %s, %s, %s, %d, %d, %d) ON DUPLICATE KEY UPDATE visits = visits + %d, bytes = bytes + %d',
+						'INSERT INTO %i (id, minute, path_template, agent_class, operator, agent, representation, status, visits, bytes) VALUES (%s, %s, %s, %s, %s, %s, %s, %d, %d, %d) ON DUPLICATE KEY UPDATE visits = visits + %d, bytes = bytes + %d',
 						$this->table(),
 						$id,
 						$aggregate->minute,
 						$aggregate->path_template,
 						$aggregate->agent_class,
+						$aggregate->operator,
+						$aggregate->agent,
 						$aggregate->representation,
 						$aggregate->status,
 						$aggregate->count,
@@ -136,7 +152,7 @@ class Visit_Buffer {
 		try {
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					'SELECT id, minute, path_template, agent_class, representation, status, visits, bytes FROM %i WHERE id LIKE %s ORDER BY minute, id LIMIT %d FOR UPDATE',
+					'SELECT id, minute, path_template, agent_class, operator, agent, representation, status, visits, bytes FROM %i WHERE id LIKE %s ORDER BY minute, id LIMIT %d FOR UPDATE',
 					$this->table(),
 					$this->revision . '%',
 					$max
@@ -176,7 +192,9 @@ class Visit_Buffer {
 					$row->representation,
 					(int) $row->status,
 					(int) $row->visits,
-					(int) $row->bytes
+					(int) $row->bytes,
+					$row->operator,
+					$row->agent
 				),
 				$rows
 			);

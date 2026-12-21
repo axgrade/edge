@@ -79,6 +79,12 @@ final class Contract {
 	const GATEWAY_REPRESENTATIONS = '/v1/edge/representations/';
 	const GATEWAY_PROBE           = '/v1/edge/probe/';
 	const GATEWAY_AGENT_VISITS    = '/v1/edge/agent-visits';
+	const GATEWAY_DIRECTORY       = '/v1/edge/operator-directory/';
+
+	// Constraint: the backend's operator directory (get-edge-operator-directory, ADR-263); a version is a decimal integer.
+	const DIRECTORY_VERSION = '#\A[1-9]\d{0,9}\z#';
+	// Constraint: agent.visit operator and agent are directory tokens, never a raw User-Agent.
+	const DIRECTORY_TOKEN = '#\A[A-Za-z\d][\w.-]{0,79}\z#';
 
 	// Constraint: AXG-588 and contract.md — the install probe path.
 	const PROBE_PATH = '#^/_axgrade/probe/(?<nonce>[\w-]{1,128})$#';

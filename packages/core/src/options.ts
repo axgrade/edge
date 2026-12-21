@@ -1,6 +1,6 @@
 import { DEFAULT_GATEWAY_URL } from './contract.js';
 import { DEFAULTS } from './defaults.js';
-import { type Clock, type RepresentationCache } from './ports.js';
+import type { Clock, RepresentationCache } from './ports.js';
 import { trustedUrlOf } from './web/gateway-input.js';
 import { withoutTrailingSlashes } from './web/request-path.js';
 

@@ -1,10 +1,10 @@
 import { AgentVisitRepresentation } from './enums/agent-visit-representation.enum.js';
 import { DecisionKind } from './enums/decision-kind.enum.js';
-import { type PassThroughReason } from './enums/pass-through-reason.enum.js';
-import { type EdgeContext } from './ports.js';
+import type { PassThroughReason } from './enums/pass-through-reason.enum.js';
+import type { EdgeContext } from './ports.js';
 import { isAgentVisit, type Negotiation } from './web/negotiate.js';
 import { withAlternateLink } from './web/responses.js';
-import { type VisitRecord } from './web/visit-event.js';
+import type { VisitRecord } from './web/visit-event.js';
 
 export interface PassThrough {
   kind: DecisionKind.PassThrough;

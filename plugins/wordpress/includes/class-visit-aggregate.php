@@ -22,6 +22,8 @@ final class Visit_Aggregate {
 	 * @param int    $status         Response status.
 	 * @param int    $count          Visits.
 	 * @param int    $bytes          Body bytes sent.
+	 * @param string $operator       Directory operatorKey; empty when the directory did not name the agent.
+	 * @param string $agent          Directory agent name; empty when unnamed.
 	 */
 	public function __construct(
 		public readonly string $minute,
@@ -31,6 +33,8 @@ final class Visit_Aggregate {
 		public readonly int $status,
 		public readonly int $count,
 		public readonly int $bytes,
+		public readonly string $operator = '',
+		public readonly string $agent = '',
 	) {}
 
 	/**
@@ -48,7 +52,9 @@ final class Visit_Aggregate {
 			$visit->representation->value,
 			$status,
 			1,
-			$visit->bytes
+			$visit->bytes,
+			$visit->operator ?? '',
+			$visit->agent ?? ''
 		);
 	}
 
@@ -58,7 +64,7 @@ final class Visit_Aggregate {
 	public function key(): string {
 		return implode(
 			Contract::CACHE_KEY_SEPARATOR,
-			array( $this->minute, $this->path_template, $this->agent_class, $this->representation, (string) $this->status )
+			array( $this->minute, $this->path_template, $this->agent_class, $this->operator, $this->agent, $this->representation, (string) $this->status )
 		);
 	}
 
@@ -73,16 +79,22 @@ final class Visit_Aggregate {
 			// Constraint: ADR-380 dedupes by eventId; the batch id keeps two processes or two flushes of one minute apart.
 			'eventId'    => hash( 'sha256', $batch_id . Contract::CACHE_KEY_SEPARATOR . $this->key() ),
 			'occurredAt' => $this->minute . Contract::ISO_MINUTE_START,
-			'payload'    => array(
-				'class'          => $this->agent_class,
-				// Constraint: verified classification is not implemented; a markdown request declares agent intent itself.
-				'confidence'     => Contract::AGENT_CONFIDENCE,
-				'pathTemplate'   => $this->path_template,
-				'representation' => $this->representation,
-				'status'         => $this->status,
-				'bytes'          => $this->bytes,
-				'count'          => $this->count,
-				'windowSeconds'  => Contract::VISIT_WINDOW_SECONDS,
+			// Constraint: operator and agent are optional; an unnamed agent carries neither key.
+			'payload'    => array_filter(
+				array(
+					'class'          => $this->agent_class,
+					'operator'       => $this->operator,
+					'agent'          => $this->agent,
+					// Constraint: verified classification is not implemented; a markdown request declares agent intent itself.
+					'confidence'     => Contract::AGENT_CONFIDENCE,
+					'pathTemplate'   => $this->path_template,
+					'representation' => $this->representation,
+					'status'         => $this->status,
+					'bytes'          => $this->bytes,
+					'count'          => $this->count,
+					'windowSeconds'  => Contract::VISIT_WINDOW_SECONDS,
+				),
+				static fn ( string|int $field ): bool => '' !== $field
 			),
 		);
 	}

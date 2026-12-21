@@ -13,6 +13,7 @@ use AxGrade\Edge\Config;
 use AxGrade\Edge\Gateway_Client;
 use AxGrade\Edge\Key_Vault;
 use AxGrade\Edge\Manifest_Store;
+use AxGrade\Edge\Operator_Directory;
 use AxGrade\Edge\State_Cleaner;
 use AxGrade\Edge\Step_Aside;
 use AxGrade\Edge\Visit;
@@ -33,7 +34,7 @@ final class RotationTest extends Edge_Test_Case {
 	#[DataProvider( 'manifest_writes' )]
 	public function test_cleans_up_a_manifest_write_racing_rotation( string $target, bool $failed ): void {
 		$config = $this->installation();
-		$store  = new Manifest_Store( $config, new Gateway_Client( $config ), new Step_Aside( $config ) );
+		$store  = new Manifest_Store( $config, new Gateway_Client( $config ), new Step_Aside( $config ), new Operator_Directory( $config, new Gateway_Client( $config ) ) );
 		$hook   = Manifest_Store::CRON_HOOK === $target;
 
 		if ( $failed ) {

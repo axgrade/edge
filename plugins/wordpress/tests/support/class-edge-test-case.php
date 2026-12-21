@@ -14,6 +14,7 @@ use AxGrade\Edge\Edge_Handler;
 use AxGrade\Edge\Edge_Request;
 use AxGrade\Edge\Gateway_Client;
 use AxGrade\Edge\Manifest_Store;
+use AxGrade\Edge\Operator_Directory;
 use AxGrade\Edge\Markdown_Responder;
 use AxGrade\Edge\Probe_Responder;
 use AxGrade\Edge\Representation_Loader;
@@ -75,7 +76,9 @@ abstract class Edge_Test_Case extends TestCase {
 	protected function store(): Manifest_Store {
 		$config = $this->config();
 
-		return new Manifest_Store( $config, new Gateway_Client( $config ), $this->step_aside() );
+		$gateway = new Gateway_Client( $config );
+
+		return new Manifest_Store( $config, $gateway, $this->step_aside(), new Operator_Directory( $config, $gateway ) );
 	}
 
 	protected function telemetry(): Visit_Telemetry {
@@ -87,18 +90,23 @@ abstract class Edge_Test_Case extends TestCase {
 	protected function discovery(): Discovery_Responder {
 		$config = $this->config();
 
-		return new Discovery_Responder( $config, new Gateway_Client( $config ) );
+		$gateway = new Gateway_Client( $config );
+
+		return new Discovery_Responder( $config, $gateway, new Operator_Directory( $config, $gateway ) );
 	}
 
 	protected function handler( bool $negotiation_enabled = true ): Edge_Handler {
 		$config  = $this->config( $negotiation_enabled );
 		$gateway = new Gateway_Client( $config );
 
+		$directory = new Operator_Directory( $config, $gateway );
+
 		return new Edge_Handler(
 			$config,
-			new Manifest_Store( $config, $gateway, $this->step_aside() ),
+			new Manifest_Store( $config, $gateway, $this->step_aside(), $directory ),
 			new Probe_Responder( $config, $gateway ),
-			new Markdown_Responder( new Representation_Loader( $config, $gateway ), $this->step_aside() )
+			new Markdown_Responder( new Representation_Loader( $config, $gateway ), $this->step_aside() ),
+			$directory
 		);
 	}
 
