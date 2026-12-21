@@ -1,3 +1,4 @@
+import { AxgradeHead } from '@axgrade/edge-next';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ProductExtras } from '../../_components/product-extras';
@@ -34,6 +35,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   return (
     <article>
+      <AxgradeHead path={`/products/${product.slug}`} />
       <h1>{product.name}</h1>
       <p>{product.description}</p>
       <p>

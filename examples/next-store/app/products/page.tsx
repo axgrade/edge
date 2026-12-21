@@ -1,3 +1,4 @@
+import { AxgradeHead } from '@axgrade/edge-next';
 import type { Metadata } from 'next';
 import { formatPrice } from '../price';
 import { products } from '../products';
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
 export default function Products() {
   return (
     <section>
+      <AxgradeHead path={'/products'} />
       <h1>Products</h1>
       <ul>
         {products.map((product) => (

@@ -2,6 +2,7 @@ import {
   createEdgeHandler,
   EDGE_MANIFEST_CONTRACT,
   type Clock,
+  type EdgeHandler,
   type EdgeManifest,
 } from '@axgrade/edge-core';
 import { NextFetchEvent } from 'next/dist/server/web/spec-extension/fetch-event.js';
@@ -55,7 +56,7 @@ const MANIFEST: EdgeManifest = {
   stepAside: { quotaExhausted: false, renewsAt: null },
 };
 
-const gatewayFetch: typeof fetch = (input, init) => {
+export const gatewayFetch: typeof fetch = (input, init) => {
   return Promise.resolve(gatewayAnswer(new Request(input, init)));
 };
 
@@ -92,7 +93,13 @@ export function hostWith(input: HostInput = {}): AxgradeMiddleware {
     fetchOrigin = unreachableSite,
   } = input;
 
-  const edge = createEdgeHandler({
+  const edge = testEdge(clock);
+
+  return new AxgradeMiddleware({ edge, middleware, hosts, fetchOrigin });
+}
+
+export function testEdge(clock: Clock = Date): EdgeHandler {
+  return createEdgeHandler({
     key: KEY,
     runtime: 'nextjs',
     version: '0.0.0',
@@ -100,8 +107,6 @@ export function hostWith(input: HostInput = {}): AxgradeMiddleware {
     fetch: gatewayFetch,
     clock,
   });
-
-  return new AxgradeMiddleware({ edge, middleware, hosts, fetchOrigin });
 }
 
 export function visit(path: string, init: VisitInit): MiddlewareCall {

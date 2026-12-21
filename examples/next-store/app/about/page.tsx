@@ -1,3 +1,4 @@
+import { AxgradeHead } from '@axgrade/edge-next';
 import type { Metadata } from 'next';
 import { pageTitle, site } from '../site';
 
@@ -9,6 +10,7 @@ export const metadata: Metadata = {
 export default function About() {
   return (
     <section>
+      <AxgradeHead path={'/about'} />
       <h1>About {site.name}</h1>
       <p>{site.description}</p>
       <h2>Returns policy</h2>
