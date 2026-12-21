@@ -57,15 +57,16 @@ Every host follows this flow. Each host README links here and adds only what is 
 
 ### How an agent is identified
 
-| Signal                                                                   | Result                                                           |
-| ------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| `Accept` prefers `text/markdown`, or a `.md` twin                        | markdown, for anyone who asks; no identification needed          |
-| User-Agent contains `GPTBot`, `ClaudeBot`, `CCBot`                       | class `training_crawler`, level `declared`                       |
-| User-Agent contains `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot` | class `search_crawler`, level `declared`                         |
-| User-Agent contains `ChatGPT-User`, `Claude-User`, `Perplexity-User`     | class `assistant_user`, level `declared`                         |
-| anything else                                                            | class `other`: a person, or an agent that did not declare itself |
+| Signal                                                                              | Result                                                                       |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `Accept` prefers `text/markdown`, or a `.md` twin                                   | markdown, for anyone who asks; no identification needed                      |
+| User-Agent contains an agent's `userAgentPatterns` in the cached operator directory | that agent's `agentClass`, level `declared`, with its `operator` and `agent` |
+| otherwise, User-Agent contains `GPTBot`, `ClaudeBot`, `CCBot`                       | class `training_crawler`, level `declared`                                   |
+| User-Agent contains `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot`            | class `search_crawler`, level `declared`                                     |
+| User-Agent contains `ChatGPT-User`, `Claude-User`, `Perplexity-User`                | class `assistant_user`, level `declared`                                     |
+| anything else                                                                       | class `other`: a person, or an agent that did not declare itself             |
 
-`declared` means the client says who it is; the core does not verify it. Spoofing a User-Agent gets you at most the public markdown of an approved page, which anyone can get with `Accept: text/markdown`. An agent is `verified` (ADR-263) by a valid Web Bot Auth signature from a key of the operator directory, or else, when the host passes `EdgeContext.clientIp`, by an address inside an IPv4 or IPv6 range the operator publishes; the address is only compared in the core and never sent anywhere. Classification never blocks anyone. It only selects markdown for opted-in classes and labels the statistics.
+`declared` means the client says who it is; the core does not verify it. Patterns and tokens match case-insensitively. The operator directory the manifest names (`operatorDirectoryVersion`) is used once it is cached: a request never waits for it, and while it loads in the background the built-in tokens give the class without an operator. Spoofing a User-Agent gets you at most the public markdown of an approved page, which anyone can get with `Accept: text/markdown`. An agent is `verified` (ADR-263) by a valid Web Bot Auth signature from a key of the operator directory, or else, when the host passes `EdgeContext.clientIp`, by an address inside an IPv4 or IPv6 range the operator publishes; the address is only compared in the core and never sent anywhere. Classification never blocks anyone. It only selects markdown for opted-in classes and labels the statistics.
 
 ### What leaves the site, and where
 
@@ -79,7 +80,7 @@ Keyed calls go to `gatewayUrl` (default `https://edge.axgrade.info`), with `Auth
 | `GET <files[].url>` (public backend URL from the manifest)      | when the origin has no such discovery file (timeout 1.5 s), no key                      | nothing from the visitor                  |
 | `POST /v1/edge/agent-visits`                                    | after a response, at most once a minute or at 500 aggregates                            | the visit batch below                     |
 
-The batch is `{ "adapterVersion": "<runtime>/<version>+<build>", "events": [{ "eventId", "occurredAt", "payload" }] }`, at most 500 events per request. Each payload is one per-minute aggregate: `class`, `confidence` (`declared`), `pathTemplate`, `representation` (`markdown`, `origin` or `file`), `status`, `bytes` (what the core produced; 0 for the origin), `count` and `windowSeconds` (60). The path template is the normalised path of an approved public page or discovery file: digit segments become `:n`, UUIDs and 16+ hex characters become `:id`, at most 512 characters, never a query. The `202` receipt `{ accepted, quotaExhausted, renewsAt }` drives the step-aside.
+The batch is `{ "adapterVersion": "<runtime>/<version>+<build>", "events": [{ "eventId", "occurredAt", "payload" }] }`, at most 500 events per request. Each payload is one per-minute aggregate: `class`, `operator` and `agent` (the directory's `operatorKey` and agent `name`, only when the directory names the agent), `confidence` (`declared` or `verified`), `pathTemplate`, `representation` (`markdown`, `origin` or `file`), `status`, `bytes` (what the core produced; 0 for the origin), `count` and `windowSeconds` (60). The path template is the normalised path of an approved public page or discovery file: digit segments become `:n`, UUIDs and 16+ hex characters become `:id`, at most 512 characters, never a query. The `202` receipt `{ accepted, quotaExhausted, renewsAt }` drives the step-aside.
 
 Nothing from the visitor's request is forwarded: no cookie, no `Authorization`, no IP and no User-Agent. The buffer holds at most 1000 aggregates. A batch lost to a network error, a timeout, a `429` or a `5xx` is resent once, with the same `eventId`s, in the next flush and not before `Retry-After`; another `4xx` or a second failure drops it.
 

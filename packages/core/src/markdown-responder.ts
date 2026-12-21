@@ -1,14 +1,14 @@
-import { type EdgeManifest } from './contract.js';
+import type { EdgeManifest } from './contract.js';
 import { type EdgeDecision, passThrough } from './decision.js';
 import { AgentVisitRepresentation } from './enums/agent-visit-representation.enum.js';
 import { DecisionKind } from './enums/decision-kind.enum.js';
 import { PassThroughReason } from './enums/pass-through-reason.enum.js';
-import { type EdgeContext } from './ports.js';
-import { type RepresentationLoader } from './representation-loader.js';
-import { type StepAside } from './step-aside.js';
-import { type Negotiation } from './web/negotiate.js';
+import type { EdgeContext } from './ports.js';
+import type { RepresentationLoader } from './representation-loader.js';
+import type { StepAside } from './step-aside.js';
+import type { Negotiation } from './web/negotiate.js';
 import { bodyBytesOf, markdownResponse } from './web/responses.js';
-import { type VisitRecord } from './web/visit-event.js';
+import type { VisitRecord } from './web/visit-event.js';
 
 export interface MarkdownResponderDeps {
   representations: RepresentationLoader;

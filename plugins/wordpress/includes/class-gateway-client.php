@@ -12,11 +12,12 @@ namespace AxGrade\Edge;
  */
 final class Gateway_Client {
 
-	const REVOKED_OPTION = 'axgrade_edge_revoked';
-	const MANIFEST_BYTES = 1024 * 1024;
-	const MARKDOWN_BYTES = 5 * 1024 * 1024;
-	const FILE_BYTES     = 1024 * 1024;
-	const RECEIPT_BYTES  = 64 * 1024;
+	const REVOKED_OPTION  = 'axgrade_edge_revoked';
+	const MANIFEST_BYTES  = 1024 * 1024;
+	const MARKDOWN_BYTES  = 5 * 1024 * 1024;
+	const FILE_BYTES      = 1024 * 1024;
+	const RECEIPT_BYTES   = 64 * 1024;
+	const DIRECTORY_BYTES = 1024 * 1024;
 
 	/**
 	 * Dependencies.
@@ -48,6 +49,7 @@ final class Gateway_Client {
 			Gateway_Access::Public === $access => self::FILE_BYTES,
 			Contract::GATEWAY_MANIFEST === $route => self::MANIFEST_BYTES,
 			str_starts_with( $route, Contract::GATEWAY_REPRESENTATIONS ) => self::MARKDOWN_BYTES,
+			str_starts_with( $route, Contract::GATEWAY_DIRECTORY ) => self::DIRECTORY_BYTES,
 			default => self::RECEIPT_BYTES,
 		};
 

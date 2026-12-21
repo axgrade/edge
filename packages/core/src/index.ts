@@ -1,4 +1,4 @@
-export { type EdgeManifest, type StepAsideSignal } from './contract.js';
+export type { EdgeManifest, StepAsideSignal } from './contract.js';
 export {
   MCP_PATH,
   ROOT_DISCOVERY_FILE_PATHS,
@@ -10,11 +10,7 @@ export {
   isSupportedContractVersion,
 } from './contract-version.js';
 export { createEdgeHandler } from './create-edge-handler.js';
-export { type EdgeHandler } from './edge-handler.js';
+export type { EdgeHandler } from './edge-handler.js';
 export { MemoryRepresentationCache } from './memory-cache.js';
-export { type EdgeHandlerOptions } from './options.js';
-export {
-  type Clock,
-  type EdgeContext,
-  type RepresentationCache,
-} from './ports.js';
+export type { EdgeHandlerOptions } from './options.js';
+export type { Clock, EdgeContext, RepresentationCache } from './ports.js';

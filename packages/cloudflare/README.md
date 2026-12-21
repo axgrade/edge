@@ -40,15 +40,16 @@ Only the markdown text of a representation is ever buffered (to cache and answer
 
 ### How it identifies an agent
 
-| Signal                                                                   | Result                                                           |
-| ------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| `Accept` ranks `text/markdown` above `text/html`, or a `.md` twin        | markdown, for anyone who asks; no identification needed          |
-| User-Agent contains `GPTBot`, `ClaudeBot`, `CCBot`                       | class `training_crawler`, level `declared`                       |
-| User-Agent contains `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot` | class `search_crawler`, level `declared`                         |
-| User-Agent contains `ChatGPT-User`, `Claude-User`, `Perplexity-User`     | class `assistant_user`, level `declared`                         |
-| anything else                                                            | class `other`: a person, or an agent that did not declare itself |
+| Signal                                                                              | Result                                                                       |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `Accept` ranks `text/markdown` above `text/html`, or a `.md` twin                   | markdown, for anyone who asks; no identification needed                      |
+| User-Agent contains an agent's `userAgentPatterns` in the cached operator directory | that agent's `agentClass`, level `declared`, with its `operator` and `agent` |
+| otherwise, User-Agent contains `GPTBot`, `ClaudeBot`, `CCBot`                       | class `training_crawler`, level `declared`                                   |
+| User-Agent contains `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot`            | class `search_crawler`, level `declared`                                     |
+| User-Agent contains `ChatGPT-User`, `Claude-User`, `Perplexity-User`                | class `assistant_user`, level `declared`                                     |
+| anything else                                                                       | class `other`: a person, or an agent that did not declare itself             |
 
-Tokens are matched case-insensitively, first match wins. `declared` means the client says who it is; the Worker does not verify it. A classified agent gets markdown without asking only if the manifest opts its class in (off by default). An agent is `verified` by a valid Web Bot Auth signature or, for a declared agent, by its `CF-Connecting-IP` (set by Cloudflare, not by the visitor) inside a range its operator publishes; the address never leaves the Worker. Classification never blocks anyone.
+Patterns and tokens are matched case-insensitively, first match wins; the operator directory is used once cached, never waited for. `declared` means the client says who it is; the Worker does not verify it. A classified agent gets markdown without asking only if the manifest opts its class in (off by default). An agent is `verified` by a valid Web Bot Auth signature or, for a declared agent, by its `CF-Connecting-IP` (set by Cloudflare, not by the visitor) inside a range its operator publishes; the address never leaves the Worker. Classification never blocks anyone.
 
 ### What leaves the site and where
 
@@ -62,7 +63,7 @@ Keyed calls go to the gateway, `https://edge.axgrade.info` unless `AXGRADE_EDGE_
 | `GET <files[].url>`                                             | the origin answered `404` for a discovery file (1.5 s timeout), no key                                    | nothing from the visitor                  |
 | `POST /v1/edge/agent-visits`                                    | after a response, once 60 s have passed since the last flush or 500 aggregates are buffered (2 s timeout) | the visit batch below                     |
 
-The batch is `{ "adapterVersion", "events": [{ "eventId", "occurredAt", "payload" }] }`, at most 500 events. Each payload is a per-minute aggregate: `class`, `confidence` (`declared`), `pathTemplate`, `representation` (`markdown`, `origin` or `file`), `status`, `bytes`, `count` and `windowSeconds` (60). The path template is the normalised path of an approved page or discovery file, with digit segments as `:n` and UUIDs or 16+ hex characters as `:id`, never a query. The `202` receipt `{ accepted, quotaExhausted, renewsAt }` drives the step-aside.
+The batch is `{ "adapterVersion", "events": [{ "eventId", "occurredAt", "payload" }] }`, at most 500 events. Each payload is a per-minute aggregate: `class`, `operator` and `agent` (the directory's `operatorKey` and agent `name`, only when the directory names the agent), `confidence` (`declared` or `verified`), `pathTemplate`, `representation` (`markdown`, `origin` or `file`), `status`, `bytes`, `count` and `windowSeconds` (60). The path template is the normalised path of an approved page or discovery file, with digit segments as `:n` and UUIDs or 16+ hex characters as `:id`, never a query. The `202` receipt `{ accepted, quotaExhausted, renewsAt }` drives the step-aside.
 
 Never sent to AxGrade: the visitor's cookies, `Authorization`, IP address (`CF-Connecting-IP` and the like) or User-Agent, and raw paths or queries in telemetry. The buffer holds at most 1000 aggregates. A batch lost to a network error, timeout, `429` or `5xx` is resent once in the next flush; anything else drops it.
 

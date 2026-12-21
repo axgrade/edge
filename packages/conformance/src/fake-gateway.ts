@@ -19,12 +19,12 @@ import {
   type GatewayAnswer,
   gatewayBaseOf,
   gatewayUrlOf,
-  mcpAnswer,
   publicAnswer,
   routeAnswer,
   textAnswer,
 } from './gateway-answers.js';
 import { type EdgeManifest, type StepAsideSignal } from './gateway-types.js';
+import { mcpAnswer } from './mcp-answers.js';
 
 const INSTALLATION_BY_AUTHORIZATION = new Map<string | undefined, string>([
   [authorizationFor(KEY), INSTALLATION.own],

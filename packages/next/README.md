@@ -150,15 +150,16 @@ What it never touches: the HTML body, the route's status, your cookies, request 
 
 ### 3. How it identifies an agent
 
-| Signal                                                                   | Result                                                           |
-| ------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| `Accept` prefers `text/markdown`, or a `.md` twin                        | markdown, for anyone who asks; no identification needed          |
-| User-Agent contains `GPTBot`, `ClaudeBot`, `CCBot`                       | class `training_crawler`, level `declared`                       |
-| User-Agent contains `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot` | class `search_crawler`, level `declared`                         |
-| User-Agent contains `ChatGPT-User`, `Claude-User`, `Perplexity-User`     | class `assistant_user`, level `declared`                         |
-| anything else                                                            | class `other`: a person, or an agent that did not declare itself |
+| Signal                                                                              | Result                                                                       |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `Accept` prefers `text/markdown`, or a `.md` twin                                   | markdown, for anyone who asks; no identification needed                      |
+| User-Agent contains an agent's `userAgentPatterns` in the cached operator directory | that agent's `agentClass`, level `declared`, with its `operator` and `agent` |
+| otherwise, User-Agent contains `GPTBot`, `ClaudeBot`, `CCBot`                       | class `training_crawler`, level `declared`                                   |
+| User-Agent contains `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot`            | class `search_crawler`, level `declared`                                     |
+| User-Agent contains `ChatGPT-User`, `Claude-User`, `Perplexity-User`                | class `assistant_user`, level `declared`                                     |
+| anything else                                                                       | class `other`: a person, or an agent that did not declare itself             |
 
-`declared` means the client says who it is. A valid Web Bot Auth signature makes it `verified`. Published IP ranges are checked only on Vercel, where the host passes `x-real-ip` (Vercel sets it itself; detected with `VERCEL=1`). Self-hosted Next passes no IP, because forwarded headers can be forged on `next start` and middleware has no trusted address; if you run behind a proxy, its trust-proxy setting does not apply to this host. Classification never blocks anyone: it only selects markdown for agent classes the site owner opted in (off by default) and labels the statistics.
+`declared` means the client says who it is. Patterns and tokens match case-insensitively. The operator directory the manifest names (`operatorDirectoryVersion`) is used once it is cached: a request never waits for it, and while it loads in the background the built-in tokens give the class without an operator. A valid Web Bot Auth signature makes it `verified`. Published IP ranges are checked only on Vercel, where the host passes `x-real-ip` (Vercel sets it itself; detected with `VERCEL=1`). Self-hosted Next passes no IP, because forwarded headers can be forged on `next start` and middleware has no trusted address; if you run behind a proxy, its trust-proxy setting does not apply to this host. Classification never blocks anyone: it only selects markdown for agent classes the site owner opted in (off by default) and labels the statistics.
 
 ### 4. What leaves the site, and where
 
@@ -172,7 +173,7 @@ Keyed calls go to the gateway (`https://edge.axgrade.info`, or `AXGRADE_EDGE_GAT
 | `GET <files[].url>` (public URL from the manifest)              | when your site answers `404` for a listed discovery file not cached (timeout 1.5 s), no key | nothing from the visitor                  |
 | `POST /v1/edge/agent-visits`                                    | after a response, at most once a minute or at 500 aggregates, through `event.waitUntil`     | the visit batch below                     |
 
-The batch is `{ "adapterVersion", "events": [{ "eventId", "occurredAt", "payload" }] }`, at most 500 events. Each payload is a per-minute aggregate: `class`, `confidence` (`declared`), `pathTemplate` (the normalised path of an approved page or discovery file: digit segments become `:n`, UUIDs and long hex become `:id`, never a query), `representation` (`markdown`, `origin` or `file`), `status`, `bytes`, `count` and `windowSeconds` (60). For a request the middleware passes on, `status` is the continuation's (200), because the middleware never sees the route's real status. A batch lost to a network error, a timeout, a `429` or a `5xx` is resent once; otherwise it is dropped.
+The batch is `{ "adapterVersion", "events": [{ "eventId", "occurredAt", "payload" }] }`, at most 500 events. Each payload is a per-minute aggregate: `class`, `operator` and `agent` (the directory's `operatorKey` and agent `name`, only when the directory names the agent), `confidence` (`declared` or `verified`), `pathTemplate` (the normalised path of an approved page or discovery file: digit segments become `:n`, UUIDs and long hex become `:id`, never a query), `representation` (`markdown`, `origin` or `file`), `status`, `bytes`, `count` and `windowSeconds` (60). For a request the middleware passes on, `status` is the continuation's (200), because the middleware never sees the route's real status. A batch lost to a network error, a timeout, a `429` or a `5xx` is resent once; otherwise it is dropped.
 
 Never sent: cookies, `Authorization`, the visitor's IP, the User-Agent, any other visitor header, request bodies, queries, and raw paths in telemetry.
 

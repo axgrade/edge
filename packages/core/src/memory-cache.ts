@@ -1,4 +1,4 @@
-import { type RepresentationCache } from './ports.js';
+import type { RepresentationCache } from './ports.js';
 
 export class MemoryRepresentationCache implements RepresentationCache {
   private readonly entries = new Map<string, string>();

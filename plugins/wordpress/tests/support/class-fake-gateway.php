@@ -18,6 +18,8 @@ final class Fake_Gateway {
 	const GENERATION   = 'generation-1';
 	const ETAG         = '"manifest-v1"';
 
+	const DIRECTORY_VERSION = '7';
+
 	private ?Gateway_Fault $fault = null;
 
 	private array $manifest_changes = array();
@@ -88,6 +90,54 @@ final class Fake_Gateway {
 		);
 	}
 
+	/**
+	 * The backend's operator directory: OpenAI and Anthropic agents, a disabled operator and malformed entries.
+	 */
+	public static function directory( array $changes = array() ): array {
+		$agent = static fn ( string $name, string $agent_class ): array => array(
+			'name'              => $name,
+			'agentClass'        => $agent_class,
+			'userAgentPatterns' => array( $name ),
+			'ipRangesSourceUrl' => null,
+			'ipRanges'          => array(),
+		);
+
+		return array_merge(
+			array(
+				'version'           => (int) self::DIRECTORY_VERSION,
+				'contentHash'       => str_repeat( 'a', 64 ),
+				'operators'         => array(
+					array(
+						'operatorKey'   => 'openai',
+						'signatureKeys' => array(),
+						'agents'        => array(
+							$agent( 'GPTBot', 'training_crawler' ),
+							$agent( 'OAI-SearchBot', 'search_crawler' ),
+							$agent( 'ChatGPT-Agent', 'agent_browser' ),
+							$agent( 'Unknown-Class-Bot', 'robot' ),
+						),
+					),
+					array(
+						'operatorKey'   => 'anthropic',
+						'signatureKeys' => array(),
+						'agents'        => array( $agent( 'ClaudeBot', 'training_crawler' ) ),
+					),
+					array(
+						'operatorKey'   => 'blocked',
+						'signatureKeys' => array(),
+						'agents'        => array( $agent( 'BlockedBot', 'search_crawler' ) ),
+					),
+					array(
+						'operatorKey' => 'not a token!',
+						'agents'      => array( $agent( 'BadKeyBot', 'search_crawler' ) ),
+					),
+				),
+				'disabledOperators' => array( 'blocked' ),
+			),
+			$changes
+		);
+	}
+
 	public static function markdown_of( string $path, string $generation = self::GENERATION ): string {
 		return '# ' . hash( 'sha256', $path ) . "\n\n{$generation}\n";
 	}
@@ -141,6 +191,7 @@ final class Fake_Gateway {
 					'Set-Cookie'     => 'mcp=upstream',
 				)
 			),
+			'/v1/edge/operator-directory/' . self::DIRECTORY_VERSION === $route => self::reply( 200, json_encode( self::directory() ) ),
 			default => self::reply( 404, 'not found' ),
 		};
 	}

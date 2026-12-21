@@ -1,16 +1,16 @@
-import { type AgentClassifier } from './agent-classifier.js';
+import type { AgentClassifier } from './agent-classifier.js';
 import {
   type DiscoveryFileEntry,
   type EdgeManifest,
   MARKDOWN_TWIN,
 } from './contract.js';
-import { type Respond } from './decision.js';
+import type { Respond } from './decision.js';
 import { AgentVisitRepresentation } from './enums/agent-visit-representation.enum.js';
 import { DecisionKind } from './enums/decision-kind.enum.js';
 import { GatewayAccess } from './enums/gateway-access.enum.js';
-import { type GatewayClient } from './gateway-client.js';
-import { type EdgeConfig } from './options.js';
-import { type EdgeContext } from './ports.js';
+import type { GatewayClient } from './gateway-client.js';
+import type { EdgeConfig } from './options.js';
+import type { EdgeContext } from './ports.js';
 import { discoveryBodyOf } from './web/gateway-input.js';
 import { isHomeMarkdownRequest } from './web/negotiate.js';
 import {

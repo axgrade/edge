@@ -1,11 +1,11 @@
 import { type EdgeManifest, GATEWAY_PATH, HEADER } from './contract.js';
 import { GatewayAccess } from './enums/gateway-access.enum.js';
 import { ManifestFreshness } from './enums/manifest-freshness.enum.js';
-import { type GatewayClient, type GatewayReply } from './gateway-client.js';
-import { type EdgeConfig } from './options.js';
-import { type EdgeContext } from './ports.js';
+import type { GatewayClient, GatewayReply } from './gateway-client.js';
+import type { EdgeConfig } from './options.js';
+import type { EdgeContext } from './ports.js';
 import { SingleFlight } from './single-flight.js';
-import { type StepAside } from './step-aside.js';
+import type { StepAside } from './step-aside.js';
 import { parseManifest } from './web/gateway-input.js';
 import { waitAtMost } from './web/wait.js';
 

@@ -1,7 +1,7 @@
-import { type EdgeConfig } from './options.js';
-import { type EdgeContext } from './ports.js';
+import type { EdgeConfig } from './options.js';
+import type { EdgeContext } from './ports.js';
 import { SingleFlight } from './single-flight.js';
-import { type VisitBatchSender } from './visit-batch-sender.js';
+import type { VisitBatchSender } from './visit-batch-sender.js';
 import {
   aggregateKeyOf,
   aggregateOf,

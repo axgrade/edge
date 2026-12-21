@@ -18,6 +18,7 @@ export const HEADER = {
   link: 'link',
   location: 'location',
   setCookie: 'set-cookie',
+  userAgent: 'user-agent',
   vary: 'vary',
 } as const;
 
@@ -50,6 +51,7 @@ export const GATEWAY_PATH = {
   representations: '/v1/edge/representations/',
   probe: '/v1/edge/probe/',
   telemetry: '/v1/edge/agent-visits',
+  operatorDirectory: '/v1/edge/operator-directory/',
   agentSurface: '/v1/agent-surface/',
   ucp: '/v1/ucp/',
 } as const;
@@ -103,13 +105,13 @@ export const MARKDOWN_FORMAT = 'markdown';
 export const PROBE_CACHE_CONTROL = 'no-store';
 export const SITE_PROBE_PREFIX = '/_axgrade/probe/';
 
-export const KEY_SCHEME = 'Bearer';
 // Constraint: ADR-287 — `<runtime>/<semver>+<sha256>` on every gateway call.
 export const EDGE_HEADER_VALUE =
   /^[a-z0-9-]+\/\d+\.\d+\.\d+(?:-[0-9a-z.-]+)?\+[0-9a-f]{64}$/;
 
 export function authorizationFor(key: string): string {
-  return `${KEY_SCHEME} ${key}`;
+  // Constraint: RFC 6750 — the edge key is a Bearer credential.
+  return `Bearer ${key}`;
 }
 
 export function isPublicRoute({ pathname }: URL): boolean {

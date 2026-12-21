@@ -38,7 +38,9 @@ final class Memory_Visit_Buffer extends Visit_Buffer {
 				$aggregate->representation,
 				$aggregate->status,
 				$counted->count + $aggregate->count,
-				$counted->bytes + $aggregate->bytes
+				$counted->bytes + $aggregate->bytes,
+				$aggregate->operator,
+				$aggregate->agent
 			);
 		}
 

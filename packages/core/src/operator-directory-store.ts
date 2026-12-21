@@ -1,8 +1,8 @@
 import { GATEWAY_PATH, OPERATOR_DIRECTORY } from './contract.js';
 import { GatewayAccess } from './enums/gateway-access.enum.js';
-import { type GatewayClient } from './gateway-client.js';
-import { type EdgeConfig } from './options.js';
-import { type EdgeContext, type RepresentationCache } from './ports.js';
+import type { GatewayClient } from './gateway-client.js';
+import type { EdgeConfig } from './options.js';
+import type { EdgeContext, RepresentationCache } from './ports.js';
 import { SingleFlight } from './single-flight.js';
 import { compositeKey } from './web/cache-key.js';
 import {
@@ -29,38 +29,42 @@ export class OperatorDirectoryStore {
 
   constructor(private readonly deps: OperatorDirectoryStoreDeps) {}
 
+  peek(version: string, context: EdgeContext): OperatorDirectory | undefined {
+    // Constraint: never waits; a due directory loads in the background.
+    if (this.isDue(version)) {
+      const loading = this.loadOnce(version);
+
+      context.waitUntil?.(loading);
+    }
+
+    return this.stored?.version === version ? this.stored.directory : undefined;
+  }
+
   async read(
     version: string,
     context: EdgeContext,
   ): Promise<OperatorDirectory | undefined> {
-    // Constraint: only a published version is fetched; `none` or anything else keeps the declared classification.
-    const isUnpublished = !OPERATOR_DIRECTORY.version.test(version);
-
-    if (isUnpublished) {
-      return undefined;
-    }
-
+    // Constraint: a cold directory delays a request by manifestWaitMs at most; meanwhile it stays declared.
     if (this.isDue(version)) {
-      await this.waitForLoad(version, context);
+      await waitAtMost(this.loadOnce(version), this.deps.config.manifestWaitMs);
     }
 
-    return this.stored?.version === version ? this.stored.directory : undefined;
+    return this.peek(version, context);
   }
 
   private isDue(version: string): boolean {
     const isExpired =
       (this.stored?.expiresAt ?? 0) <= this.deps.config.clock.now();
 
-    return this.stored?.version !== version || isExpired;
+    // Constraint: only a published version is fetched; `none` or anything else keeps the declared classification.
+    return (
+      OPERATOR_DIRECTORY.version.test(version) &&
+      (this.stored?.version !== version || isExpired)
+    );
   }
 
-  private waitForLoad(version: string, context: EdgeContext): Promise<unknown> {
-    const loading = this.loading.run(() => this.load(version));
-
-    context.waitUntil?.(loading);
-
-    // Constraint: a cold directory delays a request by manifestWaitMs at most; meanwhile it stays declared.
-    return waitAtMost(loading, this.deps.config.manifestWaitMs);
+  private loadOnce(version: string): Promise<void> {
+    return this.loading.run(() => this.load(version));
   }
 
   private async load(version: string): Promise<void> {

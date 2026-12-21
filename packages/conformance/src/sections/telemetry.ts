@@ -25,16 +25,14 @@ import {
   telemetryVisits,
 } from '../visitor-requests.js';
 import { telemetryBatchOf, type TelemetryBatch } from '../wire-shapes.js';
+import { describeAgentClassification } from './agent-classification.js';
 import { type ConformanceSuite } from './suite.js';
 
 const POLL = { timeout: SLOW_TEST_TIMEOUT_MS, interval: 250 };
 
-export function describeTelemetry({
-  gateway,
-  gatewayServer,
-  adapter,
-  checks,
-}: ConformanceSuite): void {
+export function describeTelemetry(suite: ConformanceSuite): void {
+  const { gateway, gatewayServer, adapter, checks } = suite;
+
   const batches = (): TelemetryBatch[] =>
     gatewayServer.callsTo(GATEWAY_PATH.telemetry).map(telemetryBatchOf);
 
@@ -153,4 +151,6 @@ export function describeTelemetry({
       SLOW_TEST_TIMEOUT_MS * 2,
     );
   });
+
+  describeAgentClassification(suite);
 }

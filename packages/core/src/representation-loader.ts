@@ -1,9 +1,9 @@
 import { type EdgeManifest, GATEWAY_PATH, HEADER } from './contract.js';
 import { GatewayAccess } from './enums/gateway-access.enum.js';
 import { RepresentationFormat } from './enums/representation-format.enum.js';
-import { type GatewayClient } from './gateway-client.js';
-import { type EdgeConfig } from './options.js';
-import { type EdgeContext, type RepresentationCache } from './ports.js';
+import type { GatewayClient } from './gateway-client.js';
+import type { EdgeConfig } from './options.js';
+import type { EdgeContext, RepresentationCache } from './ports.js';
 import { cacheKeyOf } from './web/cache-key.js';
 
 export interface RepresentationLoaderDeps {

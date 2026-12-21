@@ -8,8 +8,8 @@ import { type EdgeDecision, passThrough } from './decision.js';
 import { DecisionKind } from './enums/decision-kind.enum.js';
 import { GatewayAccess } from './enums/gateway-access.enum.js';
 import { PassThroughReason } from './enums/pass-through-reason.enum.js';
-import { type GatewayClient } from './gateway-client.js';
-import { type EdgeConfig } from './options.js';
+import type { GatewayClient } from './gateway-client.js';
+import type { EdgeConfig } from './options.js';
 
 export interface ProbeResponderDeps {
   config: EdgeConfig;

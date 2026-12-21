@@ -1,8 +1,8 @@
 import { type EdgeManifest, HEADER } from './contract.js';
 import { AgentLevel } from './enums/agent-level.enum.js';
-import { type OperatorDirectoryStore } from './operator-directory-store.js';
-import { type EdgeConfig } from './options.js';
-import { type EdgeContext } from './ports.js';
+import type { OperatorDirectoryStore } from './operator-directory-store.js';
+import type { EdgeConfig } from './options.js';
+import type { EdgeContext } from './ports.js';
 import {
   type AgentClassification,
   classifyAgent,
@@ -10,7 +10,7 @@ import {
 } from './web/classify-agent.js';
 import { isValidEd25519 } from './web/ed25519.js';
 import { type IpAddress, ipAddressOf } from './web/ip-range.js';
-import { type OperatorDirectory } from './web/operator-directory.js';
+import type { OperatorDirectory } from './web/operator-directory.js';
 import {
   rangedAgentOf,
   signerOf,
@@ -43,7 +43,12 @@ export class AgentClassifier {
     request: Request,
     { manifest, context }: ClassificationTarget,
   ): Promise<AgentClassification> {
-    const declared = classifyAgent(request.headers);
+    const version = manifest.operatorDirectoryVersion;
+
+    const declared = classifyAgent(
+      request.headers,
+      this.deps.directories.peek(version, context),
+    );
 
     // Constraint: the visitor IP is parsed here and never leaves the classifier; a malformed one matches no range.
     const address =
@@ -63,16 +68,12 @@ export class AgentClassifier {
     }
 
     // Constraint: any directory failure keeps the declared classification; classification never fails a request.
-    const directory = await this.deps.directories.read(
-      manifest.operatorDirectoryVersion,
-      context,
-    );
+    const directory = await this.deps.directories.read(version, context);
 
-    if (directory === undefined) {
-      return declared;
-    }
-
-    return (await this.verifiedOf(request, { directory, address })) ?? declared;
+    return directory === undefined
+      ? declared
+      : ((await this.verifiedOf(request, { directory, address })) ??
+          classifyAgent(request.headers, directory));
   }
 
   private async verifiedOf(

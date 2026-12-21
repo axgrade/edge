@@ -47,19 +47,29 @@ function prefers_markdown( string $accept ): bool {
 }
 
 /**
- * Agent class and level declared by the User-Agent.
+ * Agent class, level, operator and agent declared by the User-Agent.
  *
- * @param string $user_agent User-Agent header.
- * @return array{0:Agent_Class,1:Agent_Level}
+ * @param string                                                                   $user_agent User-Agent header.
+ * @param list<array{operator:string,agent:string,class:string,patterns:string[]}> $agents     Stored directory agents.
+ * @return array{0:Agent_Class,1:Agent_Level,2:?string,3:?string}
  */
-function classify_agent( string $user_agent ): array {
+function classify_agent( string $user_agent, array $agents ): array {
 	$lowered = strtolower( $user_agent );
 
-	foreach ( Contract::DECLARED_AGENT_TOKENS as $token => $agent_class ) {
-		if ( str_contains( $lowered, $token ) ) {
-			return array( $agent_class, Agent_Level::Declared );
+	// Order: the directory names the operator and agent; without it, the built-in tokens still give the class.
+	foreach ( $agents as $agent ) {
+		foreach ( $agent['patterns'] as $pattern ) {
+			if ( str_contains( $lowered, $pattern ) ) {
+				return array( Agent_Class::from( $agent['class'] ), Agent_Level::Declared, $agent['operator'], $agent['agent'] );
+			}
 		}
 	}
 
-	return array( Agent_Class::Other, Agent_Level::None );
+	foreach ( Contract::DECLARED_AGENT_TOKENS as $token => $agent_class ) {
+		if ( str_contains( $lowered, $token ) ) {
+			return array( $agent_class, Agent_Level::Declared, null, null );
+		}
+	}
+
+	return array( Agent_Class::Other, Agent_Level::None, null, null );
 }

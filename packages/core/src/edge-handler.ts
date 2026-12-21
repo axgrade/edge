@@ -1,4 +1,4 @@
-import { type AgentClassifier } from './agent-classifier.js';
+import type { AgentClassifier } from './agent-classifier.js';
 import { ANSWERED_METHODS, ROOT_PATH } from './contract.js';
 import {
   alternateFor,
@@ -6,19 +6,19 @@ import {
   passThrough,
   responseFor,
 } from './decision.js';
-import {
-  type DiscoveryResponder,
-  type DiscoveryTarget,
+import type {
+  DiscoveryResponder,
+  DiscoveryTarget,
 } from './discovery-responder.js';
 import { DecisionKind } from './enums/decision-kind.enum.js';
 import { PassThroughReason } from './enums/pass-through-reason.enum.js';
 import { RepresentationFormat } from './enums/representation-format.enum.js';
-import { type ManifestStore } from './manifest-store.js';
-import { type MarkdownResponder } from './markdown-responder.js';
-import { type McpProxy } from './mcp-proxy.js';
-import { type EdgeContext } from './ports.js';
-import { type ProbeResponder } from './probe-responder.js';
-import { type VisitTelemetry } from './visit-telemetry.js';
+import type { ManifestStore } from './manifest-store.js';
+import type { MarkdownResponder } from './markdown-responder.js';
+import type { McpProxy } from './mcp-proxy.js';
+import type { EdgeContext } from './ports.js';
+import type { ProbeResponder } from './probe-responder.js';
+import type { VisitTelemetry } from './visit-telemetry.js';
 import { isMcpRequest } from './web/mcp-relay.js';
 import { negotiate } from './web/negotiate.js';
 import { homeLinksOf } from './web/responses.js';
