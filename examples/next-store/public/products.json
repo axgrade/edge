@@ -73,6 +73,54 @@
       },
       "inStock": true,
       "url": "/products/basecamp-tent-2p"
+    },
+    {
+      "slug": "trailhead-rain-shell",
+      "name": "Trailhead Rain Shell",
+      "description": "A packable 2.5-layer jacket with pit zips and a helmet-compatible hood.",
+      "category": "apparel",
+      "price": {
+        "amount": 149.0,
+        "currency": "USD"
+      },
+      "inStock": true,
+      "url": "/products/trailhead-rain-shell"
+    },
+    {
+      "slug": "ember-camp-stove",
+      "name": "Ember Camp Stove",
+      "description": "A 90 g canister stove that boils a litre in about three minutes.",
+      "category": "gear",
+      "price": {
+        "amount": 59.0,
+        "currency": "USD"
+      },
+      "inStock": true,
+      "url": "/products/ember-camp-stove"
+    },
+    {
+      "slug": "drift-sleeping-pad",
+      "name": "Drift Sleeping Pad",
+      "description": "An insulated air pad, R-value 4.2, that packs to the size of a water bottle.",
+      "category": "shelter",
+      "price": {
+        "amount": 119.0,
+        "currency": "USD"
+      },
+      "inStock": false,
+      "url": "/products/drift-sleeping-pad"
+    },
+    {
+      "slug": "granite-daypack-18",
+      "name": "Granite Daypack 18",
+      "description": "An 18 L daypack with a padded laptop sleeve and a rain cover.",
+      "category": "bags",
+      "price": {
+        "amount": 69.0,
+        "currency": "USD"
+      },
+      "inStock": true,
+      "url": "/products/granite-daypack-18"
     }
   ]
 }
