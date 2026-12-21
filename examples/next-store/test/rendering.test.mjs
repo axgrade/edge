@@ -44,9 +44,27 @@ const get = async (path) => {
 // The served document as it arrives, framework payload scripts included.
 const rawHtml = async (path) => (await get(path)).text();
 
-// What a crawler that does not run JavaScript sees: the markup with every script removed.
-const visibleHtml = async (path) =>
-  (await rawHtml(path)).replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
+// What a crawler that does not run JavaScript sees: the markup outside every <script> element, in any case.
+// A plain scan, not a sanitizer: the HTML is the store's own, and anything after an unclosed script is left out.
+const outsideScripts = (html) => {
+  const lower = html.toLowerCase();
+  const parts = [];
+  let cursor = 0;
+
+  for (;;) {
+    const open = lower.indexOf('<script', cursor);
+
+    if (open === -1) return [...parts, html.slice(cursor)].join('');
+    parts.push(html.slice(cursor, open));
+    const closeTag = lower.indexOf('</script', open);
+    const closeEnd = closeTag === -1 ? -1 : lower.indexOf('>', closeTag);
+
+    if (closeEnd === -1) return parts.join('');
+    cursor = closeEnd + 1;
+  }
+};
+
+const visibleHtml = async (path) => outsideScripts(await rawHtml(path));
 
 before(async () => {
   const port = await freePort();
@@ -127,7 +145,7 @@ describe('/gift-guide: data only in the React Server Components payload', () => 
     const note =
       'For the friend who swears coffee tastes better at the trailhead.';
     const raw = await rawHtml('/gift-guide');
-    const visible = raw.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
+    const visible = outsideScripts(raw);
 
     assert.doesNotMatch(visible, /Ember Camp Stove|swears coffee/);
     assert.ok(raw.includes('self.__next_f.push'));
@@ -203,10 +221,7 @@ describe("/sitemap.xml: the store's own sitemap", () => {
       '/deals',
       '/gift-guide',
     ]) {
-      assert.match(
-        xml,
-        new RegExp(`<loc>[^<]*${path.replace('?', '\\?')}</loc>`),
-      );
+      assert.match(xml, new RegExp(`<loc>[^<]*${path}</loc>`));
     }
   });
 });
