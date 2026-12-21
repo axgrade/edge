@@ -19,7 +19,7 @@ env:
 jobs:
   verify:
     name: CI / verify
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -56,7 +56,7 @@ jobs:
 
   test:
     name: CI / test (Node ${{ matrix.node }})
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -86,8 +86,8 @@ jobs:
 
   wordpress:
     name: CI / wordpress plugin
-    # Constraint: the PHP conformance run (the 500-event telemetry batch over HTTP) times out on 2 vCPU.
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    # Constraint: the PHP conformance run (the 500-event telemetry batch over HTTP) times out on 2 vCPU; ubuntu-24.04 has 4 on a public repository.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -120,7 +120,7 @@ jobs:
 
   runtime-conformance:
     name: CI / runtime conformance (${{ matrix.host }})
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -146,7 +146,7 @@ jobs:
 
   audit:
     name: CI / dependency audit
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read

@@ -18,7 +18,7 @@ jobs:
     name: CodeQL / analyze (${{ matrix.language }})
     # Constraint: code scanning on a private repository needs GitHub Advanced Security; it runs once the repository is public.
     if: ${{ !github.event.repository.private }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read
