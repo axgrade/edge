@@ -14,9 +14,22 @@ if (!source) {
   process.exit(1);
 }
 
+async function download(url) {
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    throw new Error(`${url} answered ${String(response.status)}`);
+  }
+
+  return Buffer.from(await response.arrayBuffer());
+}
+
 const schema = /^https:\/\//.test(source)
-  ? Buffer.from(await (await fetch(source)).arrayBuffer())
+  ? await download(source)
   : readFileSync(resolve(source));
+
+// Order: only a JSON document is written and pinned; a parse error stops here.
+JSON.parse(schema.toString('utf8'));
 const pinPath = join(root, 'contracts/edge-manifest.pin.json');
 const pin = JSON.parse(readFileSync(pinPath, 'utf8'));
 const sha256 = createHash('sha256').update(schema).digest('hex');
