@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { formatPrice, products } from './products';
+import { formatPrice } from './price';
+import { products } from './products';
 import { site, structuredData } from './site';
 
 export const metadata: Metadata = { alternates: { canonical: '/' } };
@@ -35,6 +36,25 @@ export default function Home() {
         <p>
           <a href="/products">See the full catalog</a>
         </p>
+      </section>
+      <section>
+        <h2>Shop</h2>
+        <ul>
+          <li>
+            <a href="/collections">Collections</a>: day hiking, camping and
+            rainy days.
+          </li>
+          <li>
+            <a href="/deals">Deals</a>: gear on sale this week.
+          </li>
+          <li>
+            <a href="/gift-guide">Gift guide</a>: our picks for the hikers in
+            your life.
+          </li>
+          <li>
+            <a href="/catalog">Browse the catalog</a> a page at a time.
+          </li>
+        </ul>
       </section>
       <section>
         <h2>Shipping and returns</h2>

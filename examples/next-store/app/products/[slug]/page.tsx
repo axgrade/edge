@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { findProduct, formatPrice, products } from '../../products';
+import { ProductExtras } from '../../_components/product-extras';
+import { formatPrice } from '../../price';
+import { findProduct, products } from '../../products';
 import { pageTitle } from '../../site';
 
 interface ProductPageProps {
@@ -39,6 +41,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         {product.inStock ? ' · In stock' : ' · Out of stock'}
       </p>
       <p>Category: {product.category}</p>
+      <ProductExtras slug={product.slug} />
     </article>
   );
 }
