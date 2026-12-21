@@ -1,6 +1,10 @@
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { prefersMarkdown } from '../src/web/accept.js';
 import { type RequestPath, requestPathOf } from '../src/web/request-path.js';
+
+// Constraint: enough slashes that a backtracking trailing-slash regex outlasts the test timeout.
+const MANY_SLASHES = '/'.repeat(100_000);
 
 describe('prefersMarkdown', () => {
   it.each([
@@ -30,6 +34,8 @@ describe('requestPathOf', () => {
   it.each([
     ['/docs/a', { htmlPath: '/docs/a', isMarkdownTwin: false }],
     ['/docs/a/', { htmlPath: '/docs/a', isMarkdownTwin: false }],
+    ['/docs/a///', { htmlPath: '/docs/a', isMarkdownTwin: false }],
+    ['///', { htmlPath: '/', isMarkdownTwin: false }],
     ['/docs/a.md', { htmlPath: '/docs/a', isMarkdownTwin: true }],
     ['/index.md', { htmlPath: '/', isMarkdownTwin: true }],
     ['/', { htmlPath: '/', isMarkdownTwin: false }],
@@ -38,5 +44,29 @@ describe('requestPathOf', () => {
     expect(requestPathOf(new URL(`https://shop.example${path}`))).toEqual(
       expected,
     );
+  });
+
+  it('maps any URL path to an HTML path that starts with / and has no trailing slash', () => {
+    fc.assert(
+      fc.property(fc.webPath(), (path) => {
+        const { htmlPath } = requestPathOf(
+          new URL(`https://shop.example${path}`),
+        );
+
+        expect(htmlPath.startsWith('/')).toBe(true);
+        expect(htmlPath === '/' || !htmlPath.endsWith('/')).toBe(true);
+      }),
+    );
+  });
+
+  it('maps a path of many inner slashes in linear time', () => {
+    const path = `${MANY_SLASHES}docs`;
+
+    const requestPath = requestPathOf(new URL(`https://shop.example${path}`));
+
+    expect(requestPath).toEqual({
+      htmlPath: path,
+      isMarkdownTwin: false,
+    } satisfies RequestPath);
   });
 });

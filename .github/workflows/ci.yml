@@ -35,8 +35,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-      - name: Install pinned package manager
-        run: npm install --global pnpm@10.20.0
+      # Constraint: installs the packageManager version from package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Verify changed files
@@ -72,8 +72,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-      - name: Install pinned package manager
-        run: npm install --global pnpm@10.20.0
+      # Constraint: installs the packageManager version from package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Build packages
@@ -108,8 +108,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-      - name: Install pinned package manager
-        run: npm install --global pnpm@10.20.0
+      # Constraint: installs the packageManager version from package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Install Node dependencies
         working-directory: .
         run: pnpm install --frozen-lockfile --ignore-scripts
@@ -136,8 +136,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-      - name: Install pinned package manager
-        run: npm install --global pnpm@10.20.0
+      # Constraint: installs the packageManager version from package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: HTTP conformance
@@ -157,7 +157,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-      - name: Install pinned package manager
-        run: npm install --global pnpm@10.20.0
+      # Constraint: installs the packageManager version from package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Audit production dependencies
         run: pnpm audit --prod --audit-level=moderate

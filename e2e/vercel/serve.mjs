@@ -180,8 +180,9 @@ function serveOrigin(incoming, outgoing, { headers, body, continued }) {
   ];
 
   // Constraint: the deployment answers as it is, redirects included, streamed byte for byte.
+  // Constraint: the request target is origin-form (/path?query); the constant ORIGIN/ prefix pins the host.
   originRequest(
-    `${ORIGIN}${incoming.url}`,
+    `${ORIGIN}/${incoming.url.slice(1)}`,
     { method: incoming.method, headers: forwarded.flat() },
     (origin) => {
       const own = new Set(

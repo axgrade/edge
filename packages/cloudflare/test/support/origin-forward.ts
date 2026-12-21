@@ -4,7 +4,7 @@ export async function forwardToOrigin(
   request: Request,
   originUrl: string,
 ): Promise<Response> {
-  if (!request.url.startsWith(SITE_URL)) {
+  if (new URL(request.url).origin !== SITE_URL) {
     return fetch(request);
   }
 

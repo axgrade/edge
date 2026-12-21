@@ -6,7 +6,8 @@ import { Readable } from 'node:stream';
 const BODYLESS = ['GET', 'HEAD'];
 
 export async function getServerSideProps({ req, res }) {
-  const answer = await fetch(new URL(req.url, process.env.ORIGIN_URL), {
+  // Constraint: the request target is origin-form (/path?query); the ORIGIN_URL/ prefix pins the host.
+  const answer = await fetch(`${process.env.ORIGIN_URL}/${req.url.slice(1)}`, {
     method: req.method,
     headers: Object.entries(req.headers).flatMap(([name, values]) =>
       [values].flat().map((value) => [name, value]),

@@ -35,8 +35,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           registry-url: 'https://registry.npmjs.org'
-      - name: Install pinned package manager
-        run: npm install --global pnpm@10.20.0
+      # Constraint: installs the packageManager version from package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Write changesets from commits
@@ -57,6 +57,7 @@ jobs:
           publish-script: pnpm release
           commit-message: 'chore(release): version packages'
           pr-title: 'chore(release): version packages'
+          # Constraint: changesets/action v2 takes a custom token only through this input and rejects a different GITHUB_TOKEN env.
+          github-token: ${{ steps.app-token.outputs.token }}
         env:
-          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
           NPM_CONFIG_PROVENANCE: 'true'

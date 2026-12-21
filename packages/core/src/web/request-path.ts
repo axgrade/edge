@@ -10,13 +10,17 @@ export interface RequestPath {
   isMarkdownTwin: boolean;
 }
 
-const TRAILING_SLASHES = /\/+$/;
 const ADJACENT = '';
 
 export function withoutTrailingSlashes(path: string): string {
-  const trailing = TRAILING_SLASHES.exec(path)?.[0].length ?? 0;
+  // Constraint: a scan from the end, not /\/+$/, which backtracks quadratically on a path of many inner slashes.
+  let end = path.length;
 
-  return path.slice(0, path.length - trailing);
+  while (path[end - 1] === PATH_SEPARATOR) {
+    end -= 1;
+  }
+
+  return path.slice(0, end);
 }
 
 export function requestPathOf(url: URL): RequestPath {
