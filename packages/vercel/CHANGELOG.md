@@ -1,5 +1,18 @@
 # @axgrade/edge-vercel
 
+## 0.1.1
+
+### Patch Changes
+
+- check the origin on every root discovery file the gateway lists
+  
+  The Next, Vercel, Node and Netlify hosts each kept their own list of
+  discovery paths (/llms.txt, /agents.md), so /openapi.json and the new
+  root files reached the site's own 404 and were never served. The list
+  now lives in the core, equal to the backend's discovery file formats.
+- Updated dependencies
+  - @axgrade/edge-core@0.1.1
+
 ## 0.1.0
 
 ### Minor Changes

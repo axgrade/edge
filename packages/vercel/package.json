@@ -1,6 +1,6 @@
 {
   "name": "@axgrade/edge-vercel",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Vercel Routing Middleware host of the AxGrade edge core for static sites and SPAs.",
   "license": "Apache-2.0",
   "type": "module",
