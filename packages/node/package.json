@@ -1,6 +1,6 @@
 {
   "name": "@axgrade/edge-node",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Node middleware host of the AxGrade edge core for Express, Fastify and Koa.",
   "license": "Apache-2.0",
   "type": "module",
