@@ -25,8 +25,9 @@ const options = { gatewayUrl: GATEWAY, key: KEY };
 
 // The site's own answer: relays what the origin sent, redirects included, as a reverse proxy to the origin does.
 function origin(incoming, native) {
+  // Constraint: the request target is origin-form (/path?query); the constant ORIGIN/ prefix pins the host.
   const upstream = request(
-    new URL(String(incoming.url), ORIGIN),
+    `${ORIGIN}/${String(incoming.url).slice(1)}`,
     { method: incoming.method, headers: incoming.headers },
     (answer) => {
       for (const [name, header] of Object.entries(answer.headers)) {
