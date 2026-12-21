@@ -1,10 +1,6 @@
 // The catalog the pages render; public/products.json carries the same items for a JSON source.
 import catalog from '../public/products.json';
-
-export interface Price {
-  amount: number;
-  currency: string;
-}
+import type { Price } from './price';
 
 export interface Product {
   slug: string;
@@ -20,10 +16,4 @@ export const products: Product[] = catalog.products;
 
 export function findProduct(slug: string): Product | undefined {
   return products.find((product) => product.slug === slug);
-}
-
-export function formatPrice({ amount, currency }: Price): string {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(
-    amount,
-  );
 }

@@ -5,6 +5,9 @@
   "description": "A fictional store on Next.js with @axgrade/edge-next, deployable to Vercel straight from this workspace to rehearse activation end to end. Never published.",
   "license": "Apache-2.0",
   "type": "module",
+  "scripts": {
+    "test": "next build && node --test"
+  },
   "dependencies": {
     "@axgrade/edge-next": "workspace:^",
     "next": "15.5.29",

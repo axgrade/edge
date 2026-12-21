@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { formatPrice, products } from '../products';
+import { formatPrice } from '../price';
+import { products } from '../products';
 import { pageTitle } from '../site';
 
 export const metadata: Metadata = {

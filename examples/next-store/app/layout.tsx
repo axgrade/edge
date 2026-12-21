@@ -35,6 +35,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           >
             <a href="/">{site.name}</a>
             <a href="/products">Products</a>
+            <a href="/collections">Collections</a>
+            <a href="/deals">Deals</a>
+            <a href="/gift-guide">Gift guide</a>
             <a href="/about">About</a>
           </nav>
         </header>
