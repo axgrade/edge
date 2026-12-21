@@ -51,7 +51,7 @@ Find the closest existing implementation first (`rg -l`), read it and copy its s
 | Whole-repo lint / typecheck / build | `pnpm lint` · `pnpm typecheck` · `pnpm build` |
 | Lint guardrail fixtures | `pnpm guardrails:test` |
 | Package and contract policies | `pnpm check:packages` · `pnpm check:contract` |
-| Record a release note for a package change | `pnpm changeset` |
+| Release note for a package change | none: CI writes it from `feat`/`fix` commits (`.agents/references/release.md`) |
 | Pull and pin the backend's manifest schema (human) | `pnpm contract:pull <path-or-url>` |
 
 ## Working style
@@ -62,4 +62,4 @@ Find the closest existing implementation first (`rg -l`), read it and copy its s
 - Keep context small, since every tool call rereads it: read file ranges rather than whole large files, `rg -l` before `rg -n`, pipe long command output through `| tail -20`, and never paste logs or diffs into replies.
 - Never ask permission for work already requested: decide, act, and log uncertain decisions in the progress note or the Linear issue (team AXG).
 - Ask before destructive or external actions: `git push`, `reset --hard`, `clean`, publishing, deleting data. Don't commit unless asked. Never publish from a workstation: releases go through CI with provenance.
-- Done = behaviour implemented, tests and conformance cases written (CI runs them), a changeset for every published package touched, `pnpm verify` green, and a review pass (reread each new file next to the sibling you mirrored). Reply briefly: what changed, how it was verified, what was not.
+- Done = behaviour implemented, tests and conformance cases written (CI runs them), a `feat`/`fix` commit message written for customers for every published package touched, `pnpm verify` green, and a review pass (reread each new file next to the sibling you mirrored). Reply briefly: what changed, how it was verified, what was not.

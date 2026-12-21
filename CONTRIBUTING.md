@@ -7,7 +7,7 @@ Thanks for helping. This code runs in front of other people's websites, so the b
 1. Open an issue first for anything beyond a small fix, describing the runtime and the behaviour.
 2. Branch from `main`. Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat(core): ...`, `fix(node): ...`); a commit hook checks the message.
 3. Write the test first for a bug fix; every behaviour change comes with tests (`.agents/references/testing.md`).
-4. Run `pnpm changeset` when a published package changes, describing what users see.
+4. When a published package changes, use `feat` or `fix` (`!` when breaking) and describe what users see in the commit message; CI turns it into the release note.
 5. Run `pnpm verify` and open a pull request.
 
 ## Conventions

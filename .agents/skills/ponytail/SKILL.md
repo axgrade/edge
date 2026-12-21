@@ -5,11 +5,11 @@ description: Use on every implementation, fix, refactor or review in this repo t
 
 # Ponytail (adapted for the edge repository)
 
-Adapted from Ponytail (MIT, github.com/DietrichGebert/ponytail). Be lazy about the solution, never about the change: finish everything the task needs (exports, hosts affected, tests, conformance cases, changeset, docs), and nothing it doesn't.
+Adapted from Ponytail (MIT, github.com/DietrichGebert/ponytail). Be lazy about the solution, never about the change: finish everything the task needs (exports, hosts affected, tests, conformance cases, a `feat`/`fix` commit message, docs), and nothing it doesn't.
 
 ## Before writing
 
-List what the change must reach: callers (`rg -n "<symbol>"`), the package entry `src/index.ts`, every host that wraps the changed core behaviour, tests, the changeset. That is scope. Anything else is not.
+List what the change must reach: callers (`rg -n "<symbol>"`), the package entry `src/index.ts`, every host that wraps the changed core behaviour, tests, the `feat`/`fix` commit message. That is scope. Anything else is not.
 
 ## Take the first option that fully works
 
@@ -27,7 +27,7 @@ List what the change must reach: callers (`rg -n "<symbol>"`), the package entry
 
 ## Never cut (simplicity is not an excuse)
 
-Origin fallback on every failure, byte-for-byte pass-through, no visitor data to the gateway or telemetry, cache keys with tenant and generation, tests for new behaviour, the changeset for a published package.
+Origin fallback on every failure, byte-for-byte pass-through, no visitor data to the gateway or telemetry, cache keys with tenant and generation, tests for new behaviour, a `feat`/`fix` commit message for a published package.
 
 ## Finish
 
