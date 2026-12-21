@@ -42,7 +42,7 @@ final class HomeTest extends Edge_Test_Case {
 		return new Edge_Request( 'GET', self::HOST, '/', $accept, self::VISITOR_AGENT );
 	}
 
-	public function test_answers_markdown_from_index_md_with_vary_accept(): void {
+	public function test_answers_markdown_from_index_md_private_and_varying_on_accept(): void {
 		$decision = $this->send( self::home( 'text/markdown' ) );
 
 		$this->assertSame( Decision_Kind::File, $decision->kind );
@@ -53,6 +53,7 @@ final class HomeTest extends Edge_Test_Case {
 		$this->assertSame( Fake_Gateway::file_of( self::INDEX_URL ), $served->response->body );
 		$this->assertSame( 'text/markdown; charset=utf-8', $served->response->headers['Content-Type'] );
 		$this->assertSame( 'Accept', $served->response->headers['Vary'] );
+		$this->assertSame( 'private, max-age=300', $served->response->headers['Cache-Control'] );
 	}
 
 	public function test_keeps_the_html_home_for_a_browser_and_links_only_the_served_files(): void {

@@ -48,8 +48,11 @@ final class Discovery_Responder {
 			Contract::HEADER_CSP          => Contract::DISCOVERY_CSP,
 		);
 
+		// Constraint: like any markdown, the home's stays out of shared caches and varies on Accept; it replaces
+		// WordPress's own Cache-Control (no-cache), and the response is already excluded from page caches.
 		if ( $is_home ) {
-			$headers[ Contract::HEADER_VARY ] = Contract::VARY_VALUE;
+			$headers[ Contract::HEADER_CACHE_CONTROL ] = Contract::MARKDOWN_CACHE_CONTROL;
+			$headers[ Contract::HEADER_VARY ]          = Contract::VARY_VALUE;
 		}
 
 		$response = new Edge_Response(
