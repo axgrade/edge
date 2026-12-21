@@ -181,7 +181,7 @@ final class Fake_Gateway {
 			str_starts_with( $route, '/v1/edge/representations/' ) => $this->owned_reply( substr( $route, strlen( '/v1/edge/representations/' ) ) ),
 			str_starts_with( $route, '/v1/edge/probe/' ) => self::reply( 200, 'probe received' ),
 			'/v1/edge/agent-visits' === $route => self::reply( 202, json_encode( $this->receipt ) ),
-			'/v1/edge/mcp-origin' === $route => self::reply( 204, '' ),
+			'/v1/edge/mcp-origin' === $route, '/v1/edge/discovery-origin' === $route => self::reply( 204, '' ),
 			self::MCP_ROUTE === $route => self::reply(
 				200,
 				self::MCP_EVENT,

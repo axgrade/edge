@@ -76,12 +76,13 @@ final class Contract {
 	const SITEMAP_MARKUP      = '#<[?!]#';
 
 	// Constraint: one route per resource; the edge key identifies the installation.
-	const GATEWAY_MANIFEST        = '/v1/edge/manifest';
-	const GATEWAY_REPRESENTATIONS = '/v1/edge/representations/';
-	const GATEWAY_PROBE           = '/v1/edge/probe/';
-	const GATEWAY_AGENT_VISITS    = '/v1/edge/agent-visits';
-	const GATEWAY_MCP_ORIGIN      = '/v1/edge/mcp-origin';
-	const GATEWAY_DIRECTORY       = '/v1/edge/operator-directory/';
+	const GATEWAY_MANIFEST         = '/v1/edge/manifest';
+	const GATEWAY_REPRESENTATIONS  = '/v1/edge/representations/';
+	const GATEWAY_PROBE            = '/v1/edge/probe/';
+	const GATEWAY_AGENT_VISITS     = '/v1/edge/agent-visits';
+	const GATEWAY_MCP_ORIGIN       = '/v1/edge/mcp-origin';
+	const GATEWAY_DISCOVERY_ORIGIN = '/v1/edge/discovery-origin';
+	const GATEWAY_DIRECTORY        = '/v1/edge/operator-directory/';
 
 	// Constraint: the backend's operator directory (get-edge-operator-directory, ADR-263); a version is a decimal integer.
 	const DIRECTORY_VERSION = '#\A[1-9]\d{0,9}\z#';
