@@ -1,4 +1,10 @@
-import { HEADER, markdownTwinOf, MEDIA_TYPE } from './contract.js';
+import {
+  HEADER,
+  markdownTwinOf,
+  MEDIA_TYPE,
+  OFF_SITEMAP_XML_PATH,
+  SITEMAP_PATH,
+} from './contract.js';
 import {
   HASH_APPROVED_PATH,
   MISSING_DISCOVERY_PATHS,
@@ -24,7 +30,9 @@ const STATUS_BY_PATH = new Map<string, number>([
   [ORIGIN_PATH.serverError, 500],
   [markdownTwinOf(PAGE.twin), 404],
   [markdownTwinOf(HASH_APPROVED_PATH), 404],
-  ...MISSING_DISCOVERY_PATHS.map((path): [string, number] => [path, 404]),
+  ...[...MISSING_DISCOVERY_PATHS, SITEMAP_PATH, OFF_SITEMAP_XML_PATH].map(
+    (path): [string, number] => [path, 404],
+  ),
 ]);
 
 const EXTRA_HEADERS_BY_PATH = new Map<string, Record<string, string>>([

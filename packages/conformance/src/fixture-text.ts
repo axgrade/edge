@@ -3,7 +3,10 @@ import {
   DISCOVERY_FILE,
   GATEWAY_PATH,
   MEDIA_TYPE,
+  OFF_SITEMAP_XML_PATH,
+  SITEMAP_PATH,
   UCP_PATH,
+  XML_UTF8,
 } from './contract.js';
 import {
   APPROVED_PREFIX,
@@ -16,6 +19,7 @@ import {
   OPERATOR_DIRECTORY_VERSION,
   QUOTA,
   sha256Hex,
+  SITE_URL,
 } from './defaults.js';
 import {
   type EdgeManifest,
@@ -35,6 +39,16 @@ export function discoveryFileBody(fileName: string): string {
   return `${fileName} of ${BUSINESS_SLUG}\n`;
 }
 
+const SITEMAP_ROOT =
+  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
+
+export const SITEMAP_ROUTE = `${GATEWAY_PATH.agentSurface}${BUSINESS_SLUG}${SITEMAP_PATH}`;
+
+export const SITEMAP_BODY = `<?xml version="1.0" encoding="UTF-8"?>\n${SITEMAP_ROOT}<url><loc>${SITE_URL}/</loc></url></urlset>\n`;
+
+// Constraint: an XSLT stylesheet would run script on the customer's origin, so this body is never served.
+export const UNSAFE_SITEMAP_BODY = `<?xml version="1.0"?><?xml-stylesheet type="text/xsl" href="/x.xsl"?>${SITEMAP_ROOT}</urlset>`;
+
 export function publicFiles(): PublicFile[] {
   return [
     ...Object.values(DISCOVERY_FILE).map(({ fileName, path, contentType }) => ({
@@ -42,6 +56,12 @@ export function publicFiles(): PublicFile[] {
       route: `${GATEWAY_PATH.agentSurface}${BUSINESS_SLUG}/${fileName}`,
       contentType,
       body: discoveryFileBody(fileName),
+    })),
+    ...[SITEMAP_PATH, OFF_SITEMAP_XML_PATH].map((path) => ({
+      path,
+      route: SITEMAP_ROUTE,
+      contentType: XML_UTF8,
+      body: SITEMAP_BODY,
     })),
     {
       path: UCP_PATH,

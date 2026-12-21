@@ -25,7 +25,11 @@ use function AxGrade\Edge\discovery_url_of;
 
 final class DiscoveryTest extends Edge_Test_Case {
 
-	const LLMS_URL = Fake_Gateway::FILES_URL . '/shop/llms.txt';
+	const LLMS_URL          = Fake_Gateway::FILES_URL . '/shop/llms.txt';
+	const SITEMAP_URL       = Fake_Gateway::FILES_URL . '/shop/sitemap.xml';
+	const XML               = 'application/xml; charset=utf-8';
+	const SITEMAP_NAMESPACE = 'http://www.sitemaps.org/schemas/sitemap/0.9';
+	const URLSET            = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="' . self::SITEMAP_NAMESPACE . '"><url><loc>https://shop.example.test/</loc></url></urlset>' . "\n";
 
 	private static function llms_txt(): Discovery_File {
 		return new Discovery_File( '/llms.txt', self::LLMS_URL, 'text/plain; charset=utf-8' );
@@ -57,8 +61,9 @@ final class DiscoveryTest extends Edge_Test_Case {
 		$this->assertSame( Fake_Gateway::file_of( self::LLMS_URL ), $decision->response->body );
 		$this->assertSame(
 			array(
-				'Content-Type'           => 'text/plain; charset=utf-8',
-				'X-Content-Type-Options' => 'nosniff',
+				'Content-Type'            => 'text/plain; charset=utf-8',
+				'X-Content-Type-Options'  => 'nosniff',
+				'Content-Security-Policy' => "default-src 'none'; sandbox",
 			),
 			$decision->response->headers
 		);
@@ -160,9 +165,10 @@ final class DiscoveryTest extends Edge_Test_Case {
 		$this->assertSame( 'HTTP/1.1 200 OK', \WP_Fake::$status_line );
 		$this->assertSame(
 			array(
-				'set-cookie'             => array( 'first=one', 'second=two' ),
-				'content-type'           => array( 'text/plain; charset=utf-8' ),
-				'x-content-type-options' => array( 'nosniff' ),
+				'set-cookie'              => array( 'first=one', 'second=two' ),
+				'content-type'            => array( 'text/plain; charset=utf-8' ),
+				'x-content-type-options'  => array( 'nosniff' ),
+				'content-security-policy' => array( "default-src 'none'; sandbox" ),
 			),
 			\WP_Fake::$headers
 		);
@@ -482,8 +488,111 @@ final class DiscoveryTest extends Edge_Test_Case {
 	}
 
 	public function test_accepts_the_api_catalog_linkset_type_exactly(): void {
-		$this->assertSame( Contract::MEDIA_API_CATALOG, discovery_type_of( Contract::MEDIA_API_CATALOG ) );
-		$this->assertNull( discovery_type_of( 'application/linkset+json' ) );
-		$this->assertNull( discovery_type_of( Contract::MEDIA_API_CATALOG . "\r\nX-Injected: 1" ) );
+		$this->assertSame( Contract::MEDIA_API_CATALOG, discovery_type_of( Contract::MEDIA_API_CATALOG, '/.well-known/api-catalog' ) );
+		$this->assertNull( discovery_type_of( 'application/linkset+json', '/.well-known/api-catalog' ) );
+		$this->assertNull( discovery_type_of( Contract::MEDIA_API_CATALOG . "\r\nX-Injected: 1", '/.well-known/api-catalog' ) );
+	}
+
+	public function test_accepts_application_xml_only_at_the_sitemap_path(): void {
+		$this->assertSame( self::XML, discovery_type_of( 'application/xml', '/sitemap.xml' ) );
+		$this->assertSame( self::XML, discovery_type_of( 'Application/XML; charset=UTF-8', '/sitemap.xml' ) );
+
+		foreach ( array( 'text/xml', 'application/xhtml+xml', 'application/xml; charset=utf-16', "application/xml\r\nX-Injected: 1" ) as $type ) {
+			$this->assertNull( discovery_type_of( $type, '/sitemap.xml' ) );
+		}
+
+		$this->assertNull( discovery_type_of( 'application/xml', '/llms.txt' ) );
+		$this->assertNull( discovery_type_of( self::XML, '/.well-known/feed.xml' ) );
+	}
+
+	public function test_serves_the_sitemap_as_xml_with_nosniff_and_a_sandboxing_csp(): void {
+		$this->gateway->serve_file( self::SITEMAP_URL, self::URLSET );
+
+		$decision = $this->discovery()->answer( self::html_request( '/sitemap.xml' ), self::sitemap(), Fake_Gateway::GENERATION );
+
+		$this->assertSame( self::URLSET, $decision->response->body );
+		$this->assertSame(
+			array(
+				'Content-Type'            => self::XML,
+				'X-Content-Type-Options'  => 'nosniff',
+				'Content-Security-Policy' => "default-src 'none'; sandbox",
+			),
+			$decision->response->headers
+		);
+	}
+
+	public function test_serves_a_sitemap_index_without_a_declaration(): void {
+		$index = "<sitemapindex xmlns='" . self::SITEMAP_NAMESPACE . "'><sitemap><loc>https://shop.example.test/a.xml</loc></sitemap></sitemapindex>";
+		$this->gateway->serve_file( self::SITEMAP_URL, $index );
+
+		$decision = $this->discovery()->answer( self::html_request( '/sitemap.xml' ), self::sitemap(), Fake_Gateway::GENERATION );
+
+		$this->assertSame( $index, $decision->response->body );
+	}
+
+	public function test_lets_the_site_own_sitemap_win(): void {
+		$this->serve_sitemap_manifest();
+		$this->route_origin_request( '/sitemap.xml' );
+		add_filter( Plugin::ORIGIN_404, static fn (): bool => true );
+
+		http_response_code( 200 );
+
+		$this->assertFalse( apply_filters( Plugin::ORIGIN_RESPONSE, false ) );
+		$this->assertSame( array(), \WP_Fake::$requests );
+	}
+
+	public function test_replaces_the_wordpress_404_with_the_sitemap(): void {
+		$this->serve_sitemap_manifest();
+		$this->gateway->serve_file( self::SITEMAP_URL, self::URLSET );
+		$this->route_origin_request( '/sitemap.xml' );
+		add_filter( Plugin::ORIGIN_404, static fn (): bool => true );
+		http_response_code( 404 );
+
+		$this->expectOutputString( self::URLSET );
+		$this->assertTrue( apply_filters( Plugin::ORIGIN_RESPONSE, false ) );
+		$this->assertSame( 200, http_response_code() );
+		$this->assertSame( array( self::XML ), \WP_Fake::$headers['content-type'] );
+		$this->assertSame( array( "default-src 'none'; sandbox" ), \WP_Fake::$headers['content-security-policy'] );
+	}
+
+	public static function unsafe_sitemaps(): array {
+		$root = '<urlset xmlns="' . self::SITEMAP_NAMESPACE . '">';
+
+		return array(
+			'xml-stylesheet'              => array( '<?xml version="1.0"?><?xml-stylesheet type="text/xsl" href="/x.xsl"?>' . $root . '</urlset>' ),
+			'stylesheet as declaration'   => array( '<?xml-stylesheet href="/x.xsl"?>' . $root . '</urlset>' ),
+			'instruction inside root'     => array( $root . '<?php echo 1 ?></urlset>' ),
+			'DOCTYPE'                     => array( '<?xml version="1.0"?><!DOCTYPE urlset>' . $root . '</urlset>' ),
+			'ENTITY'                      => array( $root . '<!ENTITY x "y"></urlset>' ),
+			'HTML root'                   => array( '<html><script>alert(1)</script></html>' ),
+			'root in another namespace'   => array( '<urlset xmlns="http://www.w3.org/1999/xhtml"></urlset>' ),
+			'namespace on a child only'   => array( '<urlset><url xmlns="' . self::SITEMAP_NAMESPACE . '"/></urlset>' ),
+			'text before the declaration' => array( ' <?xml version="1.0"?>' . $root . '</urlset>' ),
+		);
+	}
+
+	#[DataProvider( 'unsafe_sitemaps' )]
+	public function test_keeps_the_wordpress_404_for_an_unsafe_sitemap( string $body ): void {
+		$this->gateway->serve_file( self::SITEMAP_URL, $body );
+
+		$this->assertNull( $this->discovery()->answer( self::html_request( '/sitemap.xml' ), self::sitemap(), Fake_Gateway::GENERATION ) );
+	}
+
+	private static function sitemap(): Discovery_File {
+		return new Discovery_File( '/sitemap.xml', self::SITEMAP_URL, self::XML );
+	}
+
+	private function serve_sitemap_manifest(): void {
+		$this->serve_manifest(
+			array(
+				'files' => array(
+					array(
+						'path'        => '/sitemap.xml',
+						'url'         => self::SITEMAP_URL,
+						'contentType' => self::XML,
+					),
+				),
+			)
+		);
 	}
 }

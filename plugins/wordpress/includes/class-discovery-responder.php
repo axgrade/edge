@@ -43,6 +43,7 @@ final class Discovery_Responder {
 			array(
 				Contract::HEADER_CONTENT_TYPE => $file->content_type,
 				Contract::HEADER_NOSNIFF      => 'nosniff',
+				Contract::HEADER_CSP          => Contract::DISCOVERY_CSP,
 			),
 			Edge_Response::body_for( $request, $body )
 		);
@@ -72,10 +73,12 @@ final class Discovery_Responder {
 
 		$reply = $this->gateway->call( $file->url, $this->config->discovery_timeout, Gateway_Access::Public );
 
-		if ( null === $reply || 200 !== $reply->status ) {
+		$body = null !== $reply && 200 === $reply->status ? discovery_body_of( $file->path, $reply->body ) : null;
+
+		if ( null === $body ) {
 			return null;
 		}
 
-		return $this->config->cache( $key, $reply->body, $this->config->cache_ttl ) ? $reply->body : null;
+		return $this->config->cache( $key, $body, $this->config->cache_ttl ) ? $body : null;
 	}
 }

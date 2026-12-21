@@ -8,17 +8,16 @@ export const HEADER = {
   authorization: 'authorization',
   cacheControl: 'cache-control',
   contentType: 'content-type',
-  cookie: 'cookie',
+  contentSecurityPolicy: 'content-security-policy',
+  contentTypeOptions: 'x-content-type-options',
   edge: 'x-axgrade-edge',
   etag: 'etag',
   ifNoneMatch: 'if-none-match',
-  forwardedFor: 'x-forwarded-for',
   generation: 'x-axgrade-generation',
   installation: 'x-axgrade-installation',
   link: 'link',
   location: 'location',
   setCookie: 'set-cookie',
-  userAgent: 'user-agent',
   vary: 'vary',
 } as const;
 
@@ -80,6 +79,13 @@ export const DISCOVERY_FILE = {
   },
 } as const;
 export const UCP_PATH = '/.well-known/ucp';
+// Constraint: XML is served only at /sitemap.xml once its body passes the sitemap checks; any other XML path is dropped.
+export const SITEMAP_PATH = '/sitemap.xml';
+export const OFF_SITEMAP_XML_PATH = '/.well-known/sitemap.xml';
+export const XML_UTF8 = 'application/xml; charset=utf-8';
+// Constraint: every discovery file is served as data, never as a page.
+export const NOSNIFF = 'nosniff';
+export const DISCOVERY_CSP = "default-src 'none'; sandbox";
 // Constraint: the manifest lists the UCP profile as application/json; adapters serve inert types with a UTF-8 charset.
 export const SERVED_UCP_CONTENT_TYPE = JSON_UTF8;
 

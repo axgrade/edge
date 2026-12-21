@@ -34,6 +34,7 @@ export const HEADER = {
   authorization: 'authorization',
   cacheControl: 'cache-control',
   contentType: 'content-type',
+  contentSecurityPolicy: 'content-security-policy',
   contentTypeOptions: 'x-content-type-options',
   edge: 'x-axgrade-edge',
   etag: 'etag',
@@ -57,20 +58,23 @@ export const MEDIA_TYPE = {
 
 export const MARKDOWN_CONTENT_TYPE = 'text/markdown; charset=utf-8';
 export const NOSNIFF = 'nosniff';
+// Constraint: a discovery file is data, never a page.
+export const DISCOVERY_CSP = "default-src 'none'; sandbox";
 
 // Constraint: RFC 9110 §13.1.2 — If-None-Match is a comma list of entity tags, `W/` marks a weak one, `*` matches any.
-export const ETAG_LIST_SEPARATOR = ',';
-export const WEAK_ETAG_PREFIX = /^W\//;
+export const ETAG = { separator: ',', weak: /^W\//, any: '*' } as const;
 export const NO_TEXT = '';
-export const ANY_ETAG = '*';
 
 // Constraint: a discovery file is served only as an inert type, the same set as the WordPress plugin's discovery_type_of.
 export const DISCOVERY_CONTENT_TYPE = {
   apiCatalog:
     'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"',
   inert: /^(text\/(?:plain|markdown)|application\/json)(?:; ?charset=utf-8)?$/i,
+  // Constraint: XML can run XSLT or XHTML, so only the sitemap path takes it, and only once its body passes isSitemapXml.
+  sitemap: /^(application\/xml)(?:; ?charset=utf-8)?$/i,
   charset: '; charset=utf-8',
 } as const;
+
 export const MARKDOWN_CACHE_CONTROL = 'private, max-age=300';
 export const PROBE_CACHE_CONTROL = 'no-store';
 export const AUTH_SCHEME = 'Bearer';
@@ -190,6 +194,3 @@ export const WEB_BOT_AUTH = {
     expires: 'expires',
   },
 } as const;
-
-// Constraint: RFC 4291 §2.2 — IPv6 text groups.
-export const IPV6_TEXT = { separator: ':', elision: '::', zero: '0' } as const;

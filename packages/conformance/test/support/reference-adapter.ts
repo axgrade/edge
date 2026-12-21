@@ -1,9 +1,11 @@
 import {
   authorizationFor,
+  DISCOVERY_CSP,
   GATEWAY_PATH,
   GATEWAY_QUERY,
   HEADER,
   MARKDOWN_FORMAT,
+  NOSNIFF,
   PROBE_CACHE_CONTROL,
   SITE_PROBE_PREFIX,
   TWIN_SUFFIX,
@@ -16,7 +18,7 @@ import {
 } from '../../src/gateway-types.js';
 import { type AdapterEnvironment, type EdgeAdapter } from '../../src/index.js';
 import { forwardToOrigin } from './origin-forward.js';
-import { discoveryFileAt } from './reference-discovery.js';
+import { discoveryFileAt, isServableBody } from './reference-discovery.js';
 import {
   htmlPathOf,
   isApproved,
@@ -134,7 +136,7 @@ export class ReferenceAdapter implements EdgeAdapter {
 
   private async discoveryFile(
     request: Request,
-    { url, contentType }: DiscoveryFileEntry,
+    { path, url, contentType }: DiscoveryFileEntry,
   ): Promise<Response> {
     const origin = await this.passThrough(request);
 
@@ -143,8 +145,9 @@ export class ReferenceAdapter implements EdgeAdapter {
     }
 
     const answer = await this.callGateway(url, { isPublic: true });
+    const body = answer?.status === 200 ? await answer.text() : undefined;
 
-    if (answer?.status !== 200) {
+    if (body === undefined || !isServableBody(path, body)) {
       return origin;
     }
 
@@ -153,8 +156,12 @@ export class ReferenceAdapter implements EdgeAdapter {
       ? contentType
       : `${contentType}; ${CHARSET_PARAMETER}`;
 
-    return new Response(await answer.text(), {
-      headers: { [HEADER.contentType]: servedType },
+    return new Response(body, {
+      headers: {
+        [HEADER.contentType]: servedType,
+        [HEADER.contentTypeOptions]: NOSNIFF,
+        [HEADER.contentSecurityPolicy]: DISCOVERY_CSP,
+      },
     });
   }
 

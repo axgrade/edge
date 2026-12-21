@@ -7,6 +7,7 @@ import { GatewayAccess } from './enums/gateway-access.enum.js';
 import { type GatewayClient } from './gateway-client.js';
 import { type EdgeConfig } from './options.js';
 import { type EdgeContext } from './ports.js';
+import { discoveryBodyOf } from './web/gateway-input.js';
 import {
   bodyBytesOf,
   type DiscoveryFile,
@@ -91,6 +92,7 @@ export class DiscoveryResponder {
   }
 
   private async download({
+    path,
     url,
     contentType,
   }: DiscoveryFileEntry): Promise<DiscoveryFile | undefined> {
@@ -102,8 +104,9 @@ export class DiscoveryResponder {
       access: GatewayAccess.Public,
     });
 
-    return reply?.status === 200
-      ? { body: reply.text, contentType }
-      : undefined;
+    const body =
+      reply?.status === 200 ? discoveryBodyOf(path, reply.text) : undefined;
+
+    return body === undefined ? undefined : { body, contentType };
   }
 }

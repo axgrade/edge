@@ -1,6 +1,6 @@
 import {
-  ANY_ETAG,
-  ETAG_LIST_SEPARATOR,
+  DISCOVERY_CSP,
+  ETAG,
   HEADER,
   HTTP_METHOD,
   MARKDOWN_CACHE_CONTROL,
@@ -9,7 +9,6 @@ import {
   NO_TEXT,
   NOSNIFF,
   VARY_VALUE,
-  WEAK_ETAG_PREFIX,
 } from '../contract.js';
 import { headerText } from './headers.js';
 import { markdownTwinOf } from './request-path.js';
@@ -29,9 +28,9 @@ export function markdownResponse(input: MarkdownResponseInput): Response {
 
   // Constraint: RFC 9110 §13.1.2 — If-None-Match uses weak comparison; `*` matches any current representation.
   const unchanged = headerText(request.headers, HEADER.ifNoneMatch)
-    .split(ETAG_LIST_SEPARATOR)
-    .map((tag) => tag.trim().replace(WEAK_ETAG_PREFIX, NO_TEXT))
-    .some((tag) => tag === ANY_ETAG || tag === etag);
+    .split(ETAG.separator)
+    .map((tag) => tag.trim().replace(ETAG.weak, NO_TEXT))
+    .some((tag) => tag === ETAG.any || tag === etag);
 
   // Constraint: ADR-133 — exact headers of a markdown representation.
   return new Response(
@@ -69,6 +68,7 @@ export function discoveryResponse(
     headers: {
       [HEADER.contentType]: contentType,
       [HEADER.contentTypeOptions]: NOSNIFF,
+      [HEADER.contentSecurityPolicy]: DISCOVERY_CSP,
     },
   });
 }
