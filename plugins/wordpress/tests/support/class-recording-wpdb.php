@@ -21,6 +21,8 @@ final class Recording_Wpdb {
 
 	public bool $delete_fails = false;
 
+	public array $counts = array();
+
 	public function prepare( string $query, ...$args ): string {
 		$args = is_array( $args[0] ?? null ) ? $args[0] : $args;
 
@@ -74,6 +76,10 @@ final class Recording_Wpdb {
 			\WP_Fake::$locks[ $lock ] = true;
 
 			return '1';
+		}
+
+		if ( str_starts_with( $query, 'SELECT COUNT(*)' ) ) {
+			return array_shift( $this->counts ) ?? '0';
 		}
 
 		$configuration = \WP_Fake::$options[ \AxGrade\Edge\Key_Vault::OPTION ] ?? null;

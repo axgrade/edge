@@ -67,7 +67,7 @@ class Visit_Buffer {
 	 *
 	 * @param Visit_Aggregate[] $aggregates Aggregates of this request.
 	 * @param int               $max        Buffer bound.
-	 * @return int Buffer size as this request saw it after its writes.
+	 * @return int Buffer size counted after this request's writes.
 	 */
 	public function add( array $aggregates, int $max ): int {
 		global $wpdb;
@@ -114,7 +114,8 @@ class Visit_Buffer {
 			);
 		}//end foreach
 
-		return $size;
+		// Constraint: a fresh COUNT, not $size, so the request that writes last sees concurrent inserts and starts the flush.
+		return $this->size();
 	}
 
 	/**
