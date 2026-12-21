@@ -62,3 +62,6 @@ export const HEADER_LIST_SEPARATOR = ',';
 export const SITE_PROTOCOLS: readonly string[] = ['http:', 'https:'];
 export const PROTOCOL_SEPARATOR = ':';
 export const AUTHORITY_PREFIX = '//';
+// Constraint: Fetch requires half duplex to build a Request from a streamed body; spread, since the DOM lib's
+// RequestInit lacks the field.
+export const STREAMED_BODY = { duplex: 'half' } as const;

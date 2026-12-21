@@ -3,7 +3,8 @@ import {
   type OutgoingHttpHeaders,
   type ServerResponse,
 } from 'node:http';
-import { HEADER, HTML_MEDIA_TYPE } from '../contract.js';
+import { pipeline, Readable } from 'node:stream';
+import { HEADER, HTML_MEDIA_TYPE, VARY_ACCEPT } from '../contract.js';
 
 type HeadPart = string | OutgoingHttpHeaders | OutgoingHttpHeader[] | undefined;
 
@@ -42,6 +43,7 @@ export function linkWhenHtml(native: ServerResponse, link: string): void {
 
       if (isHtmlSuccess(status, native.getHeader(HEADER.contentType))) {
         native.appendHeader(HEADER.link, link);
+        native.appendHeader(HEADER.vary, VARY_ACCEPT);
       }
 
       return native.writeHead(status, message);
@@ -59,6 +61,20 @@ export function writeAnswer(
 ): void {
   native.writeHead(response.status, Object.fromEntries(response.headers));
   native.end(body);
+}
+
+export function streamAnswer(native: ServerResponse, response: Response): void {
+  native.writeHead(response.status, Object.fromEntries(response.headers));
+
+  if (response.body === null) {
+    native.end();
+
+    return;
+  }
+
+  // Constraint: an event stream reaches the visitor chunk by chunk; either side closing ends both, and an upstream
+  // that drops mid-stream only ends the visitor's response.
+  pipeline(Readable.fromWeb(response.body), native, () => undefined);
 }
 
 export function clearHeaders(native: ServerResponse): void {

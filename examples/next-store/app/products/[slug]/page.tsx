@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { findProduct, formatPrice, products } from '../../products';
+import { pageTitle } from '../../site';
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
@@ -10,10 +11,18 @@ export function generateStaticParams(): { slug: string }[] {
   return products.map(({ slug }) => ({ slug }));
 }
 
-export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: ProductPageProps): Promise<Metadata> {
   const product = findProduct((await params).slug);
 
-  return { title: product ? `${product.name} · Northwind Outfitters` : 'Not found' };
+  return product
+    ? {
+        title: pageTitle(product.name),
+        description: product.description,
+        alternates: { canonical: product.url },
+      }
+    : { title: 'Not found' };
 }
 
 export default async function ProductPage({ params }: ProductPageProps) {

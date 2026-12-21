@@ -23,12 +23,13 @@ export const MARKDOWN_TWIN_SUFFIX = '.md';
 // Constraint: a prefix becomes a URLPattern, so it may hold only plain path characters, no pattern syntax.
 export const PLAIN_PREFIX = /^\/[\w\-.~%/]*$/;
 
-// Constraint: ADR-133 — never store a response in Netlify's shared cache; a failing function is skipped;
-// only GET and HEAD enter the function, so no other method is ever handled or retried.
+// Constraint: ADR-133 — never store a response in Netlify's shared cache; a failing function is skipped.
+// Netlify sets methods for all paths at once: POST and DELETE enter for /mcp (MCP Streamable HTTP), and on
+// any other path the core hands them to context.next() at once, untouched.
 export const FUNCTION_CONFIG = {
   cache: 'off',
   onError: 'bypass',
-  method: ['GET', 'HEAD'],
+  method: ['GET', 'HEAD', 'POST', 'DELETE'],
 } as const;
 
 export const NOT_A_PLAIN_PREFIX =

@@ -4,5 +4,6 @@ export enum PassThroughReason {
   NotApproved = 'path-not-approved',
   NoRepresentation = 'representation-unavailable',
   QuotaExhausted = 'quota-exhausted',
+  NoMcp = 'mcp-unavailable',
   Unexpected = 'unexpected-error',
 }

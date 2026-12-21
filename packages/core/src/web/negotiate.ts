@@ -1,4 +1,4 @@
-import { type EdgeManifest, HEADER } from '../contract.js';
+import { type EdgeManifest, HEADER, ROOT_PATH } from '../contract.js';
 import { AgentClass } from '../enums/agent-class.enum.js';
 import { AgentLevel } from '../enums/agent-level.enum.js';
 import { RepresentationFormat } from '../enums/representation-format.enum.js';
@@ -58,5 +58,13 @@ export function isAgentVisit({ format, classification }: Negotiation): boolean {
   return (
     format === RepresentationFormat.Markdown ||
     classification.level !== AgentLevel.None
+  );
+}
+
+export function isHomeMarkdownRequest(request: Request): boolean {
+  // Constraint: the q-aware rule every approved page uses; a person's browser never ranks markdown above html.
+  return (
+    new URL(request.url).pathname === ROOT_PATH &&
+    prefersMarkdown(headerText(request.headers, HEADER.accept))
   );
 }

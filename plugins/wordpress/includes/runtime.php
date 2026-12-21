@@ -8,16 +8,17 @@
 namespace AxGrade\Edge;
 
 /**
- * Appends the Link alternate to an unsent 2xx HTML response.
+ * Appends a header (the Link alternate by default) to an unsent 2xx HTML response.
  *
- * @param string $link Link header value.
+ * @param string $link Header value.
+ * @param string $name Header name.
  */
-function add_alternate_link( string $link ): void {
+function add_alternate_link( string $link, string $name = Contract::HEADER_LINK ): void {
 	$status = http_response_code();
 	$is_ok  = is_int( $status ) && $status >= 200 && $status < 300;
 
 	if ( ! headers_sent() && $is_ok && has_html_content_type() ) {
-		header( Contract::HEADER_LINK . ': ' . $link, false );
+		header( $name . ': ' . $link, false );
 	}
 }
 

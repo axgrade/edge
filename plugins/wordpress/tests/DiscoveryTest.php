@@ -272,6 +272,7 @@ final class DiscoveryTest extends Edge_Test_Case {
 			array( '</css>; rel="preload"', '</docs/guide.md>; rel="alternate"; type="text/markdown"' ),
 			\WP_Fake::$headers['link']
 		);
+		$this->assertSame( array( 'Accept' ), \WP_Fake::$headers['vary'] );
 		$this->assertSame( array( 'first=one', 'second=two' ), \WP_Fake::$headers['set-cookie'] );
 		$this->assertSame( array(), \WP_Fake::$requests );
 	}

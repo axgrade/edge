@@ -11,6 +11,7 @@ import { GatewayFault } from './enums/gateway-fault.enum.js';
 import { type ReceivedRequest } from './fixture-server.js';
 import {
   manifestFor,
+  MCP_ROUTE,
   SITEMAP_ROUTE,
   UNSAFE_SITEMAP_BODY,
 } from './fixture-text.js';
@@ -23,6 +24,7 @@ import {
   textAnswer,
 } from './gateway-answers.js';
 import { type EdgeManifest, type StepAsideSignal } from './gateway-types.js';
+import { mcpAnswer } from './mcp-answers.js';
 
 const INSTALLATION_BY_AUTHORIZATION = new Map<string | undefined, string>([
   [authorizationFor(KEY), INSTALLATION.own],
@@ -67,6 +69,11 @@ export class FakeGateway {
 
   answer(request: ReceivedRequest): GatewayAnswer {
     const url = gatewayUrlOf(request);
+
+    // Constraint: the MCP server is public behind its own OAuth; the adapter never sends the edge key to it.
+    if (url.pathname === MCP_ROUTE) {
+      return mcpAnswer(request);
+    }
 
     // Constraint: the agent-surface and UCP routes are public; they need no key.
     const file = publicAnswer(url);

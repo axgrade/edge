@@ -35,8 +35,9 @@ final class Gateway_Client {
 	 * @param array<string,string> $query   Query parameters.
 	 * @param string|null          $body    JSON body; makes the call a POST.
 	 * @param string|null          $etag    Last ETag, sent as If-None-Match.
+	 * @param string|null          $method  Method other than the GET or POST the body implies (PUT for a report).
 	 */
-	public function call( string $route, float $timeout, Gateway_Access $access, array $query = array(), ?string $body = null, ?string $etag = null ): ?Gateway_Reply {
+	public function call( string $route, float $timeout, Gateway_Access $access, array $query = array(), ?string $body = null, ?string $etag = null, ?string $method = null ): ?Gateway_Reply {
 		$is_public = Gateway_Access::Public === $access;
 		$deadline  = hrtime( true ) + $timeout * 1_000_000_000;
 
@@ -68,7 +69,12 @@ final class Gateway_Client {
 			$url .= '?' . http_build_query( $query, '', '&', PHP_QUERY_RFC3986 );
 		}
 
-		$args  = $this->arguments_for( $timeout, $access, $body, etag_of( $etag ) );
+		$args = $this->arguments_for( $timeout, $access, $body, etag_of( $etag ) );
+
+		if ( null !== $method ) {
+			$args['method'] = $method;
+		}
+
 		$reply = is_fixture_gateway( $url )
 			? $this->fixture_reply( $url, $args, $limit )
 			: $this->direct_reply( $url, $args, $limit, $deadline, $is_public );
@@ -222,6 +228,12 @@ final class Gateway_Client {
 		if ( 'POST' === $args['method'] ) {
 			$options[ CURLOPT_POST ]       = true;
 			$options[ CURLOPT_POSTFIELDS ] = $args['body'];
+		} elseif ( 'GET' !== $args['method'] ) {
+			$options[ CURLOPT_CUSTOMREQUEST ] = $args['method'];
+
+			if ( null !== $args['body'] ) {
+				$options[ CURLOPT_POSTFIELDS ] = $args['body'];
+			}
 		}
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt_array -- use the pinned connection and stop receiving at the byte limit.
@@ -260,6 +272,35 @@ final class Gateway_Client {
 		}
 
 		return new Gateway_Reply( $status, $body, $headers );
+	}
+
+	/**
+	 * The MCP server's answer to a relayed /mcp request, or null on any failure.
+	 *
+	 * @param string               $url     The manifest's MCP URL.
+	 * @param string               $method  POST or DELETE.
+	 * @param array<string,string> $headers The MCP headers of the visitor's request.
+	 * @param string               $body    The visitor's JSON-RPC body.
+	 */
+	public function relay( string $url, string $method, array $headers, string $body ): ?Gateway_Reply {
+		$url = discovery_url_of( $url );
+
+		if ( null === $url || ! $this->config->is_current() ) {
+			return null;
+		}
+
+		// Constraint: the same pinned, proxy-free and bounded transport as a public discovery file, without the edge key.
+		$args = array(
+			'method'      => $method,
+			'timeout'     => $this->config->mcp_timeout,
+			'redirection' => 0,
+			'headers'     => $headers,
+			'body'        => '' === $body ? null : $body,
+		);
+
+		return is_fixture_gateway( $url )
+			? $this->fixture_reply( $url, $args, self::FILE_BYTES )
+			: $this->direct_reply( $url, $args, self::FILE_BYTES, hrtime( true ) + $this->config->mcp_timeout * 1_000_000_000, true );
 	}
 
 	/**

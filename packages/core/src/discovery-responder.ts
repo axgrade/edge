@@ -1,5 +1,9 @@
 import type { AgentClassifier } from './agent-classifier.js';
-import type { DiscoveryFileEntry, EdgeManifest } from './contract.js';
+import {
+  type DiscoveryFileEntry,
+  type EdgeManifest,
+  MARKDOWN_TWIN,
+} from './contract.js';
 import type { Respond } from './decision.js';
 import { AgentVisitRepresentation } from './enums/agent-visit-representation.enum.js';
 import { DecisionKind } from './enums/decision-kind.enum.js';
@@ -8,11 +12,13 @@ import type { GatewayClient } from './gateway-client.js';
 import type { EdgeConfig } from './options.js';
 import type { EdgeContext } from './ports.js';
 import { discoveryBodyOf } from './web/gateway-input.js';
+import { isHomeMarkdownRequest } from './web/negotiate.js';
 import {
   bodyBytesOf,
   type DiscoveryFile,
   discoveryResponse,
 } from './web/responses.js';
+import { type VisitRecord } from './web/visit-event.js';
 
 export interface DiscoveryResponderDeps {
   config: EdgeConfig;
@@ -25,6 +31,11 @@ export interface DiscoveryTarget {
   context: EdgeContext;
 }
 
+export interface FileLoad {
+  entry: DiscoveryFileEntry;
+  generationId: string;
+}
+
 export class DiscoveryResponder {
   private generationId = '';
   private readonly files = new Map<string, DiscoveryFile>();
@@ -35,39 +46,66 @@ export class DiscoveryResponder {
     request: Request,
     { manifest, context }: DiscoveryTarget,
   ): Promise<Respond | undefined> {
+    const isHomeMarkdown = isHomeMarkdownRequest(request);
     const { pathname } = new URL(request.url);
-    const entry = manifest.files.find(({ path }) => path === pathname);
+
+    // Constraint: the home asked for markdown is served the /index.md file.
+    const entry = manifest.files.find(
+      ({ path }) => path === (isHomeMarkdown ? MARKDOWN_TWIN.root : pathname),
+    );
 
     if (entry === undefined) {
       return undefined;
     }
 
-    const origin = await context.next(request);
+    // Constraint: the home asked for markdown is never sent to the origin, whose home is html.
+    const origin = isHomeMarkdown ? undefined : await context.next(request);
 
-    // Constraint: the origin's own file wins; ours only replaces its 404, and any failure keeps the origin answer.
-    const file =
-      origin.status === 404
-        ? await this.load(entry, manifest.generationId)
-        : undefined;
+    const file = await this.replacing(origin, {
+      entry,
+      generationId: manifest.generationId,
+    });
 
     if (file === undefined) {
-      return { kind: DecisionKind.Respond, response: origin };
+      return origin && { kind: DecisionKind.Respond, response: origin };
     }
-
-    await origin.body?.cancel();
 
     return {
       kind: DecisionKind.Respond,
-      response: discoveryResponse(request, file),
+      response: discoveryResponse(request, { ...file, isHomeMarkdown }),
       visit: {
-        htmlPath: pathname,
-        classification: await this.deps.classifier.classify(request, {
-          manifest,
-          context,
-        }),
-        representation: AgentVisitRepresentation.File,
+        ...(await this.visitOf(request, { manifest, context })),
         bytes: bodyBytesOf(request, file.body),
       },
+    };
+  }
+
+  private async replacing(
+    origin: Response | undefined,
+    { entry, generationId }: FileLoad,
+  ): Promise<DiscoveryFile | undefined> {
+    // Constraint: the origin's own file wins; ours only replaces its 404, and any failure keeps the origin answer.
+    const file =
+      origin === undefined || origin.status === 404
+        ? await this.load(entry, generationId)
+        : undefined;
+
+    if (file !== undefined) {
+      await origin?.body?.cancel();
+    }
+
+    return file;
+  }
+
+  private async visitOf(
+    request: Request,
+    target: DiscoveryTarget,
+  ): Promise<VisitRecord> {
+    return {
+      htmlPath: new URL(request.url).pathname,
+      classification: await this.deps.classifier.classify(request, target),
+      representation: AgentVisitRepresentation.File,
+      bytes: 0,
     };
   }
 

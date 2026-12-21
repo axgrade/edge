@@ -4,6 +4,8 @@ import { EdgeHandler } from './edge-handler.js';
 import { GatewayClient } from './gateway-client.js';
 import { ManifestStore } from './manifest-store.js';
 import { MarkdownResponder } from './markdown-responder.js';
+import { McpOriginReporter } from './mcp-origin-reporter.js';
+import { McpProxy } from './mcp-proxy.js';
 import { MemoryRepresentationCache } from './memory-cache.js';
 import { OperatorDirectoryStore } from './operator-directory-store.js';
 import { type EdgeHandlerOptions, resolveConfig } from './options.js';
@@ -33,6 +35,10 @@ export function createEdgeHandler(options: EdgeHandlerOptions): EdgeHandler {
     probe: new ProbeResponder({ config, gateway }),
     discovery: new DiscoveryResponder({ config, gateway, classifier }),
     markdown: new MarkdownResponder({ representations, stepAside }),
+    mcp: new McpProxy({
+      config,
+      origins: new McpOriginReporter({ config, gateway }),
+    }),
     telemetry: new VisitTelemetry({
       config,
       sender: new VisitBatchSender({ config, gateway, stepAside }),

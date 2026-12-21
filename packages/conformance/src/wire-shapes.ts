@@ -98,7 +98,7 @@ const edgeManifest = objectOf<EdgeManifest>((field) => ({
   staleWindowSeconds: field(WIRE_FIELD.staleWindowSeconds, integer),
   classifiedAgentOptIn: field(WIRE_FIELD.classifiedAgentOptIn, listOf(text)),
   operatorDirectoryVersion: field(WIRE_FIELD.operatorDirectoryVersion, text),
-  mcpUrl: field(WIRE_FIELD.mcpUrl, text),
+  mcpUrl: field(WIRE_FIELD.mcpUrl, optional(text)),
   files: field(WIRE_FIELD.files, listOf(discoveryFile)),
   stepAside: field(WIRE_FIELD.stepAside, stepAsideSignal),
 }));

@@ -20,6 +20,8 @@ import { ConformanceProfile } from '../enums/conformance-profile.enum.js';
 import { GatewayFault } from '../enums/gateway-fault.enum.js';
 import { discoveryFileBody, SITEMAP_BODY } from '../fixture-text.js';
 import { htmlRequest } from '../visitor-requests.js';
+import { describeHome } from './home.js';
+import { describeMcp } from './mcp.js';
 import { type ConformanceSuite } from './suite.js';
 
 export interface ServedFile {
@@ -71,6 +73,9 @@ export function describeDiscoveryFiles(suite: ConformanceSuite): void {
     describeSitemap(suite);
     describeBackendFileFailure(suite);
   });
+
+  describeHome(suite);
+  describeMcp(suite);
 }
 
 function describeSitemap({ gateway, adapter }: ConformanceSuite): void {
@@ -130,7 +135,10 @@ function describeBackendFileFailure({
     gateway.fail(fault);
   };
 
-  if (profile !== ConformanceProfile.Default) {
+  if (
+    profile === ConformanceProfile.Middleware ||
+    profile === ConformanceProfile.MiddlewareOriginLink
+  ) {
     // Constraint: a middleware host serves these files from its own route, which Next reaches only when the
     // origin has no such file, so a failure answers that route's empty 404, not the origin's 404 page.
     for (const fault of BACKEND_FILE_FAULTS) {

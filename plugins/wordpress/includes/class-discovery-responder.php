@@ -33,20 +33,27 @@ final class Discovery_Responder {
 	 * @param Edge_Request   $request    Visitor request.
 	 * @param Discovery_File $file       Manifest entry for the request path.
 	 * @param string         $generation Generation of the manifest that listed it.
+	 * @param bool           $is_home    Whether the file answers the home asked for markdown, which varies by Accept.
 	 */
-	public function answer( Edge_Request $request, Discovery_File $file, string $generation ): ?Decision {
+	public function answer( Edge_Request $request, Discovery_File $file, string $generation, bool $is_home = false ): ?Decision {
 		$body = $this->load( $file, $generation );
 
 		if ( null === $body ) {
 			return null;
 		}
 
+		$headers = array(
+			Contract::HEADER_CONTENT_TYPE => $file->content_type,
+			Contract::HEADER_NOSNIFF      => 'nosniff',
+			Contract::HEADER_CSP          => Contract::DISCOVERY_CSP,
+		);
+
+		if ( $is_home ) {
+			$headers[ Contract::HEADER_VARY ] = Contract::VARY_VALUE;
+		}
+
 		$response = new Edge_Response(
-			array(
-				Contract::HEADER_CONTENT_TYPE => $file->content_type,
-				Contract::HEADER_NOSNIFF      => 'nosniff',
-				Contract::HEADER_CSP          => Contract::DISCOVERY_CSP,
-			),
+			$headers,
 			Edge_Response::body_for( $request, $body )
 		);
 

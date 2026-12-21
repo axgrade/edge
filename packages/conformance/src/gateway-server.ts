@@ -106,10 +106,11 @@ export class GatewayServer {
   }
 
   private send({ request, response }: HeldExchange): void {
-    const { status, contentType, body, identity, etag } =
+    const { status, contentType, body, identity, etag, headers, staysOpen } =
       this.deps.gateway.answer(request);
 
     response.writeHead(status, {
+      ...headers,
       [HEADER.contentType]: contentType,
       ...(etag && { [HEADER.etag]: etag }),
       ...(identity && {
@@ -117,6 +118,13 @@ export class GatewayServer {
         [HEADER.generation]: identity.generationId,
       }),
     });
+
+    if (staysOpen === true) {
+      response.write(body);
+      this.held.add({ request, response });
+
+      return;
+    }
 
     response.end(body);
   }

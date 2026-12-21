@@ -12,6 +12,7 @@ import { isInternalHost, isLoopbackHost } from './web/gateway-input.js';
 
 export interface GatewayCall {
   route: string;
+  method?: string;
   query?: Record<string, string>;
   timeoutMs: number;
   body?: string;
@@ -90,8 +91,10 @@ export class GatewayClient {
   private requestFor(call: GatewayCall, url: URL): Request {
     const { timeoutMs, body } = call;
 
+    const sent = body === undefined ? HTTP_METHOD.get : HTTP_METHOD.post;
+
     return new Request(url, {
-      method: body === undefined ? HTTP_METHOD.get : HTTP_METHOD.post,
+      method: call.method ?? sent,
       headers: this.headersFor(call),
       body: body ?? null,
       redirect: GATEWAY_REDIRECT,

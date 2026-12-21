@@ -21,6 +21,9 @@ final class Decision {
 	 * @param string              $html_path Approved HTML path, for Alternate.
 	 * @param Discovery_File|null $file      Manifest entry, for File.
 	 * @param string              $generation Generation of the manifest that listed the file.
+	 * @param string[]            $links      RFC 8288 Link values, for Alternate.
+	 * @param Manifest|null       $manifest   Manifest with the MCP URL, for Mcp.
+	 * @param bool                $is_home    Whether the file answers the home asked for markdown.
 	 */
 	private function __construct(
 		public readonly Decision_Kind $kind,
@@ -29,6 +32,9 @@ final class Decision {
 		public readonly string $html_path = '',
 		public readonly ?Discovery_File $file = null,
 		public readonly string $generation = '',
+		public readonly array $links = array(),
+		public readonly ?Manifest $manifest = null,
+		public readonly bool $is_home = false,
 	) {}
 
 	/**
@@ -53,11 +59,12 @@ final class Decision {
 	/**
 	 * WordPress answers; an HTML 2xx gets the Link alternate.
 	 *
-	 * @param string     $html_path Approved HTML path.
+	 * @param string     $html_path Approved HTML path, or empty for a home that only links its discovery files.
 	 * @param Visit|null $visit     Agent visit to count, if any.
+	 * @param string[]   $links     The home's Link values to the discovery files the manifest serves.
 	 */
-	public static function alternate( string $html_path, ?Visit $visit = null ): self {
-		return new self( Decision_Kind::Alternate, $visit, null, $html_path );
+	public static function alternate( string $html_path, ?Visit $visit = null, array $links = array() ): self {
+		return new self( Decision_Kind::Alternate, $visit, null, $html_path, links: $links );
 	}
 
 	/**
@@ -65,8 +72,18 @@ final class Decision {
 	 *
 	 * @param Discovery_File $file       Manifest entry for the request path.
 	 * @param string         $generation Generation of the manifest that listed it.
+	 * @param bool           $is_home    Whether the file answers the home asked for markdown.
 	 */
-	public static function file( Discovery_File $file, string $generation ): self {
-		return new self( Decision_Kind::File, null, null, '', $file, $generation );
+	public static function file( Discovery_File $file, string $generation, bool $is_home = false ): self {
+		return new self( Decision_Kind::File, null, null, '', $file, $generation, is_home: $is_home );
+	}
+
+	/**
+	 * Relay /mcp to the manifest's MCP server once WordPress has answered 404.
+	 *
+	 * @param Manifest $manifest Manifest with an MCP URL.
+	 */
+	public static function mcp( Manifest $manifest ): self {
+		return new self( Decision_Kind::Mcp, manifest: $manifest );
 	}
 }

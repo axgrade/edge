@@ -28,20 +28,23 @@ Every host follows this flow. Each host README links here and adds only what is 
 
 ### Per request
 
-1. **Method.** A method other than `GET` or `HEAD` goes to `next(request)` untouched. The core reads no body.
+1. **Method.** A method other than `GET` or `HEAD` goes to `next(request)` untouched, except on exactly `/mcp` (step 5). The core reads no other body.
 2. **Probe.** `/_axgrade/probe/<nonce>` (nonce `[A-Za-z0-9_-]`, 1 to 128 characters) is forwarded to the gateway with the edge key and the request host. The gateway's answer is returned with `Cache-Control: no-store`. When the gateway refuses, the request passes through; a `401` here never marks the key revoked, because any visitor can call this path.
 3. **Manifest.** The manifest says which paths are approved: prefixes, plus SHA-256 hashes of exact paths. It also names the discovery files to serve and whether the quota is used up. It is kept in memory for `ttlSeconds`. During `staleWindowSeconds` after that, it is still used while one background refresh runs; the refresh sends `If-None-Match` with the last `ETag`, and a `304` keeps the manifest and resets its age. With no manifest yet (a cold start), a request waits at most 300 ms for the first download, which continues in the background through `waitUntil`. No usable manifest means pass-through. Discovery file URLs and `mcpUrl` must be `https` (plain `http` only on a loopback host); a manifest entry that is not is dropped.
 4. **Discovery files.** A path listed in `manifest.files` (for example `/llms.txt`, `/agents.md`, `/.well-known/mcp/server-card.json`, `/.well-known/ucp`) goes to the origin first. The origin's answer wins unless it is a `404`; then the core fetches the entry's absolute public `url` without the key (1.5 s timeout) and serves it with the entry's `contentType`, cached per generation. Any failure returns the origin's `404`. Only inert types are served: `text/plain`, `text/markdown` or `application/json` as `<type>; charset=utf-8`, and the RFC 9727 api-catalog type. `application/xml` is accepted only at `/sitemap.xml`, and the body must be a sitemaps.org `urlset` or `sitemapindex` with no processing instruction other than the XML declaration and no `DOCTYPE` or `ENTITY`; otherwise the download counts as failed. Every file is sent with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`.
-5. **Approval.** The request path, or the HTML path behind a `.md` twin, is hashed with SHA-256 and checked against the manifest. A path outside the manifest passes through without any gateway call.
-6. **Format.** The core answers with markdown when one of these holds:
+5. **MCP on the site's origin.** When the manifest has an `mcpUrl`, `POST`, `GET` and `DELETE` of exactly `/mcp` (never `/mcp/...`) go to the origin first, like a discovery file. Only on the origin's `404` the core relays the request to that fixed URL: the body (at most 1 MiB; a larger one keeps the origin's answer), and only `Accept`, `Content-Type`, `Mcp-Session-Id`, `Mcp-Protocol-Version` and `Last-Event-ID`, plus `Authorization` when it is a `Bearer` token. Cookies, the site's own credentials and every other header stay on the site. The answer streams back unbuffered with its status and only `Content-Type`, `Cache-Control`, `Mcp-Session-Id`, `Mcp-Protocol-Version` and `WWW-Authenticate`, plus `X-Content-Type-Options: nosniff` and `X-AxGrade-Installation` (so the backend can see that the installation answers `/mcp`); never a `Set-Cookie`. An MCP server that sends no headers within 20 s, answers a `5xx` (down, or unreachable behind its CDN) or fails leaves the origin's answer. Without an `mcpUrl`, `/mcp` passes through. After the response, the core reports to the gateway who answers `/mcp` (`PUT /v1/edge/mcp-origin` with the edge key and only `{ host, status }`: `served` when the origin answered `404`, `origin_owned` otherwise), whenever that changes and at least every 6 hours while requests keep coming; a `HEAD /mcp` is not relayed but reports too. A network error, `429` or `5xx` waits for `Retry-After` or one minute; a `401` revokes the key like the manifest's. Nothing is reported without an `mcpUrl`.
+6. **Approval.** The request path, or the HTML path behind a `.md` twin, is hashed with SHA-256 and checked against the manifest. A path outside the manifest passes through without any gateway call.
+7. **Format.** The core answers with markdown when one of these holds:
    - the request is the `.md` twin (`/page.md`, or `/index.md` for `/`);
    - `Accept` ranks `text/markdown` above `text/html`;
    - the caller is a classified agent whose class the site owner opted in (off by default).
 
-   Otherwise the HTML page comes from the origin unchanged, with one header added: `Link: </page.md>; rel="alternate"; type="text/markdown"`. The header is added only to 2xx `text/html` answers.
+   Otherwise the HTML page comes from the origin unchanged, with two headers added: `Link: </page.md>; rel="alternate"; type="text/markdown"` and `Vary: Accept`. They are added only to 2xx `text/html` answers.
 
-7. **Step-aside.** While the manifest's `stepAside` or the last telemetry receipt says the agent answers quota is used up (ADR-380), a markdown request goes to the origin instead, and is still counted. The Link alternate and the discovery files keep being served. This lasts until `renewsAt` passes, or until a later receipt or manifest says otherwise.
-8. **Representation.** The markdown is fetched from the gateway by its path hash (1.5 s timeout), then cached under `tenant|host|path|generation|format`. The answer is used only when its `X-AxGrade-Installation` and `X-AxGrade-Generation` match the manifest. The response carries:
+   The home `/` follows the same rule even when it is not an approved page. Asked for markdown (the same q-aware `Accept` rule), it answers the manifest's `/index.md` file with `Vary: Accept`, without asking the origin. Its HTML gets `Vary: Accept` and one RFC 8288 `Link` per discovery file the manifest lists: `</index.md>; rel="alternate"; type="text/markdown"`, `</sitemap.xml>; rel="sitemap"`, `</openapi.json>; rel="service-desc"`, `</.well-known/api-catalog>; rel="api-catalog"` and `</.well-known/ard.json>; rel="ard"`. A home whose manifest lists none of them is untouched.
+
+8. **Step-aside.** While the manifest's `stepAside` or the last telemetry receipt says the agent answers quota is used up (ADR-380), a markdown request goes to the origin instead, and is still counted. The Link alternate and the discovery files keep being served. This lasts until `renewsAt` passes, or until a later receipt or manifest says otherwise.
+9. **Representation.** The markdown is fetched from the gateway by its path hash (1.5 s timeout), then cached under `tenant|host|path|generation|format`. The answer is used only when its `X-AxGrade-Installation` and `X-AxGrade-Generation` match the manifest. The response carries:
    - `Content-Type: text/markdown; charset=utf-8`;
    - `Cache-Control: private, max-age=300`;
    - `Vary: Accept`;
@@ -50,7 +53,7 @@ Every host follows this flow. Each host README links here and adds only what is 
 
    Any error, timeout or non-200 answer means pass-through.
 
-9. **Telemetry.** The visit is counted after the response, with the response status (see below).
+10. **Telemetry.** The visit is counted after the response, with the response status (see below).
 
 ### How an agent is identified
 

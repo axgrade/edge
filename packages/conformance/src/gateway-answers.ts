@@ -13,6 +13,7 @@ import {
   sha256Hex,
 } from './defaults.js';
 import { GatewayFault } from './enums/gateway-fault.enum.js';
+import { McpExchange } from './enums/mcp-exchange.enum.js';
 import { type ReceivedRequest } from './fixture-server.js';
 import {
   operatorDirectoryBody,
@@ -33,6 +34,9 @@ export interface GatewayAnswer {
   body: string;
   identity?: RepresentationIdentity;
   etag?: string;
+  headers?: Record<string, string>;
+  // Constraint: an MCP event stream stays open after its first event, so an adapter that buffers never answers.
+  staysOpen?: boolean;
 }
 
 export interface RouteInput {
@@ -84,6 +88,8 @@ export function routeAnswer(input: RouteInput): GatewayAnswer {
       return manifestAnswer(input);
     case GATEWAY_PATH.telemetry:
       return receiptAnswer(input);
+    case McpExchange.ReportRoute.valueOf():
+      return textAnswer(204, EMPTY_TEXT);
     case GATEWAY_PATH.operatorDirectory + PUBLISHED_DIRECTORY_VERSION:
       return {
         status: 200,

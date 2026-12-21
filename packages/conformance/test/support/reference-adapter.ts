@@ -11,13 +11,16 @@ import {
   TWIN_SUFFIX,
 } from '../../src/contract.js';
 import { sha256Hex } from '../../src/defaults.js';
+import { HomeFile } from '../../src/enums/home-file.enum.js';
+import { HomeLink } from '../../src/enums/home-link.enum.js';
 import { HttpMethod } from '../../src/enums/http-method.enum.js';
+import { McpExchange } from '../../src/enums/mcp-exchange.enum.js';
 import {
   type DiscoveryFileEntry,
   type EdgeManifest,
 } from '../../src/gateway-types.js';
 import { type AdapterEnvironment, type EdgeAdapter } from '../../src/index.js';
-import { forwardToOrigin } from './origin-forward.js';
+import { forwardToOrigin, methodOf } from './origin-forward.js';
 import { isPublishedVersion, referenceAgentOf } from './reference-agents.js';
 import { discoveryFileAt, isServableBody } from './reference-discovery.js';
 import {
@@ -28,12 +31,19 @@ import {
   withAlternateLink,
 } from './reference-http.js';
 import { isQuotaExhausted, parseManifest } from './reference-manifest.js';
+import {
+  homeLinksOf,
+  isMcpPath,
+  relayMcp,
+  withHomeLinks,
+} from './reference-same-origin.js';
 import { ReferenceTelemetry } from './reference-telemetry.js';
 
 const CHARSET_PARAMETER = 'charset=utf-8';
 
 interface GatewayOptions {
   body?: string;
+  method?: HttpMethod;
   timeoutMs?: number;
   isPublic?: boolean;
   etag?: string | null | undefined;
@@ -86,8 +96,22 @@ export class ReferenceAdapter implements EdgeAdapter {
       return this.probe(request, url);
     }
 
+    if (isMcpPath(url.pathname)) {
+      return this.mcp(request);
+    }
+
     const manifest = await this.manifestFor(request.method);
-    const file = manifest && discoveryFileAt(manifest, url.pathname);
+
+    const isHomeMarkdown =
+      url.pathname === '/' && prefersMarkdown(request.headers);
+
+    const file =
+      manifest &&
+      discoveryFileAt(manifest, isHomeMarkdown ? HomeFile.Path : url.pathname);
+
+    if (file !== undefined && isHomeMarkdown) {
+      return this.homeMarkdown(file);
+    }
 
     if (file !== undefined) {
       return this.discoveryFile(request, file);
@@ -106,8 +130,12 @@ export class ReferenceAdapter implements EdgeAdapter {
     const isTwin = pathname.endsWith(TWIN_SUFFIX);
     const path = htmlPathOf(pathname);
 
+    const homeLinks = pathname === '/' ? homeLinksOf(manifest) : [];
+
     if (!isApproved(manifest, path)) {
-      return this.passThrough(request);
+      const origin = await this.passThrough(request);
+
+      return homeLinks.length > 0 ? withHomeLinks(origin, homeLinks) : origin;
     }
 
     if (isTwin || prefersMarkdown(request.headers)) {
@@ -145,6 +173,47 @@ export class ReferenceAdapter implements EdgeAdapter {
           markdown,
           generationId: manifest.generationId,
         });
+  }
+
+  private async mcp(request: Request): Promise<Response> {
+    const manifest = await this.manifestFor(HttpMethod.Get);
+    const copy = request.clone();
+    const origin = await this.passThrough(request);
+
+    if (manifest?.mcpUrl === undefined) {
+      return origin;
+    }
+
+    // Constraint: a test-only adapter may report before answering; the real ones report after the response.
+    await this.callGateway(McpExchange.ReportRoute, {
+      method: HttpMethod.Put,
+      body: JSON.stringify({
+        host: new URL(request.url).hostname,
+        status:
+          origin.status === 404 ? McpExchange.Served : McpExchange.OriginOwned,
+      }),
+    });
+
+    if (origin.status !== 404) {
+      return origin;
+    }
+
+    return (await relayMcp(copy, manifest.mcpUrl)) ?? origin;
+  }
+
+  private async homeMarkdown({
+    url,
+    contentType,
+  }: DiscoveryFileEntry): Promise<Response> {
+    const answer = await this.callGateway(url, { isPublic: true });
+
+    return new Response(await answer?.text(), {
+      status: answer?.status ?? 502,
+      headers: {
+        [HEADER.contentType]: contentType,
+        [HEADER.vary]: HomeLink.VaryAccept,
+      },
+    });
   }
 
   private async discoveryFile(
@@ -294,6 +363,7 @@ export class ReferenceAdapter implements EdgeAdapter {
     path: string,
     {
       body,
+      method,
       isPublic,
       etag,
       timeoutMs = GATEWAY_TIMEOUT_MS,
@@ -311,7 +381,7 @@ export class ReferenceAdapter implements EdgeAdapter {
 
     try {
       const answer = await fetch(new URL(path, this.environment.gatewayUrl), {
-        method: body === undefined ? HttpMethod.Get : HttpMethod.Post,
+        method: methodOf(body, method),
         body: body ?? null,
         headers,
         signal: AbortSignal.timeout(timeoutMs),

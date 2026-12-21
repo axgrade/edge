@@ -1,5 +1,6 @@
 export type { EdgeManifest, StepAsideSignal } from './contract.js';
 export {
+  MCP_PATH,
   ROOT_DISCOVERY_FILE_PATHS,
   WELL_KNOWN_DISCOVERY_PREFIX,
 } from './discovery-paths.js';

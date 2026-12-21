@@ -1,4 +1,5 @@
 import { VISITOR_REDIRECT } from '../../src/defaults.js';
+import { HttpMethod } from '../../src/enums/http-method.enum.js';
 
 export function forwardToOrigin(
   request: Request,
@@ -16,4 +17,11 @@ export function forwardToOrigin(
       duplex: 'half',
     }),
   );
+}
+
+export function methodOf(
+  body: string | undefined,
+  method?: HttpMethod,
+): HttpMethod {
+  return method ?? (body === undefined ? HttpMethod.Get : HttpMethod.Post);
 }

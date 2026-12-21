@@ -14,6 +14,7 @@ import {
   VISITOR_REDIRECT,
 } from './defaults.js';
 import { HttpMethod } from './enums/http-method.enum.js';
+import { McpExchange, McpHeader } from './enums/mcp-exchange.enum.js';
 
 export interface VisitorRequest {
   method: HttpMethod;
@@ -95,4 +96,20 @@ export function toRequest(
     body: body ?? null,
     redirect: VISITOR_REDIRECT,
   });
+}
+
+export function mcpPost(path: string = McpExchange.Path): VisitorRequest {
+  return {
+    method: HttpMethod.Post,
+    path,
+    headers: {
+      [HEADER.accept]: `${MEDIA_TYPE.json}, ${McpExchange.EventStream}`,
+      [HEADER.contentType]: MEDIA_TYPE.json,
+      [HEADER.authorization]: McpExchange.Bearer,
+      [McpHeader.Cookie]: McpExchange.VisitorCookie,
+      [McpHeader.SessionId]: McpExchange.Session,
+      [McpHeader.ProtocolVersion]: McpExchange.ProtocolVersion,
+    },
+    body: Buffer.from(McpExchange.Request),
+  };
 }

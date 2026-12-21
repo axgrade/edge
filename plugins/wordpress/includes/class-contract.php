@@ -60,6 +60,7 @@ final class Contract {
 	const HEADER_NOSNIFF         = 'X-Content-Type-Options';
 	const HEADER_CSP             = 'Content-Security-Policy';
 	const ANSWERED_METHODS       = array( 'GET', 'HEAD' );
+	const HEADER_ALLOW           = 'Allow';
 	const MARKDOWN_CACHE_CONTROL = 'private, max-age=300';
 	const MARKDOWN_CONTENT_TYPE  = 'text/markdown; charset=utf-8';
 
@@ -79,12 +80,38 @@ final class Contract {
 	const GATEWAY_REPRESENTATIONS = '/v1/edge/representations/';
 	const GATEWAY_PROBE           = '/v1/edge/probe/';
 	const GATEWAY_AGENT_VISITS    = '/v1/edge/agent-visits';
+	const GATEWAY_MCP_ORIGIN      = '/v1/edge/mcp-origin';
 	const GATEWAY_DIRECTORY       = '/v1/edge/operator-directory/';
 
 	// Constraint: the backend's operator directory (get-edge-operator-directory, ADR-263); a version is a decimal integer.
 	const DIRECTORY_VERSION = '#\A[1-9]\d{0,9}\z#';
 	// Constraint: agent.visit operator and agent are directory tokens, never a raw User-Agent.
 	const DIRECTORY_TOKEN = '#\A[A-Za-z\d][\w.-]{0,79}\z#';
+
+	// Constraint: MCP Streamable HTTP on the customer origin, relayed only at exactly /mcp to the manifest's mcpUrl. Only these
+	// headers cross: never a cookie, a hop-by-hop header or a Set-Cookie; an Authorization only as a Bearer. PHP holds a
+	// worker per open request, so the plugin offers no GET event stream and answers GET with 405, as the spec allows.
+	const MCP_PATH             = '/mcp';
+	const MCP_RELAYED_METHODS  = array( 'POST', 'DELETE' );
+	const MCP_STREAM_METHOD    = 'GET';
+	const MCP_ALLOW            = 'POST, DELETE';
+	const MCP_MAX_BODY_BYTES   = 1024 * 1024;
+	const MCP_BEARER           = '#\ABearer\s#i';
+	const MCP_REQUEST_HEADERS  = array(
+		'HTTP_ACCEPT'               => 'Accept',
+		'CONTENT_TYPE'              => 'Content-Type',
+		'HTTP_MCP_PROTOCOL_VERSION' => 'Mcp-Protocol-Version',
+		'HTTP_MCP_SESSION_ID'       => 'Mcp-Session-Id',
+	);
+	const MCP_RESPONSE_HEADERS = array( 'cache-control', 'content-type', 'mcp-protocol-version', 'mcp-session-id', 'www-authenticate' );
+
+	// Constraint: RFC 8288 — the home links each of these files the manifest serves; /index.md as the markdown alternate.
+	const HOME_LINKS = array(
+		'/sitemap.xml'             => 'sitemap',
+		'/openapi.json'            => 'service-desc',
+		'/.well-known/api-catalog' => 'api-catalog',
+		'/.well-known/ard.json'    => 'ard',
+	);
 
 	// Constraint: AXG-588 and contract.md — the install probe path.
 	const PROBE_PATH = '#^/_axgrade/probe/(?<nonce>[\w-]{1,128})$#';

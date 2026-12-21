@@ -4,14 +4,16 @@ Every code-running adapter behaves the same; the conformance suite is the gate f
 
 ## Request handling
 
-1. Only `GET` and `HEAD` are ever answered by the adapter. Everything else passes through untouched.
+1. Only `GET` and `HEAD` are ever answered by the adapter, and exactly `/mcp` (item 8). Everything else passes through untouched.
 2. A request gets markdown when its path is approved by the manifest (`approvedPrefixes`, `pathHashes` = SHA-256 of the normalised path) **and** either `Accept` ranks `text/markdown` above `text/html`, or the path is the `.md` twin of an approved path.
 3. Markdown responses carry `Content-Type: text/markdown; charset=utf-8`, `Cache-Control: private, max-age=300`, `Vary: Accept`, `ETag: "<generation>"` (a matching `If-None-Match` on GET/HEAD gets `304`, no body), a canonical `Link` to the HTML URL and `X-AxGrade-Generation`.
-4. HTML of an approved path gets one header added: `Link: <path.md>; rel="alternate"; type="text/markdown"`. The body is not touched (WebMCP injection is Cloudflare-only, ADR-134).
+4. HTML of an approved path gets two headers added: `Link: <path.md>; rel="alternate"; type="text/markdown"` and `Vary: Accept`. The body is not touched (WebMCP injection is Cloudflare-only, ADR-134).
 5. Everything else is byte-for-byte pass-through.
 6. `/_axgrade/probe/<nonce>` is forwarded to `GET /v1/edge/probe/<nonce>?host=` with the edge key (installation verification, AXG-588).
 7. Each entry of `manifest.files` (`{ path, url, contentType }`) is served at its `path`. The origin is asked first and wins; ours replaces only its 404. The body comes from the entry's absolute public `url` (built by the backend), fetched without the key, served with the entry's `contentType`, cached per generation; any failure answers the origin's response. The edge holds no backend route shape or second host for these files.
-8. Step-aside (ADR-380): while the manifest's `stepAside` or the last telemetry receipt says `quotaExhausted`, no markdown is served; agent requests pass through and are counted with representation `origin`. The Link alternate and discovery files keep being served. It lasts until `renewsAt` passes or a later signal lifts it; a null `renewsAt` waits for that signal.
+8. `/mcp` (exactly) with `POST`/`GET`/`DELETE` and a manifest `mcpUrl`: the origin is asked first and wins; on its 404 the request is relayed to that fixed URL with the body (≤ 1 MiB), only the MCP request headers and a Bearer `Authorization`, never a cookie; the answer streams back with only the MCP response headers, `nosniff` and `X-AxGrade-Installation`, never a `Set-Cookie`; any failure or upstream 5xx keeps the origin's 404. WordPress answers GET with 405 (no event stream).
+9. The home `/`: an `Accept` that prefers markdown gets the manifest's `/index.md` file with `Vary: Accept`, without asking the origin; its HTML gets `Vary: Accept` and an RFC 8288 `Link` per listed discovery file (`/index.md` alternate, `sitemap`, `service-desc`, `api-catalog`, `ard`). Every HTML answer the adapter negotiates carries `Vary: Accept`.
+10. Step-aside (ADR-380): while the manifest's `stepAside` or the last telemetry receipt says `quotaExhausted`, no markdown is served; agent requests pass through and are counted with representation `origin`. The Link alternate and discovery files keep being served. It lasts until `renewsAt` passes or a later signal lifts it; a null `renewsAt` waits for that signal.
 
 ## Manifest
 
@@ -23,7 +25,7 @@ Every code-running adapter behaves the same; the conformance suite is the gate f
 ## Gateway calls
 
 - One edge key (`axge_<32 hex>_<base64url>`, opaque) as `Authorization: Bearer <key>`, and `X-AxGrade-Edge: <runtime>/<semver>+<sha256>`, on every call but the public discovery routes; the default gateway is `https://edge.axgrade.info`. Nothing from the visitor's request (cookies, `Authorization`, IP, User-Agent) is forwarded.
-- Routes: `GET /v1/edge/manifest`, `GET /v1/edge/representations/<pathHash>?host=&format=markdown`, `GET /v1/edge/probe/<nonce>?host=`, `GET /v1/edge/operator-directory/<version>`, `POST /v1/edge/agent-visits`.
+- Routes: `GET /v1/edge/manifest`, `GET /v1/edge/representations/<pathHash>?host=&format=markdown`, `GET /v1/edge/probe/<nonce>?host=`, `GET /v1/edge/operator-directory/<version>`, `POST /v1/edge/agent-visits`, `PUT /v1/edge/mcp-origin` (`{ host, status: served | origin_owned }`, 204; sent after the response on a change of who answers `/mcp` and at least every 6 h; network error, 429 or 5xx retried after `Retry-After` or 60 s; 401 revokes).
 - Short timeouts; any error, timeout or non-2xx answer → pass-through. A `401` on the manifest or a representation means the key was revoked: pass everything through until the next manifest refresh succeeds. A `401` on the probe never revokes.
 
 ## Cache

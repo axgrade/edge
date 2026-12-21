@@ -37,6 +37,20 @@ describe('discovery files without route handlers', () => {
     },
   );
 
+  it('checks the origin with the query a scanner appended to a discovery file', async () => {
+    const fetchOrigin = vi.fn((request: Request) =>
+      Promise.resolve(new Response(request.url, { status: 200 })),
+    );
+
+    const { request, event } = visit('/llms.txt?x=123', { headers: {} });
+
+    await hostWith({ fetchOrigin }).handle(request, event);
+
+    expect(fetchOrigin).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'HEAD' }),
+    );
+  });
+
   it('continues to the site when the origin check fails', async () => {
     const { request, event } = visit('/llms.txt', { headers: {} });
 
