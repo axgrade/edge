@@ -1,6 +1,6 @@
 {
   "name": "@axgrade/edge-cloudflare",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Cloudflare Worker host of the AxGrade edge core: serves the agent-ready version of a proxied zone.",
   "license": "Apache-2.0",
   "type": "module",
