@@ -65,7 +65,22 @@ final class HomeTest extends Edge_Test_Case {
 		}
 	}
 
-	public function test_links_the_markdown_alternate_once_on_an_approved_home(): void {
+	public function test_links_the_markdown_alternate_once_on_a_listed_home(): void {
+		$this->serve_manifest(
+			array(
+				'approvedPrefixes' => array( '/' ),
+				'pathHashes'       => array( hash( 'sha256', '/' ) ),
+				'files'            => array( self::entry( '/index.md', self::INDEX_URL, 'text/markdown' ) ),
+			)
+		);
+
+		$decision = $this->send( self::home( self::BROWSER ) );
+
+		$this->assertSame( '/', $decision->html_path );
+		$this->assertSame( array(), $decision->links );
+	}
+
+	public function test_keeps_the_index_md_alternate_on_a_home_approved_only_by_a_prefix(): void {
 		$this->serve_manifest(
 			array(
 				'approvedPrefixes' => array( '/' ),
@@ -75,8 +90,8 @@ final class HomeTest extends Edge_Test_Case {
 
 		$decision = $this->send( self::home( self::BROWSER ) );
 
-		$this->assertSame( '/', $decision->html_path );
-		$this->assertSame( array(), $decision->links );
+		$this->assertSame( '', $decision->html_path );
+		$this->assertSame( array( self::ALTERNATE ), $decision->links );
 	}
 
 	public function test_leaves_a_home_the_manifest_says_nothing_about_to_wordpress(): void {

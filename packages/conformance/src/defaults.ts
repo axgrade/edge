@@ -81,6 +81,7 @@ export const PAGE = {
   stepAside: '/docs/step-aside',
   afterProbe: '/docs/after-probe',
   revalidated: '/docs/revalidated',
+  unlisted: '/docs/unlisted',
 } as const;
 export const BUSINESS_SLUG = 'conformance-shop';
 export const OPERATOR_DIRECTORY_VERSION = 'conformance-1';

@@ -200,7 +200,11 @@ describe('markdown representation', () => {
 
 describe('html of an approved path', () => {
   it('adds only the Link alternate header and keeps the origin body and headers', async () => {
-    const harness = createHarness(servingGateway());
+    const pathHashes = [await sha256Hex(START_PATH)];
+
+    const harness = createHarness(
+      servingGateway(manifestFixture({ pathHashes })),
+    );
 
     const response = await harness.serve(
       siteRequest(START_PATH, { headers: { accept: 'text/html' } }),
@@ -213,6 +217,22 @@ describe('html of an approved path', () => {
     expect(response.headers.get('set-cookie')).toBe('session=abc');
     expect(response.headers.get('x-origin')).toBe('yes');
     await expectOriginAnswer(response);
+  });
+
+  it('announces no Link alternate for a path approved only by its prefix, and still serves its markdown', async () => {
+    const harness = createHarness(servingGateway());
+
+    const html = await harness.serve(
+      siteRequest(START_PATH, { headers: { accept: 'text/html' } }),
+    );
+
+    expect(html.headers.get('link')).toBeNull();
+    expect(html.headers.get('vary')).toBe('Accept');
+    await expectOriginAnswer(html);
+
+    const markdown = await harness.serve(startRequest());
+
+    expect(await markdown.text()).toBe(MARKDOWN);
   });
 
   it('keeps the origin body a stream instead of buffering it', async () => {
@@ -233,8 +253,12 @@ describe('html of an approved path', () => {
     expect(response.body).toBeInstanceOf(ReadableStream);
   });
 
-  it('points the root page to /index.md', async () => {
-    const manifest = manifestFixture({ approvedPrefixes: ['/'] });
+  it('points the listed root page to /index.md', async () => {
+    const manifest = manifestFixture({
+      approvedPrefixes: ['/'],
+      pathHashes: [await sha256Hex('/')],
+    });
+
     const harness = createHarness(servingGateway(manifest));
 
     const response = await harness.serve(siteRequest('/'));

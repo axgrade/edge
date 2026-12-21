@@ -14,6 +14,8 @@ import {
   UCP_PROFILE,
   GENERATION,
   HASH_APPROVED_PATH,
+  ORIGIN_PATH,
+  PAGE,
   MANIFEST_TTL_SECONDS,
   OPERATOR_DIRECTORY_VERSION,
   QUOTA,
@@ -85,6 +87,9 @@ export function publicFiles(): PublicFile[] {
   ];
 }
 
+// Constraint: pages listed in pathHashes besides HASH_APPROVED_PATH; only a listed page gets the Link alternate, PAGE.unlisted never.
+const LISTED_PATHS = [PAGE.html, PAGE.stepAside, ORIGIN_PATH.linked];
+
 export function manifestFor(
   installationId: string,
   publicBase: string,
@@ -94,7 +99,7 @@ export function manifestFor(
     installationId,
     generationId: GENERATION.current,
     approvedPrefixes: [APPROVED_PREFIX],
-    pathHashes: [sha256Hex(HASH_APPROVED_PATH)],
+    pathHashes: [HASH_APPROVED_PATH, ...LISTED_PATHS].map(sha256Hex),
     ttlSeconds: MANIFEST_TTL_SECONDS,
     staleWindowSeconds: 0,
     classifiedAgentOptIn: [],

@@ -12,17 +12,17 @@ The core never imports a runtime API, and nothing in this repository imports AxG
 
 Each installation has one edge key (`axge_<32 hex>_<base64url>`, opaque to the adapter), scoped to one site host and its approved path prefixes. With it the adapter downloads the manifest from `GET /v1/edge/manifest`:
 
-| Field                              | Meaning                                                                                |
-| ---------------------------------- | -------------------------------------------------------------------------------------- |
-| `contractVersion`                  | `edge-manifest/1`; an unknown major version makes the adapter pass everything through  |
-| `installationId`, `generationId`   | which installation and which content generation the manifest describes                 |
-| `approvedPrefixes`, `pathHashes`   | approved paths; hashes are SHA-256 of the normalised path                              |
-| `ttlSeconds`, `staleWindowSeconds` | how long the manifest is fresh, and how long a stale copy may be used while refreshing |
-| `classifiedAgentOptIn`             | which classified agent kinds receive markdown without asking for it (off by default)   |
-| `operatorDirectoryVersion`         | which version of the verified agent operator directory to use                          |
-| `mcpUrl`                           | the hosted MCP URL of the business                                                     |
-| `files`                            | discovery files to serve on the site: `{ path, url, contentType }`                     |
-| `stepAside`                        | `{ quotaExhausted, renewsAt }`: whether the agent answers quota is used up (ADR-380)   |
+| Field                              | Meaning                                                                                                            |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `contractVersion`                  | `edge-manifest/1`; an unknown major version makes the adapter pass everything through                              |
+| `installationId`, `generationId`   | which installation and which content generation the manifest describes                                             |
+| `approvedPrefixes`, `pathHashes`   | approved paths; hashes are SHA-256 of the normalised path; only a listed hash is announced with a `Link` alternate |
+| `ttlSeconds`, `staleWindowSeconds` | how long the manifest is fresh, and how long a stale copy may be used while refreshing                             |
+| `classifiedAgentOptIn`             | which classified agent kinds receive markdown without asking for it (off by default)                               |
+| `operatorDirectoryVersion`         | which version of the verified agent operator directory to use                                                      |
+| `mcpUrl`                           | the hosted MCP URL of the business                                                                                 |
+| `files`                            | discovery files to serve on the site: `{ path, url, contentType }`                                                 |
+| `stepAside`                        | `{ quotaExhausted, renewsAt }`: whether the agent answers quota is used up (ADR-380)                               |
 
 A manifest that is missing, invalid or older than `ttlSeconds + staleWindowSeconds` means pass-through for every request. The adapter sends `If-None-Match` with the last `ETag`; a `304` keeps the manifest and resets its age.
 
@@ -44,7 +44,7 @@ request ─▶ exactly /mcp, POST/GET/DELETE, manifest mcpUrl? ─yes─▶ orig
          approved path? ─no──────────────────────────────────────▶ origin (the home: + Link headers to its discovery files)
               │yes
               ▼
-         asks for markdown (Accept or .md twin)? ─no─▶ origin + Link alternate header + Vary: Accept
+         asks for markdown (Accept or .md twin)? ─no─▶ origin + Vary: Accept (+ Link alternate when pathHashes lists the path)
               │yes
               ▼
          quota used up (step-aside)? ─yes────────────────────────▶ origin

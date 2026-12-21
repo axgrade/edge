@@ -12,6 +12,8 @@ export interface Negotiation {
   pathHash: string;
   format: RepresentationFormat;
   classification: AgentClassification;
+  // Constraint: only a path listed in pathHashes is known to have a representation; a prefix approves the negotiation only.
+  isListed: boolean;
 }
 
 export interface NegotiationInput {
@@ -26,11 +28,12 @@ export async function negotiate(
   const { htmlPath, isMarkdownTwin } = requestPathOf(new URL(request.url));
   const pathHash = await sha256Hex(htmlPath);
 
-  const isApproved =
-    manifest.pathHashes.includes(pathHash) ||
-    manifest.approvedPrefixes.some((prefix) => isUnderPrefix(htmlPath, prefix));
+  const isListed = manifest.pathHashes.includes(pathHash);
 
-  if (!isApproved) {
+  if (
+    !isListed &&
+    !manifest.approvedPrefixes.some((prefix) => isUnderPrefix(htmlPath, prefix))
+  ) {
     return undefined;
   }
 
@@ -50,7 +53,7 @@ export async function negotiate(
       ? RepresentationFormat.Markdown
       : RepresentationFormat.Html;
 
-  return { htmlPath, pathHash, format, classification };
+  return { htmlPath, pathHash, format, classification, isListed };
 }
 
 export function isAgentVisit({ format, classification }: Negotiation): boolean {

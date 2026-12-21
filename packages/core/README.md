@@ -39,7 +39,7 @@ Every host follows this flow. Each host README links here and adds only what is 
    - `Accept` ranks `text/markdown` above `text/html`;
    - the caller is a classified agent whose class the site owner opted in (off by default).
 
-   Otherwise the HTML page comes from the origin unchanged, with two headers added: `Link: </page.md>; rel="alternate"; type="text/markdown"` and `Vary: Accept`. They are added only to 2xx `text/html` answers.
+   Otherwise the HTML page comes from the origin unchanged, with `Vary: Accept` added, and `Link: </page.md>; rel="alternate"; type="text/markdown"` when the manifest lists the path in `pathHashes`. A path approved only by a prefix still gets the markdown when asked, but is not announced, since the backend may have no representation for it. Both headers are added only to 2xx `text/html` answers.
 
    The home `/` follows the same rule even when it is not an approved page. Asked for markdown (the same q-aware `Accept` rule), it answers the manifest's `/index.md` file with `Cache-Control: private, max-age=300` and `Vary: Accept`, without asking the origin. Its HTML gets `Vary: Accept` and one RFC 8288 `Link` per discovery file the manifest lists: `</index.md>; rel="alternate"; type="text/markdown"`, `</sitemap.xml>; rel="sitemap"`, `</openapi.json>; rel="service-desc"`, `</.well-known/api-catalog>; rel="api-catalog"` and `</.well-known/ard.json>; rel="ard"`. A home whose manifest lists none of them is untouched.
 

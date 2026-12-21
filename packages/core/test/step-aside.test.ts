@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AgentVisitRepresentation } from '../src/enums/agent-visit-representation.enum.js';
 import { type StepAsideSignal } from '../src/index.js';
+import { sha256Hex } from '../src/web/request-path.js';
 import { NOT_EXHAUSTED } from './support/fake-gateway.js';
 import {
   createHarness,
@@ -57,7 +58,12 @@ describe('step-aside (ADR-380)', () => {
 
   it('keeps adding the Link alternate to html while stepping aside', async () => {
     const harness = createHarness(
-      servingGateway(manifestFixture({ stepAside: EXHAUSTED_WITHOUT_RENEWAL })),
+      servingGateway(
+        manifestFixture({
+          stepAside: EXHAUSTED_WITHOUT_RENEWAL,
+          pathHashes: [await sha256Hex('/docs/start')],
+        }),
+      ),
     );
 
     const response = await harness.serve(siteRequest('/docs/start'));

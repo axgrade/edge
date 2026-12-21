@@ -99,7 +99,10 @@ final class Edge_Handler {
 		// Constraint: a person reading html is not an agent visit; a declared agent is.
 		$visit = $negotiation->is_agent_visit() ? $negotiation->visit( Agent_Visit_Representation::Origin ) : null;
 
-		return Decision::alternate( $negotiation->html_path, $visit, $is_home ? self::home_links( $manifest, true ) : array() );
+		// Constraint: announcing a twin the backend lacks sends scanners to a 404; a path approved only by its prefix is not announced.
+		$is_listed = in_array( $negotiation->path_hash, $manifest->path_hashes, true );
+
+		return Decision::alternate( $is_listed ? $negotiation->html_path : '', $visit, $is_home ? self::home_links( $manifest, $is_listed ) : array() );
 	}
 
 	/**

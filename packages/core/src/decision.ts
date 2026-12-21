@@ -42,7 +42,7 @@ export function alternateFor(
   negotiation: Negotiation,
   homeLinks: readonly string[],
 ): Alternate {
-  const { htmlPath, classification } = negotiation;
+  const { htmlPath, classification, isListed } = negotiation;
 
   // Constraint: a person reading html is not an agent visit; a declared agent is.
   const visit = isAgentVisit(negotiation)
@@ -54,8 +54,12 @@ export function alternateFor(
       }
     : undefined;
 
+  // Constraint: announcing a twin the backend lacks sends scanners to a 404, so a path approved only by its
+  // prefix still negotiates but is not announced.
+  const alternate = isListed ? [alternateLinkOf(htmlPath)] : [];
+
   // Order: the home lists its markdown twin among its links, so the Set keeps one copy.
-  const links = [...new Set([alternateLinkOf(htmlPath), ...homeLinks])];
+  const links = [...new Set([...alternate, ...homeLinks])];
 
   return { kind: DecisionKind.Alternate, links, visit };
 }

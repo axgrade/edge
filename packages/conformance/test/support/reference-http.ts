@@ -65,6 +65,10 @@ export function markdownResponse(
   );
 }
 
+export function isListed(manifest: EdgeManifest, path: string): boolean {
+  return manifest.pathHashes.includes(sha256Hex(path));
+}
+
 export function withAlternateLink(origin: Response, path: string): Response {
   // Workaround: undici cancels an unlocked body when its Response is garbage-collected; piping locks it.
   const body = origin.body?.pipeThrough(new TransformStream()) ?? null;

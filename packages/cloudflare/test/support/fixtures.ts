@@ -25,7 +25,11 @@ export function manifestFixture(): EdgeManifest {
     contractVersion: EDGE_MANIFEST_CONTRACT,
     ...OWN_IDENTITY,
     approvedPrefixes: ['/docs'],
-    pathHashes: [],
+    // Constraint: only a page listed in pathHashes gets the Link alternate; a prefix alone approves the negotiation.
+    // SHA-256 of DOCS_PATH.
+    pathHashes: [
+      '6e31fb2104341218f0207ece09711e85cb6feefed6fe0f9520f3c4fe2b9d55ea',
+    ],
     ttlSeconds: 300,
     staleWindowSeconds: 600,
     classifiedAgentOptIn: [],

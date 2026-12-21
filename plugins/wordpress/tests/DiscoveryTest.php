@@ -253,6 +253,7 @@ final class DiscoveryTest extends Edge_Test_Case {
 	}
 
 	public function test_the_response_hook_appends_link_and_leaves_body_emission_to_the_origin(): void {
+		$this->serve_manifest( array( 'pathHashes' => array( hash( 'sha256', '/docs/guide' ) ) ) );
 		$this->route_origin_request( '/docs/guide', 'GET', self::HTML );
 		add_filter( Plugin::PUBLIC_PATH, static fn (): bool => true );
 		\WP_Fake::$headers = array(

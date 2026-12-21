@@ -27,6 +27,7 @@ import { discoveryFileAt, isServableBody } from './reference-discovery.js';
 import {
   htmlPathOf,
   isApproved,
+  isListed,
   markdownResponse,
   prefersMarkdown,
   withAlternateLink,
@@ -145,7 +146,9 @@ export class ReferenceAdapter implements EdgeAdapter {
 
     const origin = await this.passThrough(request);
 
-    return this.cached === undefined ? origin : withAlternateLink(origin, path);
+    return this.cached === undefined || !isListed(manifest, path)
+      ? origin
+      : withAlternateLink(origin, path);
   }
 
   private async markdownPage(
