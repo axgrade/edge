@@ -130,6 +130,20 @@ describe('manifest lifetime', () => {
       expect(harness.pending).toHaveLength(1);
     });
 
+    it('waits up to discoveryTimeoutMs for a request only agents make, and serves it once the manifest arrives', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+
+      const { gateway, release } = slowManifest();
+      const harness = createHarness(gateway);
+
+      const serving = harness.serve(markdownRequest('/docs/a'));
+
+      await vi.advanceTimersByTimeAsync(800);
+      release();
+
+      expect(await (await serving).text()).toBe(MARKDOWN);
+    });
+
     it('clears the wait timer once the manifest arrives first', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
@@ -148,7 +162,7 @@ describe('manifest lifetime', () => {
 
       const first = harness.serve(markdownRequest('/docs/a'));
 
-      await vi.advanceTimersByTimeAsync(300);
+      await vi.advanceTimersByTimeAsync(1500);
 
       expect(await (await first).text()).toBe(ORIGIN_HTML);
 

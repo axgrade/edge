@@ -11,4 +11,6 @@ export enum GatewayFault {
   TelemetryError = 'telemetry-error',
   DiscoveryFileError = 'discovery-file-error',
   UnsafeSitemap = 'unsafe-sitemap',
+  // Constraint: only the manifest answers late, by SLOW_MANIFEST_MS; every other route answers at once.
+  SlowManifest = 'slow-manifest',
 }

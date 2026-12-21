@@ -7,7 +7,7 @@ Every code-running adapter behaves the same; the conformance suite is the gate f
 1. Only `GET` and `HEAD` are ever answered by the adapter, and exactly `/mcp` (item 8). Everything else passes through untouched.
 2. A request gets markdown when its path is approved by the manifest (`approvedPrefixes`, `pathHashes` = SHA-256 of the normalised path) **and** either `Accept` ranks `text/markdown` above `text/html`, or the path is the `.md` twin of an approved path.
 3. Markdown responses carry `Content-Type: text/markdown; charset=utf-8`, `Cache-Control: private, max-age=300`, `Vary: Accept`, `ETag: "<generation>"` (a matching `If-None-Match` on GET/HEAD gets `304`, no body), a canonical `Link` to the HTML URL and `X-AxGrade-Generation`.
-4. HTML of an approved path gets two headers added: `Link: <path.md>; rel="alternate"; type="text/markdown"` and `Vary: Accept`. The body is not touched (WebMCP injection is Cloudflare-only, ADR-134).
+4. HTML of an approved path gets `Vary: Accept`, and `Link: <path.md>; rel="alternate"; type="text/markdown"` only when the path is listed in `pathHashes`: a prefix approves the negotiation, the announcement needs the hash (announcing a twin the backend lacks sends scanners to a 404). The body is not touched (WebMCP injection is Cloudflare-only, ADR-134).
 5. Everything else is byte-for-byte pass-through.
 6. `/_axgrade/probe/<nonce>` is forwarded to `GET /v1/edge/probe/<nonce>?host=` with the edge key (installation verification, AXG-588).
 7. Each entry of `manifest.files` (`{ path, url, contentType }`) is served at its `path`. The origin is asked first and wins; ours replaces only its 404. The body comes from the entry's absolute public `url` (built by the backend), fetched without the key, served with the entry's `contentType`, cached per generation; any failure answers the origin's response. The edge holds no backend route shape or second host for these files.
@@ -19,6 +19,7 @@ Every code-running adapter behaves the same; the conformance suite is the gate f
 
 - `GET /v1/edge/manifest` with the edge key, cached for `ttlSeconds`, served stale up to `staleWindowSeconds` while refreshing. `If-None-Match` carries the last `ETag`; a 304 keeps the manifest and resets its age.
 - Fields beyond ADR-287: `mcpUrl`, `files: [{ path, url, contentType }]`, `stepAside: { quotaExhausted, renewsAt }`.
+- With no manifest yet (a cold start), a page waits at most `manifestWaitMs` (300 ms) for it; a request only agents make (a discovery file, a `.md` twin, `/mcp`, an `Accept` that prefers markdown) has nothing at the origin and waits up to `discoveryTimeoutMs` (1.5 s). A person never waits longer.
 - Pass everything through when the manifest is missing, invalid, older than `ttlSeconds + staleWindowSeconds`, or has an unknown major `contractVersion` (`packages/core/src/contract-version.ts`).
 - The schema is the backend's, pinned in `contracts/edge-manifest.pin.json`; never edit it by hand.
 

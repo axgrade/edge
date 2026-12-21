@@ -113,15 +113,15 @@ The markdown answer carries `Cache-Control: private, max-age=300` and `Vary: Acc
 
 ### 6. Failure behaviour
 
-| Situation                                                            | What visitors get                                                        |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| No edge key                                                          | your app, unchanged; the gateway is never called                         |
-| Gateway down, slower than its timeout, or answering anything but 200 | your app, unchanged                                                      |
-| First `GET`/`HEAD` after start                                       | waits for the manifest (at most 300 ms); on failure, your app, unchanged |
-| `401` from the gateway (key revoked)                                 | your app, unchanged, until a manifest refresh succeeds                   |
-| Invalid manifest, unknown contract major, wrong tenant or generation | your app, unchanged                                                      |
-| Discovery file missing, slow or failing at its public URL            | your app's own `404`                                                     |
-| An error thrown while building the request or inside the core        | your app, unchanged; a held discovery answer is replayed                 |
+| Situation                                                            | What visitors get                                                                                                                               |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| No edge key                                                          | your app, unchanged; the gateway is never called                                                                                                |
+| Gateway down, slower than its timeout, or answering anything but 200 | your app, unchanged                                                                                                                             |
+| First `GET`/`HEAD` after start                                       | waits for the manifest (at most 300 ms for a page, 1.5 s for a discovery file, `.md` twin or markdown request); on failure, your app, unchanged |
+| `401` from the gateway (key revoked)                                 | your app, unchanged, until a manifest refresh succeeds                                                                                          |
+| Invalid manifest, unknown contract major, wrong tenant or generation | your app, unchanged                                                                                                                             |
+| Discovery file missing, slow or failing at its public URL            | your app's own `404`                                                                                                                            |
+| An error thrown while building the request or inside the core        | your app, unchanged; a held discovery answer is replayed                                                                                        |
 
 The middleware never answers with an error page of its own.
 

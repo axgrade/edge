@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ADDED_LINK } from '../contract-checks.js';
 import {
-  alternateLink,
   authorizationFor,
   GATEWAY_PATH,
   GATEWAY_QUERY,
@@ -16,12 +14,9 @@ import {
   GUIDE_PATH,
   HASH_APPROVED_PATH,
   INSTALLATION,
-  ORIGIN_LINK,
-  ORIGIN_PATH,
   PAGE,
   PROBE_NONCE,
 } from '../defaults.js';
-import { ConformanceProfile } from '../enums/conformance-profile.enum.js';
 import { manifestFor } from '../fixture-text.js';
 import { manifestEtag } from '../gateway-answers.js';
 import { waitForManifestExpiry } from '../manifest-expiry.js';
@@ -30,6 +25,7 @@ import {
   htmlRequest,
   markdownRequest,
 } from '../visitor-requests.js';
+import { describeAlternateLink } from './alternate-link.js';
 import { type ConformanceSuite } from './suite.js';
 
 export function describeMarkdown(suite: ConformanceSuite): void {
@@ -81,24 +77,7 @@ export function describeMarkdown(suite: ConformanceSuite): void {
     });
   });
 
-  describe('HTML of an approved path', () => {
-    beforeEach(() => adapter.prepareManifest());
-
-    it('adds only the Link alternate and leaves the rest as the origin sent it', async () => {
-      const path = PAGE.html;
-
-      const [exchange] = await checks.passesThrough(
-        [htmlRequest(path)],
-        ADDED_LINK,
-      );
-
-      expect(exchange?.response.headers.get(HEADER.link)).toBe(
-        alternateLink(path),
-      );
-    });
-
-    describeOriginLink(suite);
-  });
+  describeAlternateLink(suite);
 
   describe('installation probe', () => {
     it('forwards /_axgrade/probe/<nonce> to the gateway with the edge key and answers no-store', async () => {
@@ -150,39 +129,5 @@ export function describeMarkdown(suite: ConformanceSuite): void {
 
       checks.gatewayCallsAreClean();
     });
-  });
-}
-
-function describeOriginLink({ checks, profile }: ConformanceSuite): void {
-  const linked = (): Promise<string | null> =>
-    checks
-      .passesThrough([htmlRequest(ORIGIN_PATH.linked)], ADDED_LINK)
-      .then(
-        ([exchange]) => exchange?.response.headers.get(HEADER.link) ?? null,
-      );
-
-  if (profile === ConformanceProfile.Middleware) {
-    // Constraint: documented middleware behaviour; the origin's configured Link is replaced, not kept.
-    it("replaces the origin's own Link header with the Link alternate (middleware profile)", async () => {
-      expect(await linked()).toBe(alternateLink(ORIGIN_PATH.linked));
-    });
-
-    return;
-  }
-
-  if (profile === ConformanceProfile.MiddlewareOriginLink) {
-    // Constraint: the origin's own Link wins over the middleware's; a page without one still gets the
-    // alternate ('adds only the Link alternate' above).
-    it("keeps the origin's own Link header and leaves the Link alternate out (middleware origin-link profile)", async () => {
-      expect(await linked()).toBe(ORIGIN_LINK);
-    });
-
-    return;
-  }
-
-  it("appends the Link alternate after the origin's own Link header", async () => {
-    expect(await linked()).toBe(
-      `${ORIGIN_LINK}, ${alternateLink(ORIGIN_PATH.linked)}`,
-    );
   });
 }

@@ -15,4 +15,7 @@ export interface ConformanceSuite {
   profile: ConformanceProfile;
   // Constraint: only a JS adapter can be started twice, with two keys.
   startsTwoInstallations: boolean;
+  // Constraint: a JS adapter loads the manifest per instance on a request; the WordPress plugin keeps it in its
+  // database, refreshed by cron, so it has no cold start.
+  loadsManifestOnRequest: boolean;
 }

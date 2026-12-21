@@ -112,11 +112,23 @@ final class MarkdownTest extends Edge_Test_Case {
 		$this->assertSame( Fake_Gateway::markdown_of( '/docs/guide' ), $decision->response->body );
 	}
 
-	public function test_lets_wordpress_answer_html_of_an_approved_path_with_the_link_alternate(): void {
+	public function test_lets_wordpress_answer_html_of_a_listed_path_with_the_link_alternate(): void {
+		$this->serve_manifest( array( 'pathHashes' => array( hash( 'sha256', '/docs/html' ) ) ) );
+
 		$decision = $this->send( self::html_request( '/docs/html' ) );
 
 		$this->assertSame( Decision_Kind::Alternate, $decision->kind );
 		$this->assertSame( '/docs/html', $decision->html_path );
+	}
+
+	public function test_announces_no_link_alternate_for_a_path_approved_only_by_its_prefix(): void {
+		$html     = $this->send( self::html_request( '/docs/html' ) );
+		$markdown = $this->send( self::markdown_request( '/docs/html' ) );
+
+		$this->assertSame( Decision_Kind::Alternate, $html->kind );
+		$this->assertSame( '', $html->html_path );
+		$this->assertSame( array(), $html->links );
+		$this->assertSame( Fake_Gateway::markdown_of( '/docs/html' ), $markdown->response->body );
 	}
 
 	public function test_serves_markdown_to_an_opted_in_classified_agent_without_asking(): void {

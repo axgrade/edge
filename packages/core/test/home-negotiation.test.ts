@@ -46,13 +46,14 @@ function home(accept: string, method = 'GET'): Request {
 }
 
 describe('the home page', () => {
-  it('answers markdown from /index.md with Vary: Accept when Accept prefers it', async () => {
+  it('answers markdown from /index.md, private and with Vary: Accept, when Accept prefers it', async () => {
     const harness = homeHarness();
 
     const response = await harness.serve(home('text/markdown'));
 
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe(MARKDOWN_TYPE);
+    expect(response.headers.get('cache-control')).toBe('private, max-age=300');
     expect(response.headers.get('vary')).toBe('Accept');
     expect(await response.text()).toBe(HOME_MARKDOWN);
     expect(harness.origin.requests).toEqual([]);

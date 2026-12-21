@@ -42,7 +42,11 @@ const MANIFEST: EdgeManifest = {
   installationId: 'installation-a',
   generationId: 'generation-1',
   approvedPrefixes: ['/docs'],
-  pathHashes: [],
+  // Constraint: only a page listed in pathHashes gets the Link alternate; a prefix alone approves the negotiation.
+  // SHA-256 of APPROVED_PATH.
+  pathHashes: [
+    '79f06c4511ce1f5f08c3f200e6a5dfc9b4fe90fd6b5e4a4b5877420f16534350',
+  ],
   ttlSeconds: 300,
   staleWindowSeconds: 60,
   classifiedAgentOptIn: [],

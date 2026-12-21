@@ -20,7 +20,7 @@ import type { EdgeContext } from './ports.js';
 import type { ProbeResponder } from './probe-responder.js';
 import type { VisitTelemetry } from './visit-telemetry.js';
 import { isMcpRequest } from './web/mcp-relay.js';
-import { negotiate } from './web/negotiate.js';
+import { isAgentOnlyRequest, negotiate } from './web/negotiate.js';
 import { homeLinksOf } from './web/responses.js';
 
 export interface EdgeHandlerDeps {
@@ -72,7 +72,10 @@ export class EdgeHandler {
       return probe;
     }
 
-    const manifest = await this.deps.manifests.read(context);
+    const manifest = await this.deps.manifests.read(
+      context,
+      isAgentOnlyRequest(request),
+    );
 
     if (manifest === undefined) {
       return passThrough(PassThroughReason.NoManifest);

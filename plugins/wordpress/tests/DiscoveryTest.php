@@ -144,6 +144,33 @@ final class DiscoveryTest extends Edge_Test_Case {
 		return array( array( 'GET' ), array( 'HEAD' ) );
 	}
 
+	public function test_the_home_markdown_replaces_the_wordpress_no_cache_with_a_private_cache_control(): void {
+		$index_url = Fake_Gateway::FILES_URL . '/shop/index.md';
+		$this->gateway->serve_manifest(
+			array(
+				'files' => array(
+					array(
+						'path'        => '/index.md',
+						'url'         => $index_url,
+						'contentType' => 'text/markdown; charset=utf-8',
+					),
+				),
+			)
+		);
+		$this->route_origin_request( '/' );
+		add_filter( Plugin::PUBLIC_PATH, static fn (): bool => true );
+		\WP_Fake::$headers = array(
+			'content-type'  => array( 'text/html; charset=utf-8' ),
+			'cache-control' => array( 'no-cache, must-revalidate, max-age=0' ),
+		);
+		\AxGrade\Edge\header( 'HTTP/1.1 200 OK' );
+
+		$this->expectOutputString( Fake_Gateway::file_of( $index_url ) );
+		$this->assertTrue( apply_filters( Plugin::ORIGIN_RESPONSE, false ) );
+		$this->assertSame( array( 'private, max-age=300' ), \WP_Fake::$headers['cache-control'] );
+		$this->assertSame( array( 'Accept' ), \WP_Fake::$headers['vary'] );
+	}
+
 	#[DataProvider( 'discovery_methods' )]
 	public function test_replacement_clears_old_entity_headers_and_preserves_each_cookie( string $method ): void {
 		$this->route_origin_request( '/llms.txt', $method );
@@ -253,6 +280,7 @@ final class DiscoveryTest extends Edge_Test_Case {
 	}
 
 	public function test_the_response_hook_appends_link_and_leaves_body_emission_to_the_origin(): void {
+		$this->serve_manifest( array( 'pathHashes' => array( hash( 'sha256', '/docs/guide' ) ) ) );
 		$this->route_origin_request( '/docs/guide', 'GET', self::HTML );
 		add_filter( Plugin::PUBLIC_PATH, static fn (): bool => true );
 		\WP_Fake::$headers = array(

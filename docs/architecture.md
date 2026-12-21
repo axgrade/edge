@@ -12,19 +12,19 @@ The core never imports a runtime API, and nothing in this repository imports AxG
 
 Each installation has one edge key (`axge_<32 hex>_<base64url>`, opaque to the adapter), scoped to one site host and its approved path prefixes. With it the adapter downloads the manifest from `GET /v1/edge/manifest`:
 
-| Field                              | Meaning                                                                                |
-| ---------------------------------- | -------------------------------------------------------------------------------------- |
-| `contractVersion`                  | `edge-manifest/1`; an unknown major version makes the adapter pass everything through  |
-| `installationId`, `generationId`   | which installation and which content generation the manifest describes                 |
-| `approvedPrefixes`, `pathHashes`   | approved paths; hashes are SHA-256 of the normalised path                              |
-| `ttlSeconds`, `staleWindowSeconds` | how long the manifest is fresh, and how long a stale copy may be used while refreshing |
-| `classifiedAgentOptIn`             | which classified agent kinds receive markdown without asking for it (off by default)   |
-| `operatorDirectoryVersion`         | which version of the verified agent operator directory to use                          |
-| `mcpUrl`                           | the hosted MCP URL of the business                                                     |
-| `files`                            | discovery files to serve on the site: `{ path, url, contentType }`                     |
-| `stepAside`                        | `{ quotaExhausted, renewsAt }`: whether the agent answers quota is used up (ADR-380)   |
+| Field                              | Meaning                                                                                                            |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `contractVersion`                  | `edge-manifest/1`; an unknown major version makes the adapter pass everything through                              |
+| `installationId`, `generationId`   | which installation and which content generation the manifest describes                                             |
+| `approvedPrefixes`, `pathHashes`   | approved paths; hashes are SHA-256 of the normalised path; only a listed hash is announced with a `Link` alternate |
+| `ttlSeconds`, `staleWindowSeconds` | how long the manifest is fresh, and how long a stale copy may be used while refreshing                             |
+| `classifiedAgentOptIn`             | which classified agent kinds receive markdown without asking for it (off by default)                               |
+| `operatorDirectoryVersion`         | which version of the verified agent operator directory to use                                                      |
+| `mcpUrl`                           | the hosted MCP URL of the business                                                                                 |
+| `files`                            | discovery files to serve on the site: `{ path, url, contentType }`                                                 |
+| `stepAside`                        | `{ quotaExhausted, renewsAt }`: whether the agent answers quota is used up (ADR-380)                               |
 
-A manifest that is missing, invalid or older than `ttlSeconds + staleWindowSeconds` means pass-through for every request. The adapter sends `If-None-Match` with the last `ETag`; a `304` keeps the manifest and resets its age.
+A manifest that is missing, invalid or older than `ttlSeconds + staleWindowSeconds` means pass-through for every request. On a cold start a page waits at most 300 ms for the first download; a request only agents make (a discovery file, a `.md` twin, `/mcp`, an `Accept` that prefers markdown) waits up to 1.5 s, since the origin has nothing at those paths. The adapter sends `If-None-Match` with the last `ETag`; a `304` keeps the manifest and resets its age.
 
 ## Request handling
 
@@ -44,7 +44,7 @@ request ─▶ exactly /mcp, POST/GET/DELETE, manifest mcpUrl? ─yes─▶ orig
          approved path? ─no──────────────────────────────────────▶ origin (the home: + Link headers to its discovery files)
               │yes
               ▼
-         asks for markdown (Accept or .md twin)? ─no─▶ origin + Link alternate header + Vary: Accept
+         asks for markdown (Accept or .md twin)? ─no─▶ origin + Vary: Accept (+ Link alternate when pathHashes lists the path)
               │yes
               ▼
          quota used up (step-aside)? ─yes────────────────────────▶ origin
@@ -58,7 +58,7 @@ request ─▶ exactly /mcp, POST/GET/DELETE, manifest mcpUrl? ─yes─▶ orig
 
 Markdown responses carry `Content-Type: text/markdown; charset=utf-8`, `Cache-Control: private, max-age=300`, `Vary: Accept`, a strong `ETag` per content generation (`"<generation>"`), a canonical `Link` to the HTML page and `X-AxGrade-Generation`. A `GET` or `HEAD` whose `If-None-Match` matches the ETag (weak comparison, a list or `*`) gets `304` with no body and the same headers; origin responses are never answered with 304.
 
-The home `/` is negotiated even when it is not an approved page: an `Accept` that ranks `text/markdown` above `text/html` gets the manifest's `/index.md` file with `Vary: Accept`, and the HTML home gets `Vary: Accept` and one RFC 8288 `Link` per discovery file the manifest lists (`/index.md` as `rel="alternate"; type="text/markdown"`, `/sitemap.xml` as `sitemap`, `/openapi.json` as `service-desc`, `/.well-known/api-catalog` as `api-catalog`, `/.well-known/ard.json` as `ard`).
+The home `/` is negotiated even when it is not an approved page: an `Accept` that ranks `text/markdown` above `text/html` gets the manifest's `/index.md` file with `Cache-Control: private, max-age=300` and `Vary: Accept`, and the HTML home gets `Vary: Accept` and one RFC 8288 `Link` per discovery file the manifest lists (`/index.md` as `rel="alternate"; type="text/markdown"`, `/sitemap.xml` as `sitemap`, `/openapi.json` as `service-desc`, `/.well-known/api-catalog` as `api-catalog`, `/.well-known/ard.json` as `ard`).
 
 ## MCP on the site's origin
 
