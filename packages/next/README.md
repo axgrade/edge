@@ -38,6 +38,9 @@ export const config = {
   matcher: [
     '/((?!_next/|api/|.*\\.(?!md$)[^/]+$).*)',
     '/llms.txt',
+    '/openapi.json',
+    '/robots.txt',
+    '/sitemap.xml',
     '/.well-known/:path*',
   ],
 };
@@ -61,13 +64,16 @@ A middleware runs before your routes and never sees their answer, and the core s
 
 ### Matcher
 
-Next reads `config.matcher` statically, so copy it into `middleware.ts`; it cannot be imported. The recommended matcher runs the middleware on pages, their `.md` twins, the discovery files (`/llms.txt`, `/agents.md`, `/.well-known/*`) and `/_axgrade/probe/*`, and skips `/_next/*`, `/api/*` and every other file with an extension. If you already have a matcher, keep it and add the recommended one; Next accepts an array:
+Next reads `config.matcher` statically, so copy it into `middleware.ts`; it cannot be imported. The recommended matcher runs the middleware on pages, their `.md` twins, the discovery files (`/llms.txt`, `/agents.md`, `/openapi.json`, `/robots.txt`, `/sitemap.xml`, `/.well-known/*`) and `/_axgrade/probe/*`, and skips `/_next/*`, `/api/*` and every other file with an extension. If you already have a matcher, keep it and add the recommended one; Next accepts an array:
 
 ```ts
 export const config = {
   matcher: [
     '/((?!_next/|api/|.*\\.(?!md$)[^/]+$).*)',
     '/llms.txt',
+    '/openapi.json',
+    '/robots.txt',
+    '/sitemap.xml',
     '/.well-known/:path*',
     '/dashboard/:path*',
   ],
