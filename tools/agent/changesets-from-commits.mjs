@@ -2,7 +2,7 @@
 // Each conventional commit that changed a published package's src or package.json becomes one changeset
 // (feat: minor, fix/perf: patch, `!` or BREAKING CHANGE: major); the files live only in the CI workspace.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = process.cwd();
@@ -86,7 +86,7 @@ for (const [sha, names] of commits) {
       : BUMPS[header?.type];
   const file = join(root, '.changeset', `commit-${sha.slice(0, 12)}.md`);
 
-  if (!header || !bump || existsSync(file)) {
+  if (!header || !bump) {
     continue;
   }
 
