@@ -16,6 +16,7 @@ env:
 jobs:
   release:
     name: Release / version or publish
+    # Constraint: npm provenance (trusted publishing) runs only on GitHub-hosted runners, so this job stays off Blacksmith.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
