@@ -1,3 +1,4 @@
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { prefersMarkdown } from '../src/web/accept.js';
 import { type RequestPath, requestPathOf } from '../src/web/request-path.js';
@@ -42,6 +43,19 @@ describe('requestPathOf', () => {
   ] satisfies [string, RequestPath][])('maps %j', (path, expected) => {
     expect(requestPathOf(new URL(`https://shop.example${path}`))).toEqual(
       expected,
+    );
+  });
+
+  it('maps any URL path to an HTML path that starts with / and has no trailing slash', async () => {
+    await fc.assert(
+      fc.property(fc.webPath(), (path) => {
+        const { htmlPath } = requestPathOf(
+          new URL(`https://shop.example${path}`),
+        );
+
+        expect(htmlPath.startsWith('/')).toBe(true);
+        expect(htmlPath === '/' || !htmlPath.endsWith('/')).toBe(true);
+      }),
     );
   });
 
