@@ -7,6 +7,9 @@ export const config = {
   matcher: [
     '/((?!_next/|api/|.*\\.(?!md$)[^/]+$).*)',
     '/llms.txt',
+    '/openapi.json',
+    '/robots.txt',
+    '/sitemap.xml',
     '/.well-known/:path*',
   ],
 };
