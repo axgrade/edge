@@ -17,12 +17,14 @@ final class Discovery_Responder {
 	/**
 	 * Dependencies.
 	 *
-	 * @param Config         $config  Installation config.
-	 * @param Gateway_Client $gateway Fetches the public file URL, without the key.
+	 * @param Config             $config    Installation config.
+	 * @param Gateway_Client     $gateway   Fetches the public file URL, without the key.
+	 * @param Operator_Directory $directory Stored operator directory.
 	 */
 	public function __construct(
 		private readonly Config $config,
 		private readonly Gateway_Client $gateway,
+		private readonly Operator_Directory $directory,
 	) {}
 
 	/**
@@ -48,11 +50,11 @@ final class Discovery_Responder {
 			Edge_Response::body_for( $request, $body )
 		);
 
-		[ $agent_class ] = classify_agent( $request->user_agent );
+		[ $agent_class, , $operator, $agent ] = classify_agent( $request->user_agent, $this->directory->agents() );
 
 		return Decision::respond(
 			$response,
-			new Visit( $file->path, $agent_class, Agent_Visit_Representation::File, $response->bytes() )
+			new Visit( $file->path, $agent_class, Agent_Visit_Representation::File, $response->bytes(), $operator, $agent )
 		);
 	}
 

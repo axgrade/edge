@@ -156,7 +156,9 @@ final class Plugin {
 	private static function refresh_manifest( array $installation ): void {
 		$config = self::config_for( $installation, true );
 
-		( new Manifest_Store( $config, new Gateway_Client( $config ), new Step_Aside( $config ) ) )->refresh();
+		$gateway = new Gateway_Client( $config );
+
+		( new Manifest_Store( $config, $gateway, new Step_Aside( $config ), new Operator_Directory( $config, $gateway ) ) )->refresh();
 	}
 
 	/**
@@ -182,20 +184,22 @@ final class Plugin {
 		$gateway    = new Gateway_Client( $config );
 		$step_aside = new Step_Aside( $config );
 		$buffer     = new Visit_Buffer( $config->revision );
+		$directory  = new Operator_Directory( $config, $gateway );
 
 		$buffer->ensure_table();
 
 		$handler = new Edge_Handler(
 			$config,
-			new Manifest_Store( $config, $gateway, $step_aside ),
+			new Manifest_Store( $config, $gateway, $step_aside, $directory ),
 			new Probe_Responder( $config, $gateway ),
-			new Markdown_Responder( new Representation_Loader( $config, $gateway ), $step_aside )
+			new Markdown_Responder( new Representation_Loader( $config, $gateway ), $step_aside ),
+			$directory
 		);
 
 		return new self(
 			$config,
 			$handler,
-			new Discovery_Responder( $config, $gateway ),
+			new Discovery_Responder( $config, $gateway, $directory ),
 			new Visit_Telemetry( $config, $gateway, $buffer, $step_aside ),
 			$cache
 		);

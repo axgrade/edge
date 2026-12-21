@@ -21,14 +21,16 @@ final class Manifest_Store {
 	/**
 	 * Dependencies.
 	 *
-	 * @param Config         $config     Installation config.
-	 * @param Gateway_Client $gateway    Gateway.
-	 * @param Step_Aside     $step_aside Receives the manifest's quota signal.
+	 * @param Config             $config     Installation config.
+	 * @param Gateway_Client     $gateway    Gateway.
+	 * @param Step_Aside         $step_aside Receives the manifest's quota signal.
+	 * @param Operator_Directory $directory Downloaded with the manifest, never during a request.
 	 */
 	public function __construct(
 		private readonly Config $config,
 		private readonly Gateway_Client $gateway,
 		private readonly Step_Aside $step_aside,
+		private readonly Operator_Directory $directory,
 	) {}
 
 	/**
@@ -171,6 +173,7 @@ final class Manifest_Store {
 		schedule_edge_job( self::CRON_HOOK, $this->config, (int) ceil( $now + $manifest->ttl_seconds ) );
 
 		prime_discovery_peers( $this->config, $manifest->files, $lifetime );
+		$this->directory->refresh( $manifest->operator_directory_version );
 	}
 
 	/**

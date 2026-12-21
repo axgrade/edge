@@ -42,6 +42,7 @@ require_once __DIR__ . '/includes/class-discovery-file.php';
 require_once __DIR__ . '/includes/class-step-aside-signal.php';
 require_once __DIR__ . '/includes/class-step-aside.php';
 require_once __DIR__ . '/includes/class-manifest.php';
+require_once __DIR__ . '/includes/class-operator-directory.php';
 require_once __DIR__ . '/includes/class-manifest-store.php';
 require_once __DIR__ . '/includes/class-negotiation.php';
 require_once __DIR__ . '/includes/class-representation-loader.php';

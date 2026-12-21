@@ -19,12 +19,14 @@ final class Edge_Handler {
 	 * @param Manifest_Store     $manifests Manifest source.
 	 * @param Probe_Responder    $probe     Install probe.
 	 * @param Markdown_Responder $markdown  Markdown representations.
+	 * @param Operator_Directory $directory Stored operator directory.
 	 */
 	public function __construct(
 		private readonly Config $config,
 		private readonly Manifest_Store $manifests,
 		private readonly Probe_Responder $probe,
 		private readonly Markdown_Responder $markdown,
+		private readonly Operator_Directory $directory,
 	) {}
 
 	/**
@@ -71,7 +73,7 @@ final class Edge_Handler {
 			return Decision::file( $file, $manifest->generation_id );
 		}
 
-		$negotiation = $this->config->negotiation_enabled ? Negotiation::of( $request, $manifest ) : null;
+		$negotiation = $this->config->negotiation_enabled ? Negotiation::of( $request, $manifest, $this->directory ) : null;
 
 		if ( null === $negotiation || ( null !== $allows_path && ! $allows_path( $negotiation->html_path, $request ) ) ) {
 			return Decision::pass_through();

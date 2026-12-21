@@ -3,7 +3,7 @@ import { AgentClass } from '../enums/agent-class.enum.js';
 import { AgentLevel } from '../enums/agent-level.enum.js';
 import { RepresentationFormat } from '../enums/representation-format.enum.js';
 import { prefersMarkdown } from './accept.js';
-import { type AgentClassification } from './classify-agent.js';
+import type { AgentClassification } from './classify-agent.js';
 import { headerText } from './headers.js';
 import { sha256Hex, isUnderPrefix, requestPathOf } from './request-path.js';
 

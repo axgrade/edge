@@ -1,10 +1,10 @@
 import { GATEWAY_PATH, MAX_BATCH_EVENTS } from './contract.js';
 import { GatewayAccess } from './enums/gateway-access.enum.js';
-import { type GatewayClient } from './gateway-client.js';
-import { type EdgeConfig } from './options.js';
-import { type StepAside } from './step-aside.js';
+import type { GatewayClient } from './gateway-client.js';
+import type { EdgeConfig } from './options.js';
+import type { StepAside } from './step-aside.js';
 import { isRetryable, parseReceipt, retryAtOf } from './web/gateway-input.js';
-import { type VisitEvent } from './web/visit-event.js';
+import type { VisitEvent } from './web/visit-event.js';
 
 export interface VisitBatchSenderDeps {
   config: EdgeConfig;

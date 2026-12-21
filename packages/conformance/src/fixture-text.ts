@@ -21,6 +21,9 @@ import {
   sha256Hex,
   SITE_URL,
 } from './defaults.js';
+import { AgentClass } from './enums/agent-class.enum.js';
+import { DirectoryAgent } from './enums/directory-agent.enum.js';
+import { DirectoryOperator } from './enums/directory-operator.enum.js';
 import {
   type EdgeManifest,
   type PublicFile,
@@ -94,4 +97,41 @@ export function manifestFor(
     })),
     stepAside: QUOTA.available,
   };
+}
+
+// Constraint: a published operator directory version is a decimal integer; the default manifest publishes none.
+export const PUBLISHED_DIRECTORY_VERSION = '1';
+
+export interface NamedAgent {
+  agentClass: AgentClass;
+  operator: DirectoryOperator;
+  agent: DirectoryAgent;
+}
+
+export const NAMED_AGENTS: NamedAgent[] = [
+  {
+    agentClass: AgentClass.TrainingCrawler,
+    operator: DirectoryOperator.OpenAi,
+    agent: DirectoryAgent.GptBot,
+  },
+  {
+    agentClass: AgentClass.TrainingCrawler,
+    operator: DirectoryOperator.Anthropic,
+    agent: DirectoryAgent.ClaudeBot,
+  },
+];
+
+export function operatorDirectoryBody(): string {
+  // Constraint: GET /v1/edge/operator-directory/<version>; each agent's User-Agent pattern is its name.
+  return JSON.stringify({
+    version: Number(PUBLISHED_DIRECTORY_VERSION),
+    operators: NAMED_AGENTS.map(({ agentClass, operator, agent }) => ({
+      operatorKey: operator,
+      signatureKeys: [],
+      agents: [
+        { name: agent, agentClass, userAgentPatterns: [agent], ipRanges: [] },
+      ],
+    })),
+    disabledOperators: [],
+  });
 }

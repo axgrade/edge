@@ -20,6 +20,8 @@ final class Negotiation {
 	 * @param Representation_Format $format      Format the visitor gets.
 	 * @param Agent_Class           $agent_class Declared agent class.
 	 * @param Agent_Level           $level       Classification level.
+	 * @param string|null           $operator    Directory operatorKey, when the directory names the agent.
+	 * @param string|null           $agent       Directory agent name.
 	 */
 	public function __construct(
 		public readonly string $html_path,
@@ -27,15 +29,18 @@ final class Negotiation {
 		public readonly Representation_Format $format,
 		public readonly Agent_Class $agent_class,
 		public readonly Agent_Level $level,
+		public readonly ?string $operator,
+		public readonly ?string $agent,
 	) {}
 
 	/**
 	 * Negotiates an approved path; null when the path is not approved.
 	 *
-	 * @param Edge_Request $request  Visitor request.
-	 * @param Manifest     $manifest Usable manifest.
+	 * @param Edge_Request       $request   Visitor request.
+	 * @param Manifest           $manifest  Usable manifest.
+	 * @param Operator_Directory $directory Stored operator directory.
 	 */
-	public static function of( Edge_Request $request, Manifest $manifest ): ?self {
+	public static function of( Edge_Request $request, Manifest $manifest, Operator_Directory $directory ): ?self {
 		[ $html_path, $is_twin ] = request_path_of( $request->path );
 
 		$path_hash = hash_path( $html_path );
@@ -44,16 +49,18 @@ final class Negotiation {
 			return null;
 		}
 
-		[ $agent_class, $level ] = classify_agent( $request->user_agent );
+		// Order: only an approved path is classified, so other requests never read the directory.
+		[ $agent_class, $level, $operator, $agent ] = classify_agent( $request->user_agent, $directory->agents() );
 
-		$is_opted_in = Agent_Level::None !== $level
+		// Constraint: ADR-287 — agent_browser is never opted in, whatever the manifest lists.
+		$is_opted_in = Agent_Level::None !== $level && Agent_Class::AgentBrowser !== $agent_class
 			&& in_array( $agent_class->value, $manifest->classified_agent_opt_in, true );
 
 		$format = $is_twin || $is_opted_in || prefers_markdown( $request->accept )
 			? Representation_Format::Markdown
 			: Representation_Format::Html;
 
-		return new self( $html_path, $path_hash, $format, $agent_class, $level );
+		return new self( $html_path, $path_hash, $format, $agent_class, $level, $operator, $agent );
 	}
 
 	/**
@@ -71,6 +78,6 @@ final class Negotiation {
 	 * @param int                        $bytes          Body bytes the plugin sent.
 	 */
 	public function visit( Agent_Visit_Representation $representation, int $bytes = 0 ): Visit {
-		return new Visit( $this->html_path, $this->agent_class, $representation, $bytes );
+		return new Visit( $this->html_path, $this->agent_class, $representation, $bytes, $this->operator, $this->agent );
 	}
 }

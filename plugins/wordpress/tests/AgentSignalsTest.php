@@ -38,9 +38,9 @@ final class AgentSignalsTest extends TestCase {
 	}
 
 	public function test_classifies_a_declared_agent_by_its_user_agent_token(): void {
-		$this->assertSame( array( Agent_Class::SearchCrawler, Agent_Level::Declared ), classify_agent( 'Mozilla/5.0 (compatible; PerplexityBot/1.0)' ) );
-		$this->assertSame( array( Agent_Class::Other, Agent_Level::None ), classify_agent( 'Mozilla/5.0 Safari' ) );
-		$this->assertSame( array( Agent_Class::AssistantUser, Agent_Level::Declared ), classify_agent( 'Claude-User/1.0' ) );
+		$this->assertSame( array( Agent_Class::SearchCrawler, Agent_Level::Declared, null, null ), classify_agent( 'Mozilla/5.0 (compatible; PerplexityBot/1.0)', array() ) );
+		$this->assertSame( array( Agent_Class::Other, Agent_Level::None, null, null ), classify_agent( 'Mozilla/5.0 Safari', array() ) );
+		$this->assertSame( array( Agent_Class::AssistantUser, Agent_Level::Declared, null, null ), classify_agent( 'Claude-User/1.0', array() ) );
 	}
 
 	public static function path_templates(): array {

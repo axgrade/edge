@@ -47,6 +47,7 @@ final class State_Cleaner {
 	private function drop_state( string $suffix ): void {
 		delete_transient( Manifest_Store::TRANSIENT . $suffix );
 		delete_transient( Manifest_Store::PEERS_TRANSIENT . $suffix );
+		delete_transient( Operator_Directory::TRANSIENT . $suffix );
 
 		foreach ( self::RUNTIME_OPTIONS as $option ) {
 			delete_option( $option . $suffix );

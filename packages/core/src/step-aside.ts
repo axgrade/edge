@@ -1,5 +1,5 @@
-import { type StepAsideSignal } from './contract.js';
-import { type Clock } from './ports.js';
+import type { StepAsideSignal } from './contract.js';
+import type { Clock } from './ports.js';
 
 export interface StepAsideDeps {
   clock: Clock;

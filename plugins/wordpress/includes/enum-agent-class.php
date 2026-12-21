@@ -12,5 +12,7 @@ enum Agent_Class: string {
 	case TrainingCrawler = 'training_crawler';
 	case SearchCrawler   = 'search_crawler';
 	case AssistantUser   = 'assistant_user';
-	case Other           = 'other';
+	// Constraint: a browser driven by an agent is never opted in to markdown.
+	case AgentBrowser = 'agent_browser';
+	case Other        = 'other';
 }

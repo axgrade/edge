@@ -14,7 +14,12 @@ import {
 } from './defaults.js';
 import { GatewayFault } from './enums/gateway-fault.enum.js';
 import { type ReceivedRequest } from './fixture-server.js';
-import { publicFiles, representationBody } from './fixture-text.js';
+import {
+  operatorDirectoryBody,
+  PUBLISHED_DIRECTORY_VERSION,
+  publicFiles,
+  representationBody,
+} from './fixture-text.js';
 import {
   type EdgeManifest,
   type RepresentationIdentity,
@@ -79,6 +84,12 @@ export function routeAnswer(input: RouteInput): GatewayAnswer {
       return manifestAnswer(input);
     case GATEWAY_PATH.telemetry:
       return receiptAnswer(input);
+    case GATEWAY_PATH.operatorDirectory + PUBLISHED_DIRECTORY_VERSION:
+      return {
+        status: 200,
+        contentType: MEDIA_TYPE.json,
+        body: operatorDirectoryBody(),
+      };
     default:
       return textAnswer(404, GATEWAY_BODY.unknownRoute);
   }

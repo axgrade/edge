@@ -18,6 +18,7 @@ import {
 } from '../../src/gateway-types.js';
 import { type AdapterEnvironment, type EdgeAdapter } from '../../src/index.js';
 import { forwardToOrigin } from './origin-forward.js';
+import { isPublishedVersion, referenceAgentOf } from './reference-agents.js';
 import { discoveryFileAt, isServableBody } from './reference-discovery.js';
 import {
   htmlPathOf,
@@ -38,6 +39,11 @@ interface GatewayOptions {
   etag?: string | null | undefined;
 }
 
+interface ReferenceDirectory {
+  version: string;
+  text: string;
+}
+
 interface CachedManifest {
   manifest: EdgeManifest;
   fetchedAt: number;
@@ -54,6 +60,7 @@ const EDGE_BUILD = `conformance-reference/0.0.0+${'0'.repeat(64)}`;
 export class ReferenceAdapter implements EdgeAdapter {
   private cached: CachedManifest | undefined;
   private isExhausted = false;
+  private directory: ReferenceDirectory | undefined;
   private readonly representations = new Map<string, string>();
   private readonly telemetry = new ReferenceTelemetry({
     adapterVersion: EDGE_BUILD,
@@ -124,7 +131,13 @@ export class ReferenceAdapter implements EdgeAdapter {
       ? undefined
       : await this.representation(manifest, url);
 
-    this.telemetry.record(path, markdown === undefined ? 'origin' : 'markdown');
+    this.telemetry.record(path, {
+      representation: markdown === undefined ? 'origin' : 'markdown',
+      agent: referenceAgentOf(
+        await this.directoryFor(manifest),
+        request.headers.get(HEADER.userAgent) ?? '',
+      ),
+    });
 
     return markdown === undefined
       ? this.passThrough(request)
@@ -219,6 +232,26 @@ export class ReferenceAdapter implements EdgeAdapter {
     this.cached = manifest && { manifest, fetchedAt: Date.now(), etag };
 
     return manifest;
+  }
+
+  private async directoryFor(
+    manifest: EdgeManifest,
+  ): Promise<string | undefined> {
+    const version = manifest.operatorDirectoryVersion;
+
+    if (!isPublishedVersion(version) || this.directory?.version === version) {
+      return this.directory?.text;
+    }
+
+    const answer = await this.callGateway(
+      GATEWAY_PATH.operatorDirectory + version,
+    );
+
+    this.directory = answer?.ok
+      ? { version, text: await answer.text() }
+      : undefined;
+
+    return this.directory?.text;
   }
 
   private async representation(
