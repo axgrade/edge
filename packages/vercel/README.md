@@ -24,6 +24,7 @@ export const config = {
     '/llms.txt',
     '/agents.md',
     '/.well-known/:path*',
+    '/mcp',
     '/_axgrade/probe/:nonce',
   ],
 };
@@ -51,7 +52,7 @@ This section describes what this package does on Vercel. The shared behaviour of
 
 - **Entry point:** the default export of `middleware.ts`, Vercel Routing Middleware for projects without a framework middleware. It runs on Vercel's default Node.js runtime. Vercel calls it with the visitor's `Request` and a context whose `waitUntil` the package uses.
 - **Order:** Vercel runs Routing Middleware before its cache and before your site's files or functions. A project has one middleware file; this package does not chain to any other middleware. If you already have one, call the function returned by `createVercelMiddleware` from it and return its response.
-- **Which requests reach it:** only paths that match `config.matcher`. The matcher does not filter by method, so every method on a matched path enters the middleware. Anything other than `GET` or `HEAD` is continued at once with `next()`, without a gateway call and without reading the body.
+- **Which requests reach it:** only paths that match `config.matcher`. The matcher does not filter by method, so every method on a matched path enters the middleware. Anything other than `GET` or `HEAD` is continued at once with `next()`, without a gateway call and without reading the body, except `POST`, `GET` and `DELETE` of exactly `/mcp`: when the manifest has an MCP server, the middleware checks your site with a `HEAD /mcp` (as for a discovery file) and only on its `404` relays the request, body included, to that server and streams its answer back ([core README](../core/README.md#how-it-works), step 5).
 - **Not supported:** Vercel's documentation says frameworks that build their own routing middleware (Next.js, Astro) cannot use this file. Use `@axgrade/edge-next` for Next.js.
 
 ### 2. Request flow on Vercel

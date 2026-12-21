@@ -1,7 +1,15 @@
+import { type IncomingMessage } from 'node:http';
 import { type EdgeHandler } from '@axgrade/edge-core';
-import { HEADER, HTML_MEDIA_TYPE } from './contract.js';
+import { HEADER, HTML_MEDIA_TYPE, MCP_PATH } from './contract.js';
 import { NodeDecisionKind } from './enums/node-decision-kind.enum.js';
 import { isDiscoveryPath } from './http/discovery-path.js';
+import { McpBody } from './http/mcp-body.js';
+import {
+  isOriginCheck,
+  isRelayableBody,
+  originStatusOf,
+  withBody,
+} from './http/mcp-visit.js';
 import { type NativeVisit, toFetchRequest } from './http/native-request.js';
 import { type CoreAnswer, coreAnswerOf } from './http/node-response.js';
 import { type OriginHold } from './http/origin-hold.js';
@@ -20,11 +28,16 @@ export interface Respond extends CoreAnswer {
   kind: NodeDecisionKind.Respond;
 }
 
+export interface Stream {
+  kind: NodeDecisionKind.Stream;
+  response: Response;
+}
+
 export interface Settled {
   kind: NodeDecisionKind.Settled;
 }
 
-export type NodeDecision = ToOrigin | Respond | Settled;
+export type NodeDecision = ToOrigin | Respond | Stream | Settled;
 
 interface RoutedVisit {
   request: Request;
@@ -45,7 +58,8 @@ export class NodeEdge {
     try {
       const request = toFetchRequest(visit, this.deps.hosts);
 
-      if (request === undefined) {
+      // Constraint: our own check of the app's /mcp goes straight to the app, or it would loop.
+      if (request === undefined || isOriginCheck(visit.incoming)) {
         return PLAIN_ORIGIN;
       }
 
@@ -55,13 +69,56 @@ export class NodeEdge {
         clientIp: visit.clientIp ?? visit.incoming.socket.remoteAddress,
       };
 
-      return isDiscoveryPath(new URL(request.url).pathname)
+      const { pathname } = new URL(request.url);
+
+      if (pathname === MCP_PATH) {
+        return await this.mcp(routed, visit.incoming);
+      }
+
+      return isDiscoveryPath(pathname)
         ? await this.discovery(routed, origin)
         : await this.page(routed);
     } catch {
       // Constraint: never break the customer's site; any failure hands the request to the origin unchanged.
       return origin.settle(undefined) ? SETTLED : PLAIN_ORIGIN;
     }
+  }
+
+  private async mcp(
+    { request, clientIp }: RoutedVisit,
+    incoming: IncomingMessage,
+  ): Promise<NodeDecision> {
+    if (!isRelayableBody(incoming)) {
+      return PLAIN_ORIGIN;
+    }
+
+    const body = new McpBody(incoming);
+    const checks: Response[] = [];
+
+    const response = await this.deps.handler.handle(withBody(request, body), {
+      clientIp,
+      next: async () => {
+        const status = await originStatusOf(incoming, new URL(request.url));
+
+        // Constraint: a failed check keeps the app's /mcp; only its 404 lets the core relay.
+        body.decide(status === 404);
+        checks.push(new Response(null, { status: status ?? 200 }));
+
+        return checks[0] ?? Response.error();
+      },
+    });
+
+    const [check] = checks;
+
+    if (response !== check) {
+      return { kind: NodeDecisionKind.Stream, response };
+    }
+
+    // Constraint: the core kept the app's answer: the request goes to the app untouched, or, when a failed relay
+    // already read its body, gets the app's 404 here.
+    return body.wasRead()
+      ? { kind: NodeDecisionKind.Stream, response: new Response(null, check) }
+      : PLAIN_ORIGIN;
   }
 
   private async page({

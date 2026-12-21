@@ -6,4 +6,7 @@ export enum ConformanceProfile {
   // Constraint: a middleware whose platform keeps the origin's own Link over the middleware's (Vercel, as
   // modelled from vercel dev); the alternate is lost on such a page. A real deployment decides (AXG-599).
   MiddlewareOriginLink = 'middleware-origin-link',
+  // Constraint: a runtime that holds a worker per open request (the PHP plugin) offers no MCP event stream; MCP
+  // Streamable HTTP lets it answer GET /mcp with 405 and an Allow header. Every other case is the default profile.
+  NoEventStream = 'no-event-stream',
 }

@@ -15,7 +15,9 @@ import {
   ORIGIN_PATH,
   PAGE,
 } from './defaults.js';
+import { HomeFile } from './enums/home-file.enum.js';
 import { HttpMethod } from './enums/http-method.enum.js';
+import { McpExchange } from './enums/mcp-exchange.enum.js';
 import { type ReceivedRequest } from './fixture-server.js';
 
 export interface OriginResponse {
@@ -30,9 +32,12 @@ const STATUS_BY_PATH = new Map<string, number>([
   [ORIGIN_PATH.serverError, 500],
   [markdownTwinOf(PAGE.twin), 404],
   [markdownTwinOf(HASH_APPROVED_PATH), 404],
-  ...[...MISSING_DISCOVERY_PATHS, SITEMAP_PATH, OFF_SITEMAP_XML_PATH].map(
-    (path): [string, number] => [path, 404],
-  ),
+  ...[
+    ...MISSING_DISCOVERY_PATHS,
+    HomeFile.Path,
+    SITEMAP_PATH,
+    OFF_SITEMAP_XML_PATH,
+  ].map((path): [string, number] => [path, 404]),
 ]);
 
 const EXTRA_HEADERS_BY_PATH = new Map<string, Record<string, string>>([
@@ -42,12 +47,25 @@ const EXTRA_HEADERS_BY_PATH = new Map<string, Record<string, string>>([
 
 const READ_METHODS = new Set<string>([HttpMethod.Get, HttpMethod.Head]);
 
-export function originResponse({
-  method,
-  path,
-  headers,
-  body,
-}: ReceivedRequest): OriginResponse {
+export function originResponse(
+  { method, path, headers, body }: ReceivedRequest,
+  ownsMcp: boolean,
+): OriginResponse {
+  // Constraint: the origin has no /mcp unless a case gives it one; then it answers every method itself.
+  if (path === McpExchange.Path.valueOf()) {
+    return ownsMcp
+      ? {
+          status: 200,
+          headers: { [HEADER.contentType]: MEDIA_TYPE.json },
+          body: Buffer.from(McpExchange.OriginAnswer),
+        }
+      : {
+          status: 404,
+          headers: { [HEADER.contentType]: ORIGIN_PAGE.contentType },
+          body: Buffer.from(`<h1>Origin ${path}</h1>`),
+        };
+  }
+
   if (!READ_METHODS.has(method)) {
     const contentType = headers[HEADER.contentType] ?? MEDIA_TYPE.octetStream;
 

@@ -41,6 +41,7 @@ export const config = {
     '/openapi.json',
     '/robots.txt',
     '/sitemap.xml',
+    '/mcp',
     '/.well-known/:path*',
   ],
 };
@@ -48,11 +49,14 @@ export const config = {
 
 What it does per request:
 
-| Request                                                     | Answer                                                                                                      |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `GET`/`HEAD` of an approved page asking for markdown        | the markdown, from the middleware: `private, max-age=300`, `Vary: Accept`; Next's caches never store it     |
-| `GET`/`HEAD` of an approved page asking for HTML            | your middleware's answer plus one `Link: <page.md>; rel="alternate"` header; Next renders the page as usual |
-| anything else, or any AxGrade failure (gateway down, error) | your middleware's answer, untouched                                                                         |
+| Request                                                                                                  | Answer                                                                                                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`/`HEAD` of an approved page asking for markdown                                                     | the markdown, from the middleware: `private, max-age=300`, `Vary: Accept`; Next's caches never store it                                                                                                                   |
+| `GET`/`HEAD` of an approved page asking for HTML                                                         | your middleware's answer plus one `Link: <page.md>; rel="alternate"` header and `Vary: Accept`; Next renders the page as usual                                                                                            |
+| `GET /` asking for markdown, when the manifest lists `/index.md`                                         | that file as `text/markdown` with `Vary: Accept`                                                                                                                                                                          |
+| `GET /` asking for HTML                                                                                  | your home plus `Link` headers to the discovery files the manifest serves (`/index.md` as the markdown alternate, `/sitemap.xml`, `/openapi.json`, `/.well-known/api-catalog`, `/.well-known/ard.json`) and `Vary: Accept` |
+| `POST`/`GET`/`DELETE` of exactly `/mcp`, when the manifest has an MCP server and your site has no `/mcp` | the AxGrade MCP server's answer, streamed (see [MCP on your domain](#mcp-on-your-domain))                                                                                                                                 |
+| anything else, or any AxGrade failure (gateway down, error)                                              | your middleware's answer, untouched                                                                                                                                                                                       |
 
 Telemetry and the background manifest refresh run after the response through `event.waitUntil`.
 
@@ -62,9 +66,13 @@ Telemetry and the background manifest refresh run after the response through `ev
 
 A middleware runs before your routes and never sees their answer, and the core serves a discovery file only where your site answers `404`. So for `/llms.txt`, `/agents.md` and `/.well-known/*` the middleware first sends a `HEAD` request for the same URL to your site, with only the header `x-axgrade-origin-check: 1` (the middleware lets that request straight through). If your site answers `404`, the middleware serves the file the manifest lists (for example `/llms.txt`, `/.well-known/mcp/server-card.json`, `/.well-known/agent-card.json`, `/.well-known/ucp`); any other answer, or a check that fails or takes longer than 1.5 s, leaves your site's answer untouched. A file of your own always wins, and there is no route to add.
 
+### MCP on your domain
+
+When the manifest names an MCP server, `/mcp` on your own domain speaks MCP Streamable HTTP: the middleware checks your site with a `HEAD /mcp` exactly as for a discovery file, and only on its `404` relays the request to that fixed server URL. Only `POST`, `GET` and `DELETE` of exactly `/mcp` are relayed (never `/mcp/...`, never another host), with the body (at most 1 MiB) and only the `Accept`, `Content-Type`, `Mcp-Session-Id`, `Mcp-Protocol-Version` and `Last-Event-ID` headers, plus `Authorization` when it is a `Bearer` token for the MCP server. Cookies and every other header stay on your site. The answer streams back as it comes (an event stream is never buffered) with its status and only `Content-Type`, `Cache-Control`, `Mcp-Session-Id`, `Mcp-Protocol-Version` and `WWW-Authenticate`, plus `X-Content-Type-Options: nosniff` and `X-AxGrade-Installation`; never a `Set-Cookie`. An MCP server that sends no headers within 20 s, or fails, leaves your site's `404`. A `/mcp` of your own always wins. Keep `'/mcp'` in the matcher, since `/api/*` and files are skipped.
+
 ### Matcher
 
-Next reads `config.matcher` statically, so copy it into `middleware.ts`; it cannot be imported. The recommended matcher runs the middleware on pages, their `.md` twins, the discovery files (`/llms.txt`, `/agents.md`, `/openapi.json`, `/robots.txt`, `/sitemap.xml`, `/.well-known/*`) and `/_axgrade/probe/*`, and skips `/_next/*`, `/api/*` and every other file with an extension. If you already have a matcher, keep it and add the recommended one; Next accepts an array:
+Next reads `config.matcher` statically, so copy it into `middleware.ts`; it cannot be imported. The recommended matcher runs the middleware on pages, their `.md` twins, the discovery files (`/llms.txt`, `/agents.md`, `/openapi.json`, `/robots.txt`, `/sitemap.xml`, `/.well-known/*`), `/mcp` and `/_axgrade/probe/*`, and skips `/_next/*`, `/api/*` and every other file with an extension. If you already have a matcher, keep it and add the recommended one; Next accepts an array:
 
 ```ts
 export const config = {
@@ -74,6 +82,7 @@ export const config = {
     '/openapi.json',
     '/robots.txt',
     '/sitemap.xml',
+    '/mcp',
     '/.well-known/:path*',
     '/dashboard/:path*',
   ],

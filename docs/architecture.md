@@ -29,16 +29,22 @@ A manifest that is missing, invalid or older than `ttlSeconds + staleWindowSecon
 ## Request handling
 
 ```
-request ─▶ GET/HEAD? ─no──────────────────────────────────────────▶ origin
+request ─▶ exactly /mcp, POST/GET/DELETE, manifest mcpUrl? ─yes─▶ origin, or the MCP server when the origin answers 404
+              │no
+              ▼
+           GET/HEAD? ─no──────────────────────────────────────────▶ origin
               │yes
               ▼
          discovery file of the manifest? ─yes─▶ origin, or ours when the origin answers 404
               │no
               ▼
-         approved path? ─no──────────────────────────────────────▶ origin
+         home asking for markdown, manifest lists /index.md? ─yes─▶ the /index.md file, Vary: Accept
+              │no
+              ▼
+         approved path? ─no──────────────────────────────────────▶ origin (the home: + Link headers to its discovery files)
               │yes
               ▼
-         asks for markdown (Accept or .md twin)? ─no─▶ origin + Link alternate header
+         asks for markdown (Accept or .md twin)? ─no─▶ origin + Link alternate header + Vary: Accept
               │yes
               ▼
          quota used up (step-aside)? ─yes────────────────────────▶ origin
@@ -51,6 +57,12 @@ request ─▶ GET/HEAD? ─no────────────────�
 ```
 
 Markdown responses carry `Content-Type: text/markdown; charset=utf-8`, `Cache-Control: private, max-age=300`, `Vary: Accept`, a strong `ETag` per content generation (`"<generation>"`), a canonical `Link` to the HTML page and `X-AxGrade-Generation`. A `GET` or `HEAD` whose `If-None-Match` matches the ETag (weak comparison, a list or `*`) gets `304` with no body and the same headers; origin responses are never answered with 304.
+
+The home `/` is negotiated even when it is not an approved page: an `Accept` that ranks `text/markdown` above `text/html` gets the manifest's `/index.md` file with `Vary: Accept`, and the HTML home gets `Vary: Accept` and one RFC 8288 `Link` per discovery file the manifest lists (`/index.md` as `rel="alternate"; type="text/markdown"`, `/sitemap.xml` as `sitemap`, `/openapi.json` as `service-desc`, `/.well-known/api-catalog` as `api-catalog`, `/.well-known/ard.json` as `ard`).
+
+## MCP on the site's origin
+
+When the manifest has an `mcpUrl`, `/mcp` on the customer origin speaks MCP Streamable HTTP. The path must be exactly `/mcp` and the upstream is that fixed URL, so there is no open proxy and no path or host injection. The origin is asked first, as for a discovery file: a site with its own `/mcp` keeps it, and the discovery files keep pointing at the AxGrade MCP host. Only on the origin's `404` the adapter relays `POST`, `GET` and `DELETE` with the body (at most 1 MiB) and only the MCP request headers (`Accept`, `Content-Type`, `Mcp-Session-Id`, `Mcp-Protocol-Version`, `Last-Event-ID`) plus a `Bearer` `Authorization`; cookies and the site's own credentials never leave. The answer streams back with its status and only the MCP response headers (`Content-Type`, `Cache-Control`, `Mcp-Session-Id`, `Mcp-Protocol-Version`, `WWW-Authenticate`), `X-Content-Type-Options: nosniff` and `X-AxGrade-Installation`, the signal the backend uses before it advertises `https://<site>/mcp`. Any failure before the headers keeps the origin's `404`. After the response the adapter reports `PUT /v1/edge/mcp-origin` `{ host, status: served | origin_owned }` with the edge key, on a change and at least every 6 hours while `/mcp` gets requests (a `HEAD /mcp` reports without relaying, so the backend can trigger a report); the backend advertises `https://<site>/mcp` only while the last `served` report is under 24 hours old. WordPress sends it from WP-Cron. The WordPress plugin holds a PHP worker per request, so it relays `POST` and `DELETE` only and answers `GET` with `405` and `Allow: POST, DELETE`, which the transport allows for a server without an event stream.
 
 ## Discovery files
 

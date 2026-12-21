@@ -1,7 +1,11 @@
 import type { Metadata } from 'next';
 import { formatPrice, products } from '../products';
+import { pageTitle } from '../site';
 
-export const metadata: Metadata = { title: 'Products · Northwind Outfitters' };
+export const metadata: Metadata = {
+  title: pageTitle('Products'),
+  alternates: { canonical: '/products' },
+};
 
 export default function Products() {
   return (
@@ -10,7 +14,8 @@ export default function Products() {
       <ul>
         {products.map((product) => (
           <li key={product.slug}>
-            <a href={product.url}>{product.name}</a> — {formatPrice(product.price)}
+            <a href={product.url}>{product.name}</a> —{' '}
+            {formatPrice(product.price)}
             {product.inStock ? '' : ' (out of stock)'}
           </li>
         ))}

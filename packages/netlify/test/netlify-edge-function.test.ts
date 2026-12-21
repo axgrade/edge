@@ -38,6 +38,7 @@ const DISCOVERY: ApprovedPrefix[] = [
   '/sitemap.xml',
   '/auth.md',
   '/index.md',
+  '/mcp',
   '/.well-known/*',
 ];
 
@@ -57,13 +58,13 @@ function functionWith(gateway: FakeGateway): NetlifyEdgeFunction {
 }
 
 describe('config', () => {
-  it('runs GET and HEAD on each approved prefix, its markdown twin, the discovery files and the probe', () => {
+  it('runs GET, HEAD and the MCP methods on each approved prefix, its markdown twin, the discovery files, /mcp and the probe', () => {
     const config = edgeFunctionConfig(['/docs/', '/blog']);
 
     expect(config).toEqual({
       cache: 'off',
       onError: 'bypass',
-      method: ['GET', 'HEAD'],
+      method: ['GET', 'HEAD', 'POST', 'DELETE'],
       path: [
         '/docs',
         '/docs/*',

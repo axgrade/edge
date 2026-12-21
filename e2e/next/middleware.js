@@ -10,6 +10,7 @@ export const config = {
     '/openapi.json',
     '/robots.txt',
     '/sitemap.xml',
+    '/mcp',
     '/.well-known/:path*',
   ],
 };

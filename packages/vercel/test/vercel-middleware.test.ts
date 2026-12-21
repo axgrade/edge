@@ -75,7 +75,7 @@ describe('origin', () => {
 });
 
 describe('HTML of an approved path', () => {
-  it('adds the Link alternate to the continuation and leaves no content type', async () => {
+  it('adds the Link alternate and Vary: Accept to the continuation and leaves no content type', async () => {
     const middleware = new VercelMiddleware({
       handler: handlerWith(new FakeGateway(true)),
       origin: () => Promise.resolve(next()),
@@ -88,6 +88,7 @@ describe('HTML of an approved path', () => {
 
     expect([...response.headers]).toEqual([
       ['link', '</docs.md>; rel="alternate"; type="text/markdown"'],
+      ['vary', 'Accept'],
       [CONTINUE_HEADER, '1'],
     ]);
   });

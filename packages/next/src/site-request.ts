@@ -4,6 +4,7 @@ import {
   FORWARDED_PROTO_HEADER,
   HEADER_LIST_SEPARATOR,
   HOST_HEADER,
+  STREAMED_BODY,
   SITE_PROTOCOLS,
   PROTOCOL_SEPARATOR,
 } from './contract.js';
@@ -35,10 +36,15 @@ export function siteRequest(
   site.hostname = origin.hostname;
   site.port = origin.port;
 
-  // Constraint: no body; the core never reads one, and Next renders the route from the untouched original request.
+  // Constraint: the body only reaches the core for /mcp, which relays it; Next renders a route from the untouched original request.
   return site.href === request.url
     ? request
-    : new Request(site, { method: request.method, headers: request.headers });
+    : new Request(site, {
+        ...STREAMED_BODY,
+        method: request.method,
+        headers: request.headers,
+        body: request.body,
+      });
 }
 
 function selfHostedOrigin(

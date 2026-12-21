@@ -51,6 +51,8 @@ require_once __DIR__ . '/includes/class-visit-telemetry.php';
 require_once __DIR__ . '/includes/class-markdown-responder.php';
 require_once __DIR__ . '/includes/class-probe-responder.php';
 require_once __DIR__ . '/includes/class-discovery-responder.php';
+require_once __DIR__ . '/includes/class-mcp-relay.php';
+require_once __DIR__ . '/includes/class-mcp-origin-reporter.php';
 require_once __DIR__ . '/includes/class-edge-handler.php';
 require_once __DIR__ . '/includes/class-cache-compatibility.php';
 require_once __DIR__ . '/includes/class-key-vault.php';

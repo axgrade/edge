@@ -34,7 +34,7 @@ final class Edge_Handler {
 	 * @param callable|null $allows_path Runtime public-path attestation.
 	 */
 	public function handle( Edge_Request $request, ?callable $allows_path = null ): Decision {
-		if ( ! in_array( $request->method, Contract::ANSWERED_METHODS, true ) ) {
+		if ( ! in_array( $request->method, Contract::ANSWERED_METHODS, true ) && Contract::MCP_PATH !== $request->path ) {
 			return Decision::pass_through();
 		}
 
@@ -65,13 +65,26 @@ final class Edge_Handler {
 			return Decision::pass_through();
 		}
 
+		if ( Contract::MCP_PATH === $request->path ) {
+			return null === $manifest->mcp_url ? Decision::pass_through() : Decision::mcp( $manifest );
+		}
+
 		$file = $manifest->file_at( $request->path );
 
 		if ( null !== $file ) {
 			return Decision::file( $file, $manifest->generation_id );
 		}
 
+		$is_home     = Contract::ROOT_PATH === $request->path && $this->config->negotiation_enabled;
 		$negotiation = $this->config->negotiation_enabled ? Negotiation::of( $request, $manifest ) : null;
+
+		if ( $is_home ) {
+			$home = $this->home( $request, $manifest, $negotiation );
+
+			if ( null !== $home && ( null === $allows_path || $allows_path( Contract::ROOT_PATH, $request ) ) ) {
+				return $home;
+			}
+		}
 
 		if ( null === $negotiation || ( null !== $allows_path && ! $allows_path( $negotiation->html_path, $request ) ) ) {
 			return Decision::pass_through();
@@ -84,6 +97,52 @@ final class Edge_Handler {
 		// Constraint: a person reading html is not an agent visit; a declared agent is.
 		$visit = $negotiation->is_agent_visit() ? $negotiation->visit( Agent_Visit_Representation::Origin ) : null;
 
-		return Decision::alternate( $negotiation->html_path, $visit );
+		return Decision::alternate( $negotiation->html_path, $visit, $is_home ? self::home_links( $manifest, true ) : array() );
+	}
+
+	/**
+	 * The home's /index.md file for an agent asking for markdown, or its Link headers; null when the manifest has none.
+	 *
+	 * @param Edge_Request     $request     Visitor request.
+	 * @param Manifest         $manifest    Usable manifest.
+	 * @param Negotiation|null $negotiation The home's negotiation when the home is an approved page.
+	 */
+	private function home( Edge_Request $request, Manifest $manifest, ?Negotiation $negotiation ): ?Decision {
+		$file = $manifest->file_at( Contract::ROOT_TWIN );
+
+		// Constraint: the q-aware rule every approved page uses; a person's browser never ranks markdown above html.
+		if ( null !== $file && prefers_markdown( $request->accept ) ) {
+			return Decision::file( $file, $manifest->generation_id, true );
+		}
+
+		$links = self::home_links( $manifest, null !== $negotiation );
+
+		if ( null !== $negotiation || array() === $links ) {
+			return null;
+		}
+
+		return Decision::alternate( '', null, $links );
+	}
+
+	/**
+	 * RFC 8288 Link values to the discovery files the manifest serves.
+	 *
+	 * @param Manifest $manifest    Usable manifest.
+	 * @param bool     $is_approved Whether the home is an approved page, whose alternate is already linked.
+	 */
+	private static function home_links( Manifest $manifest, bool $is_approved ): array {
+		$links = array();
+
+		if ( ! $is_approved && null !== $manifest->file_at( Contract::ROOT_TWIN ) ) {
+			$links[] = '<' . Contract::ROOT_TWIN . '>; rel="alternate"; type="' . Contract::MEDIA_MARKDOWN . '"';
+		}
+
+		foreach ( Contract::HOME_LINKS as $path => $rel ) {
+			if ( null !== $manifest->file_at( $path ) ) {
+				$links[] = '<' . $path . '>; rel="' . $rel . '"';
+			}
+		}
+
+		return $links;
 	}
 }

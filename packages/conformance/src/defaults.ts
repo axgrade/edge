@@ -83,7 +83,6 @@ export const PAGE = {
   revalidated: '/docs/revalidated',
 } as const;
 export const BUSINESS_SLUG = 'conformance-shop';
-export const MCP_URL = 'https://mcp.axgrade.test/mcp/conformance-shop';
 export const OPERATOR_DIRECTORY_VERSION = 'conformance-1';
 export const QUOTA = {
   available: { quotaExhausted: false, renewsAt: null },

@@ -51,6 +51,7 @@ final class Config {
 	 * @param float         $gateway_timeout      Seconds.
 	 * @param float         $representation_timeout Seconds.
 	 * @param float         $discovery_timeout    Seconds.
+	 * @param float         $mcp_timeout          MCP relay timeout, in seconds.
 	 * @param int           $manifest_retry       Seconds between manifest attempts while the gateway fails.
 	 * @param int           $cache_ttl            Seconds a representation or discovery file stays in the cache.
 	 * @param int           $max_visit_aggregates Telemetry buffer bound.
@@ -68,6 +69,8 @@ final class Config {
 		public readonly float $gateway_timeout = 2.0,
 		public readonly float $representation_timeout = 1.5,
 		public readonly float $discovery_timeout = 1.5,
+		// Constraint: an MCP server slower than this keeps the origin's 404.
+		public readonly float $mcp_timeout = 20.0,
 		// Constraint: a down gateway is asked for the manifest at most this often, so it adds no latency.
 		public readonly int $manifest_retry = 30,
 		public readonly int $cache_ttl = 300,

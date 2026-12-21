@@ -76,6 +76,7 @@ export function defineConformance(run: ConformanceRun): void {
 
   const suite = {
     gateway,
+    origin,
     gatewayServer,
     adapter,
     checks,

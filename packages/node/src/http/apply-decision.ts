@@ -1,7 +1,7 @@
 import { type ServerResponse } from 'node:http';
 import { NodeDecisionKind } from '../enums/node-decision-kind.enum.js';
 import { type NodeDecision } from '../node-edge.js';
-import { linkWhenHtml, writeAnswer } from './node-response.js';
+import { linkWhenHtml, streamAnswer, writeAnswer } from './node-response.js';
 
 export function continuesToOrigin(
   native: ServerResponse,
@@ -12,6 +12,10 @@ export function continuesToOrigin(
       return false;
     case NodeDecisionKind.Respond:
       writeAnswer(native, decision);
+
+      return false;
+    case NodeDecisionKind.Stream:
+      streamAnswer(native, decision.response);
 
       return false;
     case NodeDecisionKind.Origin:

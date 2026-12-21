@@ -15,12 +15,13 @@ import {
   GENERATION,
   HASH_APPROVED_PATH,
   MANIFEST_TTL_SECONDS,
-  MCP_URL,
   OPERATOR_DIRECTORY_VERSION,
   QUOTA,
   sha256Hex,
   SITE_URL,
 } from './defaults.js';
+import { HomeFile } from './enums/home-file.enum.js';
+import { McpExchange } from './enums/mcp-exchange.enum.js';
 import {
   type EdgeManifest,
   type PublicFile,
@@ -49,8 +50,17 @@ export const SITEMAP_BODY = `<?xml version="1.0" encoding="UTF-8"?>\n${SITEMAP_R
 // Constraint: an XSLT stylesheet would run script on the customer's origin, so this body is never served.
 export const UNSAFE_SITEMAP_BODY = `<?xml version="1.0"?><?xml-stylesheet type="text/xsl" href="/x.xsl"?>${SITEMAP_ROOT}</urlset>`;
 
+// Constraint: the manifest's mcpUrl is this route on the fake gateway, as the backend's is on its MCP host.
+export const MCP_ROUTE = `${McpExchange.Path}/${BUSINESS_SLUG}`;
+
 export function publicFiles(): PublicFile[] {
   return [
+    {
+      path: HomeFile.Path,
+      route: `${GATEWAY_PATH.agentSurface}${BUSINESS_SLUG}/${HomeFile.FileName}`,
+      contentType: HomeFile.ContentType,
+      body: discoveryFileBody(HomeFile.FileName),
+    },
     ...Object.values(DISCOVERY_FILE).map(({ fileName, path, contentType }) => ({
       path,
       route: `${GATEWAY_PATH.agentSurface}${BUSINESS_SLUG}/${fileName}`,
@@ -86,7 +96,7 @@ export function manifestFor(
     staleWindowSeconds: 0,
     classifiedAgentOptIn: [],
     operatorDirectoryVersion: OPERATOR_DIRECTORY_VERSION,
-    mcpUrl: MCP_URL,
+    mcpUrl: `${publicBase}${MCP_ROUTE}`,
     files: publicFiles().map(({ path, route, contentType }) => ({
       path,
       url: `${publicBase}${route}`,

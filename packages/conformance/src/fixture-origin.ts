@@ -8,9 +8,10 @@ export interface OriginExchange {
 
 export class FixtureOrigin {
   private readonly exchanges: OriginExchange[] = [];
+  private ownsMcp = false;
   private readonly server = new FixtureServer({
     handle: (request, response) => {
-      const sent = originResponse(request);
+      const sent = originResponse(request, this.ownsMcp);
 
       this.exchanges.push({ request, response: sent });
       response.writeHead(sent.status, sent.headers);
@@ -30,8 +31,13 @@ export class FixtureOrigin {
     return [...this.exchanges];
   }
 
+  serveOwnMcp(): void {
+    this.ownsMcp = true;
+  }
+
   reset(): void {
     this.exchanges.length = 0;
+    this.ownsMcp = false;
   }
 
   close(): Promise<void> {

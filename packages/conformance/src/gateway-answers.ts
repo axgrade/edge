@@ -13,6 +13,8 @@ import {
   sha256Hex,
 } from './defaults.js';
 import { GatewayFault } from './enums/gateway-fault.enum.js';
+import { HttpMethod } from './enums/http-method.enum.js';
+import { McpExchange, McpHeader } from './enums/mcp-exchange.enum.js';
 import { type ReceivedRequest } from './fixture-server.js';
 import { publicFiles, representationBody } from './fixture-text.js';
 import {
@@ -28,6 +30,9 @@ export interface GatewayAnswer {
   body: string;
   identity?: RepresentationIdentity;
   etag?: string;
+  headers?: Record<string, string>;
+  // Constraint: an MCP event stream stays open after its first event, so an adapter that buffers never answers.
+  staysOpen?: boolean;
 }
 
 export interface RouteInput {
@@ -57,6 +62,19 @@ export function textAnswer(status: number, body: string): GatewayAnswer {
   return { status, contentType: MEDIA_TYPE.text, body };
 }
 
+export function mcpAnswer({ method }: ReceivedRequest): GatewayAnswer {
+  return {
+    status: 200,
+    contentType: McpExchange.EventStream,
+    body: McpExchange.Event,
+    headers: {
+      [McpHeader.SessionId]: McpExchange.Session,
+      [HEADER.setCookie]: McpExchange.UpstreamCookie,
+    },
+    staysOpen: method === HttpMethod.Get.valueOf(),
+  };
+}
+
 export function publicAnswer(url: URL): GatewayAnswer | undefined {
   return DISCOVERY_ROUTES.get(url.pathname);
 }
@@ -79,6 +97,8 @@ export function routeAnswer(input: RouteInput): GatewayAnswer {
       return manifestAnswer(input);
     case GATEWAY_PATH.telemetry:
       return receiptAnswer(input);
+    case McpExchange.ReportRoute.valueOf():
+      return textAnswer(204, EMPTY_TEXT);
     default:
       return textAnswer(404, GATEWAY_BODY.unknownRoute);
   }

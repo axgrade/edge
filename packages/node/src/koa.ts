@@ -1,6 +1,9 @@
+import { once } from 'node:events';
 import { type Middleware } from 'koa';
+import { CLOSE_EVENT } from './contract.js';
 import { createNodeEdge } from './create-node-edge.js';
 import { DEFAULTS } from './defaults.js';
+import { NodeDecisionKind } from './enums/node-decision-kind.enum.js';
 import { continuesToOrigin } from './http/apply-decision.js';
 import { OriginHold } from './http/origin-hold.js';
 import { type NodeEdgeOptions } from './options.js';
@@ -42,6 +45,11 @@ export function axgradeKoa(options: NodeEdgeOptions = {}): Middleware {
       await next();
 
       return;
+    }
+
+    // Order: a relayed event stream is still open; Koa answers nothing once it has closed.
+    if (decision.kind === NodeDecisionKind.Stream) {
+      await once(context.res, CLOSE_EVENT);
     }
 
     // Order: an error thrown downstream still reaches Koa's own error handling.

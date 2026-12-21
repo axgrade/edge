@@ -50,7 +50,7 @@ export interface MarkdownExpectation extends MarkdownOverrides {
   path: string;
 }
 
-export const ADDED_LINK = [HEADER.link];
+export const ADDED_LINK = [HEADER.link, HEADER.vary];
 const NO_BYTES = Buffer.alloc(0);
 
 export class ContractChecks {

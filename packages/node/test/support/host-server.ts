@@ -4,6 +4,7 @@ import {
   type IncomingMessage,
   type Server,
 } from 'node:http';
+import { Readable } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
 import { portOf } from '@axgrade/edge-conformance';
 import { LOOPBACK } from './fixtures.js';
@@ -74,9 +75,13 @@ export async function sendRaw(
     outgoing.end(body);
   });
 
-  const bytes = await buffer(answer);
+  // Constraint: an MCP event stream stays open, so it reaches the test as a stream, never buffered.
+  const isStream = answer.headers['content-type'] === 'text/event-stream';
 
-  return new Response(bytes.length === 0 ? null : bytes, {
+  const bytes = isStream ? Buffer.alloc(0) : await buffer(answer);
+  const buffered = bytes.length === 0 ? null : bytes;
+
+  return new Response(isStream ? Readable.toWeb(answer) : buffered, {
     status: Number(answer.statusCode),
     statusText: answer.statusMessage ?? '',
     headers: Object.entries(answer.headersDistinct).flatMap(([name, lines]) =>

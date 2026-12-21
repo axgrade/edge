@@ -1,5 +1,5 @@
 import { type AgentClassifier } from './agent-classifier.js';
-import { ANSWERED_METHODS } from './contract.js';
+import { ANSWERED_METHODS, ROOT_PATH } from './contract.js';
 import {
   alternateFor,
   type EdgeDecision,
@@ -10,20 +10,25 @@ import {
   type DiscoveryResponder,
   type DiscoveryTarget,
 } from './discovery-responder.js';
+import { DecisionKind } from './enums/decision-kind.enum.js';
 import { PassThroughReason } from './enums/pass-through-reason.enum.js';
 import { RepresentationFormat } from './enums/representation-format.enum.js';
 import { type ManifestStore } from './manifest-store.js';
 import { type MarkdownResponder } from './markdown-responder.js';
+import { type McpProxy } from './mcp-proxy.js';
 import { type EdgeContext } from './ports.js';
 import { type ProbeResponder } from './probe-responder.js';
 import { type VisitTelemetry } from './visit-telemetry.js';
+import { isMcpRequest } from './web/mcp-relay.js';
 import { negotiate } from './web/negotiate.js';
+import { homeLinksOf } from './web/responses.js';
 
 export interface EdgeHandlerDeps {
   manifests: ManifestStore;
   probe: ProbeResponder;
   discovery: DiscoveryResponder;
   markdown: MarkdownResponder;
+  mcp: McpProxy;
   telemetry: VisitTelemetry;
   classifier: AgentClassifier;
 }
@@ -32,7 +37,8 @@ export class EdgeHandler {
   constructor(private readonly deps: EdgeHandlerDeps) {}
 
   async handle(request: Request, context: EdgeContext): Promise<Response> {
-    if (!ANSWERED_METHODS.has(request.method)) {
+    // Constraint: ADR-133 — only GET and HEAD are answered, and /mcp, relayed whole to the manifest's MCP server.
+    if (!ANSWERED_METHODS.has(request.method) && !isMcpRequest(request)) {
       return context.next(request);
     }
 
@@ -72,6 +78,10 @@ export class EdgeHandler {
       return passThrough(PassThroughReason.NoManifest);
     }
 
+    if (isMcpRequest(request)) {
+      return this.deps.mcp.answer(request, { manifest, context });
+    }
+
     const file = await this.deps.discovery.answer(request, {
       manifest,
       context,
@@ -90,12 +100,18 @@ export class EdgeHandler {
         this.deps.classifier.classify(request, { manifest, context }),
     });
 
+    // Constraint: RFC 8288 — the home points agents at the discovery files the manifest serves.
+    const homeLinks =
+      new URL(request.url).pathname === ROOT_PATH ? homeLinksOf(manifest) : [];
+
     if (negotiation === undefined) {
-      return passThrough(PassThroughReason.NotApproved);
+      return homeLinks.length > 0
+        ? { kind: DecisionKind.Alternate, links: homeLinks }
+        : passThrough(PassThroughReason.NotApproved);
     }
 
     return negotiation.format === RepresentationFormat.Html
-      ? alternateFor(negotiation)
+      ? alternateFor(negotiation, homeLinks)
       : this.deps.markdown.answer(request, {
           manifest,
           negotiation,

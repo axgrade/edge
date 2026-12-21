@@ -1,5 +1,8 @@
 import {
   DISCOVERY_CSP,
+  type EdgeManifest,
+  MARKDOWN_TWIN,
+  ROOT_PATH,
   ETAG,
   HEADER,
   HTTP_METHOD,
@@ -10,6 +13,7 @@ import {
   NOSNIFF,
   VARY_VALUE,
 } from '../contract.js';
+import { HOME_LINKED_FILES } from '../discovery-paths.js';
 import { headerText } from './headers.js';
 import { markdownTwinOf } from './request-path.js';
 
@@ -60,22 +64,36 @@ export interface DiscoveryFile {
   contentType: string;
 }
 
-export function discoveryResponse(
-  request: Request,
-  { body, contentType }: DiscoveryFile,
-): Response {
-  return new Response(request.method === HTTP_METHOD.head ? null : body, {
-    headers: {
-      [HEADER.contentType]: contentType,
-      [HEADER.contentTypeOptions]: NOSNIFF,
-      [HEADER.contentSecurityPolicy]: DISCOVERY_CSP,
-    },
-  });
+export interface ServedFile extends DiscoveryFile {
+  isHomeMarkdown: boolean;
 }
 
-export function withAlternateLink(
+export function discoveryResponse(
+  request: Request,
+  { body, contentType, isHomeMarkdown }: ServedFile,
+): Response {
+  const response = new Response(
+    request.method === HTTP_METHOD.head ? null : body,
+    {
+      headers: {
+        [HEADER.contentType]: contentType,
+        [HEADER.contentTypeOptions]: NOSNIFF,
+        [HEADER.contentSecurityPolicy]: DISCOVERY_CSP,
+      },
+    },
+  );
+
+  // Constraint: the home answers html or markdown by Accept, so a shared cache keys it by Accept.
+  if (isHomeMarkdown) {
+    response.headers.set(HEADER.vary, VARY_VALUE);
+  }
+
+  return response;
+}
+
+export function withLinks(
   response: Response,
-  htmlPath: string,
+  links: readonly string[],
 ): Response {
   const contentType = headerText(response.headers, HEADER.contentType);
 
@@ -87,12 +105,28 @@ export function withAlternateLink(
   const body = response.body?.pipeThrough(new TransformStream()) ?? null;
 
   // Order: origin headers may be immutable, so copy into a new Response.
-  const alternate = new Response(body, response);
+  const linked = new Response(body, response);
 
-  alternate.headers.append(
-    HEADER.link,
-    `<${markdownTwinOf(htmlPath)}>; rel="alternate"; type="${MEDIA_TYPE.markdown}"`,
-  );
+  for (const link of links) {
+    linked.headers.append(HEADER.link, link);
+  }
 
-  return alternate;
+  // Constraint: the edge negotiated this html against markdown, so a shared cache keys it by Accept.
+  linked.headers.append(HEADER.vary, VARY_VALUE);
+
+  return linked;
+}
+
+export function alternateLinkOf(htmlPath: string): string {
+  return `<${markdownTwinOf(htmlPath)}>; rel="alternate"; type="${MEDIA_TYPE.markdown}"`;
+}
+
+export function homeLinksOf({ files }: EdgeManifest): string[] {
+  const served = new Set(files.map(({ path }) => path));
+  const links = [...HOME_LINKED_FILES].filter(([path]) => served.has(path));
+
+  return [
+    ...(served.has(MARKDOWN_TWIN.root) ? [alternateLinkOf(ROOT_PATH)] : []),
+    ...links.map(([path, rel]) => `<${path}>; rel="${rel}"`),
+  ];
 }

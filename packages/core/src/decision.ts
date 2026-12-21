@@ -3,7 +3,7 @@ import { DecisionKind } from './enums/decision-kind.enum.js';
 import { type PassThroughReason } from './enums/pass-through-reason.enum.js';
 import { type EdgeContext } from './ports.js';
 import { isAgentVisit, type Negotiation } from './web/negotiate.js';
-import { withAlternateLink } from './web/responses.js';
+import { alternateLinkOf, withLinks } from './web/responses.js';
 import { type VisitRecord } from './web/visit-event.js';
 
 export interface PassThrough {
@@ -20,7 +20,7 @@ export interface Respond {
 
 export interface Alternate {
   kind: DecisionKind.Alternate;
-  htmlPath: string;
+  links: readonly string[];
   visit?: VisitRecord | undefined;
 }
 
@@ -38,7 +38,10 @@ export function passThrough(
   return { kind: DecisionKind.PassThrough, reason, visit };
 }
 
-export function alternateFor(negotiation: Negotiation): Alternate {
+export function alternateFor(
+  negotiation: Negotiation,
+  homeLinks: readonly string[],
+): Alternate {
   const { htmlPath, classification } = negotiation;
 
   // Constraint: a person reading html is not an agent visit; a declared agent is.
@@ -51,7 +54,10 @@ export function alternateFor(negotiation: Negotiation): Alternate {
       }
     : undefined;
 
-  return { kind: DecisionKind.Alternate, htmlPath, visit };
+  // Order: the home lists its markdown twin among its links, so the Set keeps one copy.
+  const links = [...new Set([alternateLinkOf(htmlPath), ...homeLinks])];
+
+  return { kind: DecisionKind.Alternate, links, visit };
 }
 
 export async function responseFor(
@@ -64,6 +70,6 @@ export async function responseFor(
     case DecisionKind.Respond:
       return decision.response;
     case DecisionKind.Alternate:
-      return withAlternateLink(await context.next(request), decision.htmlPath);
+      return withLinks(await context.next(request), decision.links);
   }
 }

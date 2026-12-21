@@ -41,5 +41,5 @@ compose --profile setup run --rm cli sh -c '
 	wp plugin activate axgrade-edge &&
 	wp eval "if ( ! ( new AxGrade\Edge\Key_Vault() )->save( \"axge_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_Y29uZm9ybWFuY2UtYQ\", \"http://127.0.0.1:4802\" ) ) { WP_CLI::error( \"Could not configure the conformance gateway.\" ); }"'
 
-node "$root/packages/conformance/dist/cli.js" http://127.0.0.1:8080 \
+node "$root/packages/conformance/dist/cli.js" --profile no-event-stream http://127.0.0.1:8080 \
 	http://127.0.0.1:8080/_axgrade/test/reset http://127.0.0.1:8080/_axgrade/test/refresh-manifest

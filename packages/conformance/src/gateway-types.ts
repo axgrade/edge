@@ -13,7 +13,7 @@ export interface EdgeManifest {
   staleWindowSeconds: number;
   classifiedAgentOptIn: string[];
   operatorDirectoryVersion: string;
-  mcpUrl: string;
+  mcpUrl?: string | undefined;
   files: DiscoveryFileEntry[];
   stepAside: StepAsideSignal;
 }

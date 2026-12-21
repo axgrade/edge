@@ -8,6 +8,7 @@ import {
   TWIN_SUFFIX,
 } from '../../src/contract.js';
 import { sha256Hex } from '../../src/defaults.js';
+import { HomeLink } from '../../src/enums/home-link.enum.js';
 import { HttpMethod } from '../../src/enums/http-method.enum.js';
 import { type EdgeManifest } from '../../src/gateway-types.js';
 
@@ -71,6 +72,7 @@ export function withAlternateLink(origin: Response, path: string): Response {
 
   // Constraint: append, never replace: the origin's own Link header survives.
   response.headers.append(HEADER.link, alternateLink(path));
+  response.headers.append(HEADER.vary, HomeLink.VaryAccept);
 
   return response;
 }

@@ -67,7 +67,10 @@ export function axgradeFastify(
       }
 
       // Order: Fastify must let go of the reply before the core writes to it.
-      if (decision.kind === NodeDecisionKind.Respond) {
+      if (
+        decision.kind === NodeDecisionKind.Respond ||
+        decision.kind === NodeDecisionKind.Stream
+      ) {
         reply.hijack();
       }
 

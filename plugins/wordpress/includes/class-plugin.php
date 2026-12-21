@@ -26,6 +26,8 @@ final class Plugin {
 	 * @param Config              $config    Installation config.
 	 * @param Edge_Handler        $handler   Decides.
 	 * @param Discovery_Responder $discovery Serves discovery files WordPress lacks.
+	 * @param Mcp_Relay           $mcp       Relays /mcp when WordPress has none.
+	 * @param Mcp_Origin_Reporter $mcp_origin Reports to the backend who answers /mcp.
 	 * @param Visit_Telemetry     $telemetry Persists visits on shutdown.
 	 * @param Cache_Compatibility $cache     Keeps agent responses out of page caches.
 	 */
@@ -33,6 +35,8 @@ final class Plugin {
 		private readonly Config $config,
 		private readonly Edge_Handler $handler,
 		private readonly Discovery_Responder $discovery,
+		private readonly Mcp_Relay $mcp,
+		private readonly Mcp_Origin_Reporter $mcp_origin,
 		private readonly Visit_Telemetry $telemetry,
 		private readonly Cache_Compatibility $cache,
 	) {}
@@ -72,7 +76,7 @@ final class Plugin {
 				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Edge_Request narrows the request fields.
 				$request = Edge_Request::from_server( $_SERVER );
 
-				if ( ! in_array( $request->method, Contract::ANSWERED_METHODS, true ) ) {
+				if ( ! in_array( $request->method, Contract::ANSWERED_METHODS, true ) && Contract::MCP_PATH !== $request->path ) {
 					if ( self::is_test_reset( $request ) && is_fixture_gateway( $installation['url'] ) ) {
 						if ( ! $vault->save( $installation['key'], $installation['url'] ) ) {
 							status_header( 500 );
@@ -129,6 +133,20 @@ final class Plugin {
 				}
 
 				self::refresh_manifest( $installation );
+			}
+		);
+
+		add_action(
+			Mcp_Origin_Reporter::CRON_HOOK,
+			static function ( string $revision ) use ( $vault ): void {
+				$installation = $vault->installation();
+
+				if ( null === $installation || $revision !== $installation['revision'] ) {
+					return;
+				}
+
+				$config = self::config_for( $installation, true );
+				( new Mcp_Origin_Reporter( $config, new Gateway_Client( $config ) ) )->report();
 			}
 		);
 
@@ -196,6 +214,8 @@ final class Plugin {
 			$config,
 			$handler,
 			new Discovery_Responder( $config, $gateway ),
+			new Mcp_Relay( $gateway ),
+			new Mcp_Origin_Reporter( $config, $gateway ),
 			new Visit_Telemetry( $config, $gateway, $buffer, $step_aside ),
 			$cache
 		);
@@ -213,6 +233,8 @@ final class Plugin {
 
 		if ( Decision_Kind::File === $decision->kind ) {
 			$decision = $this->discovery_decision( $request, $decision );
+		} elseif ( Decision_Kind::Mcp === $decision->kind ) {
+			$decision = $this->mcp_decision( $request, $decision );
 		}
 
 		if ( null === $decision || headers_sent() || http_response_code() !== $status
@@ -250,11 +272,7 @@ final class Plugin {
 		}
 
 		if ( Decision_Kind::Alternate === $decision->kind ) {
-			$twin = markdown_twin_of( $decision->html_path );
-
-			if ( 1 === preg_match( '#\A/(?!/)[^<>\x00-\x20\x7f]*\z#', $twin ) ) {
-				add_alternate_link( '<' . $twin . '>; rel="alternate"; type="' . Contract::MEDIA_MARKDOWN . '"' );
-			}
+			$this->link( $decision );
 		}
 
 		return null !== $status_line;
@@ -285,15 +303,67 @@ final class Plugin {
 	 */
 	private function discovery_decision( Edge_Request $request, Decision $file ): ?Decision {
 		try {
-			if ( 404 !== http_response_code() || true !== apply_filters( self::ORIGIN_404, false, $request->path ) ) {
+			// Constraint: the home asked for markdown replaces the attested public home; any other file only a 404.
+			if ( ! $file->is_home && ( 404 !== http_response_code() || true !== apply_filters( self::ORIGIN_404, false, $request->path ) ) ) {
 				return null;
 			}
 
-			return $this->discovery->answer( $request, $file->file, $file->generation );
+			return $this->discovery->answer( $request, $file->file, $file->generation, $file->is_home );
 		} catch ( \Throwable $error ) {
 			// Constraint: keep the origin's 404 when the integration or the gateway fails.
 			return null;
 		}
+	}
+
+	/**
+	 * Relays /mcp only when the origin confirms its final 404, so the site's own /mcp always wins.
+	 *
+	 * @param Edge_Request $request Visitor request.
+	 * @param Decision     $mcp     Manifest with the MCP URL.
+	 */
+	private function mcp_decision( Edge_Request $request, Decision $mcp ): ?Decision {
+		try {
+			$is_served = 404 === http_response_code() && true === apply_filters( self::ORIGIN_404, false, $request->path );
+			$host      = strtolower( (string) wp_parse_url( 'http://' . $request->host, PHP_URL_HOST ) );
+
+			// Constraint: the backend advertises https://<host>/mcp only while the plugin reports it serves /mcp.
+			if ( '' !== $host ) {
+				$this->mcp_origin->observe( $host, $is_served ? Mcp_Origin_Reporter::SERVED : Mcp_Origin_Reporter::OWNED );
+			}
+
+			if ( null === $mcp->manifest || ! $is_served ) {
+				return null;
+			}
+
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Mcp_Relay keeps only the MCP headers, without CR or LF.
+			$response = $this->mcp->answer( $request, $mcp->manifest, $_SERVER, (string) file_get_contents( 'php://input', false, null, 0, Contract::MCP_MAX_BODY_BYTES + 1 ) );
+
+			return null === $response ? null : Decision::respond( $response );
+		} catch ( \Throwable $error ) {
+			// Constraint: keep the origin's 404 when the integration or the MCP server fails.
+			return null;
+		}//end try
+	}
+
+	/**
+	 * Appends the markdown alternate of an approved page, the home's discovery links and Vary: Accept to an HTML 2xx.
+	 *
+	 * @param Decision $alternate Approved path and links.
+	 */
+	private function link( Decision $alternate ): void {
+		$links = $alternate->links;
+
+		if ( '' !== $alternate->html_path ) {
+			array_unshift( $links, '<' . markdown_twin_of( $alternate->html_path ) . '>; rel="alternate"; type="' . Contract::MEDIA_MARKDOWN . '"' );
+		}
+
+		foreach ( $links as $link ) {
+			if ( 1 === preg_match( '#\A</(?!/)[^<>\x00-\x20\x7f]*>;#', $link ) ) {
+				add_alternate_link( $link );
+			}
+		}
+
+		add_alternate_link( Contract::VARY_VALUE, Contract::HEADER_VARY );
 	}
 
 	/**

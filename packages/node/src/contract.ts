@@ -1,4 +1,5 @@
 import {
+  MCP_PATH as CORE_MCP_PATH,
   ROOT_DISCOVERY_FILE_PATHS,
   WELL_KNOWN_DISCOVERY_PREFIX,
 } from '@axgrade/edge-core';
@@ -18,11 +19,28 @@ export const ENV = {
 } as const;
 
 export const HEADER = {
+  contentLength: 'content-length',
   contentType: 'content-type',
   contentTypeOptions: 'x-content-type-options',
   host: 'host',
   link: 'link',
+  transferEncoding: 'transfer-encoding',
+  vary: 'vary',
 } as const;
+
+// Constraint: the core negotiates the HTML it links against markdown, so a shared cache keys it by Accept.
+export const VARY_ACCEPT = 'Accept';
+
+// Constraint: /mcp is relayed to the manifest's MCP server only when the app has no /mcp of its own. The host asks
+// the app itself with the visitor's method, no body and this header, which sends the request straight to the app.
+export const MCP_PATH = CORE_MCP_PATH;
+export const ORIGIN_CHECK_HEADER = 'x-axgrade-origin-check';
+export const ORIGIN_CHECK_VALUE = '1';
+export const ORIGIN_CHECK_PROTOCOL = { plain: 'http:', tls: 'https:' } as const;
+export const REQUEST_DUPLEX = 'half';
+export const TIMEOUT_EVENT = 'timeout';
+export const ERROR_EVENT = 'error';
+export const CLOSE_EVENT = 'close';
 
 export const HTML_MEDIA_TYPE = 'text/html';
 export const URL_SCHEME_SEPARATOR = '://';

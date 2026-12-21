@@ -11,6 +11,8 @@ final class Fake_Gateway {
 
 	const URL          = 'http://127.0.0.1:4802';
 	const FILES_URL    = self::URL . '/public-files';
+	const MCP_ROUTE    = '/mcp/shop';
+	const MCP_EVENT    = "event: message\ndata: {}\n\n";
 	const KEY          = 'axge_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_dGVzdC1rZXk';
 	const INSTALLATION = 'installation-a';
 	const GENERATION   = 'generation-1';
@@ -129,6 +131,16 @@ final class Fake_Gateway {
 			str_starts_with( $route, '/v1/edge/representations/' ) => $this->owned_reply( substr( $route, strlen( '/v1/edge/representations/' ) ) ),
 			str_starts_with( $route, '/v1/edge/probe/' ) => self::reply( 200, 'probe received' ),
 			'/v1/edge/agent-visits' === $route => self::reply( 202, json_encode( $this->receipt ) ),
+			'/v1/edge/mcp-origin' === $route => self::reply( 204, '' ),
+			self::MCP_ROUTE === $route => self::reply(
+				200,
+				self::MCP_EVENT,
+				array(
+					'Content-Type'   => 'text/event-stream',
+					'Mcp-Session-Id' => 'session-1',
+					'Set-Cookie'     => 'mcp=upstream',
+				)
+			),
 			default => self::reply( 404, 'not found' ),
 		};
 	}
