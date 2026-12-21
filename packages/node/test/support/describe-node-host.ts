@@ -14,6 +14,7 @@ import {
   PATH,
   RAW_HEADER,
   STATUS_MESSAGE,
+  templatedPage,
   UPLOAD_BYTES,
 } from './fixtures.js';
 import { type HostStarter } from './framework-hosts.js';
@@ -66,6 +67,24 @@ export function describeNodeHost(start: HostStarter): void {
         );
 
         expect(await response.text()).toBe('');
+      });
+    });
+
+    describe('head links for templates', () => {
+      it('hands the page template the <link> tags of a listed page through axgradeHead', async () => {
+        const response = await visit(PATH.templated);
+
+        expect(await response.text()).toBe(
+          templatedPage(
+            `<link rel="alternate" type="text/markdown" href="${PATH.templated}.md">`,
+          ),
+        );
+      });
+
+      it('hands an empty string for a page approved only by its prefix', async () => {
+        const response = await visit(PATH.templatedUnlisted);
+
+        expect(await response.text()).toBe(templatedPage(''));
       });
     });
 
