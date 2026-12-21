@@ -74,7 +74,7 @@ final class Edge_Handler {
 		$file = $manifest->file_at( $request->path );
 
 		if ( null !== $file ) {
-			return Decision::file( $file, $manifest->generation_id );
+			return Decision::file( $file, $manifest );
 		}
 
 		$is_home     = Contract::ROOT_PATH === $request->path && $this->config->negotiation_enabled;
@@ -128,7 +128,7 @@ final class Edge_Handler {
 
 		// Constraint: the q-aware rule every approved page uses; a person's browser never ranks markdown above html.
 		if ( null !== $file && prefers_markdown( $request->accept ) ) {
-			return Decision::file( $file, $manifest->generation_id, true );
+			return Decision::file( $file, $manifest, true );
 		}
 
 		$links = self::home_links( $manifest, null !== $negotiation );

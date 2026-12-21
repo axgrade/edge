@@ -4,8 +4,3 @@ export enum McpMethod {
   Post = 'POST',
   Delete = 'DELETE',
 }
-
-// Constraint: PUT /v1/edge/mcp-origin replaces the installation's /mcp report.
-export enum McpReportMethod {
-  Put = 'PUT',
-}

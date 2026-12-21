@@ -1,14 +1,16 @@
 import { AgentClassifier } from './agent-classifier.js';
+import { DiscoveryOrigins } from './discovery-origins.js';
 import { DiscoveryResponder } from './discovery-responder.js';
 import { EdgeHandler } from './edge-handler.js';
+import { OriginReportRoute } from './enums/origin-report.enum.js';
 import { GatewayClient } from './gateway-client.js';
 import { ManifestStore } from './manifest-store.js';
 import { MarkdownResponder } from './markdown-responder.js';
-import { McpOriginReporter } from './mcp-origin-reporter.js';
 import { McpProxy } from './mcp-proxy.js';
 import { MemoryRepresentationCache } from './memory-cache.js';
 import { OperatorDirectoryStore } from './operator-directory-store.js';
 import { type EdgeHandlerOptions, resolveConfig } from './options.js';
+import { OriginReporter } from './origin-reporter.js';
 import { ProbeResponder } from './probe-responder.js';
 import { RepresentationLoader } from './representation-loader.js';
 import { StepAside } from './step-aside.js';
@@ -33,11 +35,26 @@ export function createEdgeHandler(options: EdgeHandlerOptions): EdgeHandler {
   return new EdgeHandler({
     manifests: new ManifestStore({ config, gateway, stepAside }),
     probe: new ProbeResponder({ config, gateway }),
-    discovery: new DiscoveryResponder({ config, gateway, classifier }),
+    discovery: new DiscoveryResponder({
+      config,
+      gateway,
+      classifier,
+      origins: new DiscoveryOrigins(
+        new OriginReporter({
+          config,
+          gateway,
+          route: OriginReportRoute.Discovery,
+        }),
+      ),
+    }),
     markdown: new MarkdownResponder({ representations, stepAside }),
     mcp: new McpProxy({
       config,
-      origins: new McpOriginReporter({ config, gateway }),
+      origins: new OriginReporter({
+        config,
+        gateway,
+        route: OriginReportRoute.Mcp,
+      }),
     }),
     telemetry: new VisitTelemetry({
       config,

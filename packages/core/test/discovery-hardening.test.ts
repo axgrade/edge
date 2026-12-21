@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { AgentClassifier } from '../src/agent-classifier.js';
 import { type DiscoveryFileEntry } from '../src/contract.js';
+import { DiscoveryOrigins } from '../src/discovery-origins.js';
 import { DiscoveryResponder } from '../src/discovery-responder.js';
+import { OriginReportRoute } from '../src/enums/origin-report.enum.js';
 import { GatewayClient } from '../src/gateway-client.js';
 import { MemoryRepresentationCache } from '../src/memory-cache.js';
 import { OperatorDirectoryStore } from '../src/operator-directory-store.js';
 import { resolveConfig } from '../src/options.js';
+import { OriginReporter } from '../src/origin-reporter.js';
 import { isInternalHost, parseManifest } from '../src/web/gateway-input.js';
 import { type FakeGateway } from './support/fake-gateway.js';
 import {
@@ -276,6 +279,13 @@ describe('discovery generations', () => {
           cache: new MemoryRepresentationCache(config.cacheBytes),
         }),
       }),
+      origins: new DiscoveryOrigins(
+        new OriginReporter({
+          config,
+          gateway: client,
+          route: OriginReportRoute.Discovery,
+        }),
+      ),
     });
 
     const slow = deferred();

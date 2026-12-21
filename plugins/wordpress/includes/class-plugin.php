@@ -23,13 +23,14 @@ final class Plugin {
 	/**
 	 * Dependencies.
 	 *
-	 * @param Config              $config    Installation config.
-	 * @param Edge_Handler        $handler   Decides.
-	 * @param Discovery_Responder $discovery Serves discovery files WordPress lacks.
-	 * @param Mcp_Relay           $mcp       Relays /mcp when WordPress has none.
-	 * @param Mcp_Origin_Reporter $mcp_origin Reports to the backend who answers /mcp.
-	 * @param Visit_Telemetry     $telemetry Persists visits on shutdown.
-	 * @param Cache_Compatibility $cache     Keeps agent responses out of page caches.
+	 * @param Config                    $config    Installation config.
+	 * @param Edge_Handler              $handler   Decides.
+	 * @param Discovery_Responder       $discovery Serves discovery files WordPress lacks.
+	 * @param Mcp_Relay                 $mcp       Relays /mcp when WordPress has none.
+	 * @param Mcp_Origin_Reporter       $mcp_origin Reports to the backend who answers /mcp.
+	 * @param Discovery_Origin_Reporter $discovery_origin Reports to the backend which discovery files the plugin serves.
+	 * @param Visit_Telemetry           $telemetry Persists visits on shutdown.
+	 * @param Cache_Compatibility       $cache     Keeps agent responses out of page caches.
 	 */
 	public function __construct(
 		private readonly Config $config,
@@ -37,6 +38,7 @@ final class Plugin {
 		private readonly Discovery_Responder $discovery,
 		private readonly Mcp_Relay $mcp,
 		private readonly Mcp_Origin_Reporter $mcp_origin,
+		private readonly Discovery_Origin_Reporter $discovery_origin,
 		private readonly Visit_Telemetry $telemetry,
 		private readonly Cache_Compatibility $cache,
 	) {}
@@ -136,19 +138,21 @@ final class Plugin {
 			}
 		);
 
-		add_action(
-			Mcp_Origin_Reporter::CRON_HOOK,
-			static function ( string $revision ) use ( $vault ): void {
-				$installation = $vault->installation();
+		foreach ( array( Mcp_Origin_Reporter::class, Discovery_Origin_Reporter::class ) as $reporter ) {
+			add_action(
+				$reporter::CRON_HOOK,
+				static function ( string $revision ) use ( $vault, $reporter ): void {
+					$installation = $vault->installation();
 
-				if ( null === $installation || $revision !== $installation['revision'] ) {
-					return;
+					if ( null === $installation || $revision !== $installation['revision'] ) {
+						return;
+					}
+
+					$config = self::config_for( $installation, true );
+					( new $reporter( $config, new Gateway_Client( $config ) ) )->report();
 				}
-
-				$config = self::config_for( $installation, true );
-				( new Mcp_Origin_Reporter( $config, new Gateway_Client( $config ) ) )->report();
-			}
-		);
+			);
+		}
 
 		add_action(
 			Visit_Telemetry::CRON_HOOK,
@@ -220,6 +224,7 @@ final class Plugin {
 			new Discovery_Responder( $config, $gateway, $directory ),
 			new Mcp_Relay( $gateway ),
 			new Mcp_Origin_Reporter( $config, $gateway ),
+			new Discovery_Origin_Reporter( $config, $gateway ),
 			new Visit_Telemetry( $config, $gateway, $buffer, $step_aside ),
 			$cache
 		);
@@ -308,14 +313,42 @@ final class Plugin {
 	private function discovery_decision( Edge_Request $request, Decision $file ): ?Decision {
 		try {
 			// Constraint: the home asked for markdown replaces the attested public home; any other file only a 404.
-			if ( ! $file->is_home && ( 404 !== http_response_code() || true !== apply_filters( self::ORIGIN_404, false, $request->path ) ) ) {
-				return null;
+			if ( $file->is_home ) {
+				return $this->discovery->answer( $request, $file->file, $file->generation, true );
 			}
 
-			return $this->discovery->answer( $request, $file->file, $file->generation, $file->is_home );
+			$is_404 = 404 === http_response_code() && true === apply_filters( self::ORIGIN_404, false, $request->path );
+			$answer = $is_404 ? $this->discovery->answer( $request, $file->file, $file->generation ) : null;
 		} catch ( \Throwable $error ) {
 			// Constraint: keep the origin's 404 when the integration or the gateway fails.
 			return null;
+		}
+
+		// Constraint: the origin's non-404 owns the path, our file replacing its 404 is served; a failed download tells nothing.
+		if ( ! $is_404 || null !== $answer ) {
+			$this->observe_discovery( $request, $file, $is_404 ? Origin_Reporter::SERVED : Origin_Reporter::OWNED );
+		}
+
+		return $answer;
+	}
+
+	/**
+	 * Records who answered a discovery path for the backend; a failure never changes the answer.
+	 *
+	 * @param Edge_Request $request Visitor request.
+	 * @param Decision     $file    Manifest entry and manifest.
+	 * @param string       $status  served or origin_owned.
+	 */
+	private function observe_discovery( Edge_Request $request, Decision $file, string $status ): void {
+		try {
+			$host = strtolower( (string) wp_parse_url( 'http://' . $request->host, PHP_URL_HOST ) );
+
+			if ( '' !== $host && null !== $file->manifest ) {
+				$this->discovery_origin->observe( array_column( $file->manifest->files, 'path' ), $host, array( $file->file->path => $status ) );
+			}
+		} catch ( \Throwable $error ) {
+			// Constraint: the report is a side effect; the visitor keeps the answer already decided.
+			return;
 		}
 	}
 

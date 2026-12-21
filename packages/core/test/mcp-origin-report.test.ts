@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { McpOriginStatus } from '../src/enums/mcp-origin-status.enum.js';
-import { type McpOriginReport } from '../src/mcp-origin-reporter.js';
+import { OriginStatus } from '../src/enums/origin-report.enum.js';
 import { type FakeGateway } from './support/fake-gateway.js';
 import {
   AUTHORIZATION,
@@ -16,11 +15,17 @@ import {
 const MCP_ROUTE = '/mcp/acme-shop';
 const REPORT_ROUTE = '/v1/edge/mcp-origin';
 const HOST = 'shop.example';
-const SERVED: McpOriginReport = { host: HOST, status: McpOriginStatus.Served };
+
+interface McpOriginReport {
+  host: string;
+  status: OriginStatus;
+}
+
+const SERVED: McpOriginReport = { host: HOST, status: OriginStatus.Served };
 
 const OWNED: McpOriginReport = {
   host: HOST,
-  status: McpOriginStatus.OriginOwned,
+  status: OriginStatus.OriginOwned,
 };
 
 const HOUR_MS = 60 * 60 * 1000;

@@ -5,6 +5,7 @@ import {
   MARKDOWN_TWIN,
 } from './contract.js';
 import type { Respond } from './decision.js';
+import type { DiscoveryOrigins } from './discovery-origins.js';
 import { AgentVisitRepresentation } from './enums/agent-visit-representation.enum.js';
 import { DecisionKind } from './enums/decision-kind.enum.js';
 import { GatewayAccess } from './enums/gateway-access.enum.js';
@@ -24,6 +25,7 @@ export interface DiscoveryResponderDeps {
   config: EdgeConfig;
   gateway: GatewayClient;
   classifier: AgentClassifier;
+  origins: DiscoveryOrigins;
 }
 
 export interface DiscoveryTarget {
@@ -47,24 +49,36 @@ export class DiscoveryResponder {
     { manifest, context }: DiscoveryTarget,
   ): Promise<Respond | undefined> {
     const isHomeMarkdown = isHomeMarkdownRequest(request);
-    const { pathname } = new URL(request.url);
+    const { hostname, pathname } = new URL(request.url);
 
     // Constraint: the home asked for markdown is served the /index.md file.
     const entry = manifest.files.find(
       ({ path }) => path === (isHomeMarkdown ? MARKDOWN_TWIN.root : pathname),
     );
 
-    if (entry === undefined) {
-      return undefined;
-    }
-
     // Constraint: the home asked for markdown is never sent to the origin, whose home is html.
-    const origin = isHomeMarkdown ? undefined : await context.next(request);
+    const origin =
+      entry === undefined || isHomeMarkdown
+        ? undefined
+        : await context.next(request);
 
-    const file = await this.replacing(origin, {
-      entry,
-      generationId: manifest.generationId,
-    });
+    const file =
+      entry &&
+      (await this.replacing(origin, {
+        entry,
+        generationId: manifest.generationId,
+      }));
+
+    // Constraint: any request may carry a new manifest or a due interval to the report.
+    this.deps.origins.observe(
+      { host: hostname, files: manifest.files, context },
+      entry &&
+        origin && {
+          path: entry.path,
+          originStatus: origin.status,
+          isServed: file !== undefined,
+        },
+    );
 
     if (file === undefined) {
       return origin && { kind: DecisionKind.Respond, response: origin };

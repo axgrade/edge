@@ -20,6 +20,7 @@ final class State_Cleaner {
 		Visit_Telemetry::RETRY_AT_OPTION,
 		Visit_Telemetry::DUE_OPTION,
 		Mcp_Origin_Reporter::OPTION,
+		Discovery_Origin_Reporter::OPTION,
 	);
 
 	/**
@@ -35,6 +36,7 @@ final class State_Cleaner {
 			wp_clear_scheduled_hook( Manifest_Store::CRON_HOOK, array( $revision ) );
 			wp_clear_scheduled_hook( Visit_Telemetry::CRON_HOOK, array( $revision ) );
 			wp_clear_scheduled_hook( Mcp_Origin_Reporter::CRON_HOOK, array( $revision ) );
+			wp_clear_scheduled_hook( Discovery_Origin_Reporter::CRON_HOOK, array( $revision ) );
 			( new Visit_Buffer( $revision ) )->clear();
 		}
 
@@ -68,6 +70,7 @@ final class State_Cleaner {
 		wp_unschedule_hook( Manifest_Store::CRON_HOOK );
 		wp_unschedule_hook( Visit_Telemetry::CRON_HOOK );
 		wp_unschedule_hook( Mcp_Origin_Reporter::CRON_HOOK );
+		wp_unschedule_hook( Discovery_Origin_Reporter::CRON_HOOK );
 
 		// Transients in a persistent object cache expire there. Enumerate database names to invalidate WP option caches too.
 		$prefixes = array(

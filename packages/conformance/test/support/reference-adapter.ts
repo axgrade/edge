@@ -16,11 +16,13 @@ import { HomeFile } from '../../src/enums/home-file.enum.js';
 import { HomeLink } from '../../src/enums/home-link.enum.js';
 import { HttpMethod } from '../../src/enums/http-method.enum.js';
 import { McpExchange } from '../../src/enums/mcp-exchange.enum.js';
+import { DiscoveryReport } from '../../src/enums/origin-report.enum.js';
 import {
   type DiscoveryFileEntry,
   type EdgeManifest,
 } from '../../src/gateway-types.js';
 import { type AdapterEnvironment, type EdgeAdapter } from '../../src/index.js';
+import { type ReportedFile } from '../../src/wire-shapes.js';
 import { forwardToOrigin, methodOf } from './origin-forward.js';
 import { isPublishedVersion, referenceAgentOf } from './reference-agents.js';
 import { discoveryFileAt, isServableBody } from './reference-discovery.js';
@@ -77,6 +79,7 @@ export class ReferenceAdapter implements EdgeAdapter {
   private isExhausted = false;
   private directory: ReferenceDirectory | undefined;
   private readonly representations = new Map<string, string>();
+  private readonly discoveryStatuses = new Map<string, string>();
   private readonly telemetry = new ReferenceTelemetry({
     adapterVersion: EDGE_BUILD,
     send: async (body) => {
@@ -232,6 +235,11 @@ export class ReferenceAdapter implements EdgeAdapter {
     const origin = await this.passThrough(request);
 
     if (origin.status !== 404) {
+      await this.reportDiscovery(request, {
+        path,
+        status: DiscoveryReport.OriginOwned,
+      });
+
       return origin;
     }
 
@@ -241,6 +249,11 @@ export class ReferenceAdapter implements EdgeAdapter {
     if (body === undefined || !isServableBody(path, body)) {
       return origin;
     }
+
+    await this.reportDiscovery(request, {
+      path,
+      status: DiscoveryReport.Served,
+    });
 
     // Constraint: like the core, an inert type without a charset is served as UTF-8.
     const servedType = contentType.includes(CHARSET_PARAMETER)
@@ -253,6 +266,29 @@ export class ReferenceAdapter implements EdgeAdapter {
         [HEADER.contentTypeOptions]: NOSNIFF,
         [HEADER.contentSecurityPolicy]: DISCOVERY_CSP,
       },
+    });
+  }
+
+  private async reportDiscovery(
+    request: Request,
+    { path, status }: ReportedFile,
+  ): Promise<void> {
+    if (this.discoveryStatuses.get(path) === status) {
+      return;
+    }
+
+    this.discoveryStatuses.set(path, status);
+
+    // Constraint: a test-only adapter may report before answering, and every change; the real ones report after the response.
+    await this.callGateway(DiscoveryReport.Route, {
+      method: HttpMethod.Put,
+      body: JSON.stringify({
+        host: new URL(request.url).hostname,
+        files: [...this.discoveryStatuses].map(([file, known]) => ({
+          path: file,
+          status: known,
+        })),
+      }),
     });
   }
 

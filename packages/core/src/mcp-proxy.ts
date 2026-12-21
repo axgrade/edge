@@ -2,10 +2,10 @@ import { GATEWAY_REDIRECT } from './contract.js';
 import { type EdgeDecision, passThrough } from './decision.js';
 import { type DiscoveryTarget } from './discovery-responder.js';
 import { DecisionKind } from './enums/decision-kind.enum.js';
-import { McpOriginStatus } from './enums/mcp-origin-status.enum.js';
+import { OriginStatus } from './enums/origin-report.enum.js';
 import { PassThroughReason } from './enums/pass-through-reason.enum.js';
-import { type McpOriginReporter } from './mcp-origin-reporter.js';
 import { type EdgeConfig } from './options.js';
+import { type OriginReporter } from './origin-reporter.js';
 import { type EdgeContext } from './ports.js';
 import { cappedBody } from './web/capped-body.js';
 import {
@@ -24,7 +24,7 @@ export interface McpRelay {
 
 export interface McpProxyDeps {
   config: EdgeConfig;
-  origins: McpOriginReporter;
+  origins: OriginReporter;
 }
 
 export class McpProxy {
@@ -66,16 +66,13 @@ export class McpProxy {
     const origin = await context.next(request);
 
     const status =
-      origin.status === 404
-        ? McpOriginStatus.Served
-        : McpOriginStatus.OriginOwned;
+      origin.status === 404 ? OriginStatus.Served : OriginStatus.OriginOwned;
 
     // Constraint: a HEAD /mcp only reports; the backend may send one to learn who answers /mcp.
-    this.deps.origins.observe({
-      host: new URL(request.url).hostname,
-      status,
+    this.deps.origins.report(
+      JSON.stringify({ host: new URL(request.url).hostname, status }),
       context,
-    });
+    );
 
     return origin;
   }
