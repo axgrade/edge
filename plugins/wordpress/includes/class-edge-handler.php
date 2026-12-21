@@ -102,7 +102,18 @@ final class Edge_Handler {
 		// Constraint: announcing a twin the backend lacks sends scanners to a 404; a path approved only by its prefix is not announced.
 		$is_listed = in_array( $negotiation->path_hash, $manifest->path_hashes, true );
 
-		return Decision::alternate( $is_listed ? $negotiation->html_path : '', $visit, $is_home ? self::home_links( $manifest, $is_listed ) : array() );
+		$twin = $is_listed ? markdown_twin_of( $negotiation->html_path ) : null;
+
+		if ( $is_home && null !== $manifest->file_at( Contract::ROOT_TWIN ) ) {
+			$twin = Contract::ROOT_TWIN;
+		}
+
+		return Decision::alternate(
+			$is_listed ? $negotiation->html_path : '',
+			$visit,
+			$is_home ? self::home_links( $manifest, $is_listed ) : array(),
+			head_links_of( $manifest, $twin )
+		);
 	}
 
 	/**
@@ -126,7 +137,9 @@ final class Edge_Handler {
 			return null;
 		}
 
-		return Decision::alternate( '', null, $links );
+		$twin = null === $manifest->file_at( Contract::ROOT_TWIN ) ? null : Contract::ROOT_TWIN;
+
+		return Decision::alternate( '', null, $links, head_links_of( $manifest, $twin ) );
 	}
 
 	/**

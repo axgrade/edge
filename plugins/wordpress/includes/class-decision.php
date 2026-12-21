@@ -24,6 +24,7 @@ final class Decision {
 	 * @param string[]            $links      RFC 8288 Link values, for Alternate.
 	 * @param Manifest|null       $manifest   Manifest with the MCP URL, for Mcp.
 	 * @param bool                $is_home    Whether the file answers the home asked for markdown.
+	 * @param array               $head       <link> tags for the page's <head>, for Alternate.
 	 */
 	private function __construct(
 		public readonly Decision_Kind $kind,
@@ -35,6 +36,7 @@ final class Decision {
 		public readonly array $links = array(),
 		public readonly ?Manifest $manifest = null,
 		public readonly bool $is_home = false,
+		public readonly array $head = array(),
 	) {}
 
 	/**
@@ -62,9 +64,10 @@ final class Decision {
 	 * @param string     $html_path Approved HTML path, or empty for a home that only links its discovery files.
 	 * @param Visit|null $visit     Agent visit to count, if any.
 	 * @param string[]   $links     The home's Link values to the discovery files the manifest serves.
+	 * @param array      $head      <link> tags announcing the agent version in the page's <head>.
 	 */
-	public static function alternate( string $html_path, ?Visit $visit = null, array $links = array() ): self {
-		return new self( Decision_Kind::Alternate, $visit, null, $html_path, links: $links );
+	public static function alternate( string $html_path, ?Visit $visit = null, array $links = array(), array $head = array() ): self {
+		return new self( Decision_Kind::Alternate, $visit, null, $html_path, links: $links, head: $head );
 	}
 
 	/**

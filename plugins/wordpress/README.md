@@ -110,7 +110,7 @@ Deactivation stops the hooks and unschedules background jobs. Network deactivati
 
 ### 7. Known limits on WordPress
 
-- No WebMCP injection and no HTML body changes (ADR-134: Cloudflare only).
+- No WebMCP injection (ADR-134: Cloudflare only). The only addition to a page is its `<head>` links: on a page with an announced markdown twin, the plugin prints `<link>` tags for the twin, `/llms.txt` (`describedby`) and the MCP server card (`mcp`) on `wp_head`, once, when the manifest serves them, unless the response carries `Cache-Control: no-transform`. They are printed only when the origin integration runs before the theme's `wp_head`.
 - Code that answers before `parse_request` (page cache drop-ins, early redirects) is not seen by the plugin.
 - The first request after the manifest is missing or past its stale window passes through, even when it asks for markdown (the core waits up to 300 ms for it).
 - Files that exist on disk are served by the web server, so they always win over a manifest file at the same path.
