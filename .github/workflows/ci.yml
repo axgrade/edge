@@ -86,7 +86,8 @@ jobs:
 
   wordpress:
     name: CI / wordpress plugin
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    # Constraint: the PHP conformance run (the 500-event telemetry batch over HTTP) times out on 2 vCPU.
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 15
     permissions:
       contents: read
