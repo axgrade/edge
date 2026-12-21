@@ -46,8 +46,8 @@ describe('requestPathOf', () => {
     );
   });
 
-  it('maps any URL path to an HTML path that starts with / and has no trailing slash', async () => {
-    await fc.assert(
+  it('maps any URL path to an HTML path that starts with / and has no trailing slash', () => {
+    fc.assert(
       fc.property(fc.webPath(), (path) => {
         const { htmlPath } = requestPathOf(
           new URL(`https://shop.example${path}`),
