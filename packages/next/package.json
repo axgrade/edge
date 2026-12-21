@@ -1,7 +1,6 @@
 {
   "name": "@axgrade/edge-next",
   "version": "0.0.0",
-  "private": true,
   "description": "Next.js middleware host of the AxGrade edge core: serves negotiated markdown on the customer's own domain.",
   "license": "Apache-2.0",
   "type": "module",
