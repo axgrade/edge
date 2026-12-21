@@ -71,11 +71,11 @@ final class Decision {
 	 * WordPress answers first; the file replaces only its 404.
 	 *
 	 * @param Discovery_File $file       Manifest entry for the request path.
-	 * @param string         $generation Generation of the manifest that listed it.
+	 * @param Manifest       $manifest   Manifest that listed it.
 	 * @param bool           $is_home    Whether the file answers the home asked for markdown.
 	 */
-	public static function file( Discovery_File $file, string $generation, bool $is_home = false ): self {
-		return new self( Decision_Kind::File, null, null, '', $file, $generation, is_home: $is_home );
+	public static function file( Discovery_File $file, Manifest $manifest, bool $is_home = false ): self {
+		return new self( Decision_Kind::File, null, null, '', $file, $manifest->generation_id, manifest: $manifest, is_home: $is_home );
 	}
 
 	/**

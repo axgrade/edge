@@ -173,6 +173,8 @@ final class Manifest_Store {
 		schedule_edge_job( self::CRON_HOOK, $this->config, (int) ceil( $now + $manifest->ttl_seconds ) );
 
 		prime_discovery_peers( $this->config, $manifest->files, $lifetime );
+		// Constraint: a new manifest drops a path it no longer lists from the report, and a due interval resends it.
+		( new Discovery_Origin_Reporter( $this->config, $this->gateway ) )->observe( array_column( $manifest->files, 'path' ) );
 		$this->directory->refresh( $manifest->operator_directory_version );
 	}
 

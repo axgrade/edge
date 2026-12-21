@@ -14,6 +14,7 @@ import {
 } from './defaults.js';
 import { GatewayFault } from './enums/gateway-fault.enum.js';
 import { McpExchange } from './enums/mcp-exchange.enum.js';
+import { DiscoveryReport } from './enums/origin-report.enum.js';
 import { type ReceivedRequest } from './fixture-server.js';
 import {
   operatorDirectoryBody,
@@ -89,6 +90,7 @@ export function routeAnswer(input: RouteInput): GatewayAnswer {
     case GATEWAY_PATH.telemetry:
       return receiptAnswer(input);
     case McpExchange.ReportRoute.valueOf():
+    case DiscoveryReport.Route.valueOf():
       return textAnswer(204, EMPTY_TEXT);
     case GATEWAY_PATH.operatorDirectory + PUBLISHED_DIRECTORY_VERSION:
       return {

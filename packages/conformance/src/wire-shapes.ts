@@ -1,5 +1,6 @@
 import { WIRE_FIELD } from './contract.js';
 import { WIRE_ROOT } from './defaults.js';
+import { DiscoveryReport } from './enums/origin-report.enum.js';
 import {
   type DiscoveryFileEntry,
   type EdgeManifest,
@@ -38,6 +39,16 @@ export interface VisitEvent {
 export interface TelemetryBatch {
   adapterVersion: string;
   events: VisitEvent[];
+}
+
+export interface ReportedFile {
+  path: string;
+  status: string;
+}
+
+export interface DiscoveryOriginReport {
+  host: string;
+  files: ReportedFile[];
 }
 
 export interface WireBody {
@@ -102,6 +113,32 @@ const edgeManifest = objectOf<EdgeManifest>((field) => ({
   files: field(WIRE_FIELD.files, listOf(discoveryFile)),
   stepAside: field(WIRE_FIELD.stepAside, stepAsideSignal),
 }));
+
+// Constraint: PUT /v1/edge/discovery-origin — the backend rejects unknown fields.
+const discoveryOriginReport = objectOf<DiscoveryOriginReport>(
+  (field) => ({
+    host: field(DiscoveryReport.HostField, text),
+    files: field(
+      WIRE_FIELD.files,
+      listOf(
+        objectOf<ReportedFile>(
+          (entry) => ({
+            path: entry(WIRE_FIELD.path, text),
+            status: entry(WIRE_FIELD.status, text),
+          }),
+          true,
+        ),
+      ),
+    ),
+  }),
+  true,
+);
+
+export function discoveryOriginReportOf({
+  body,
+}: WireBody): DiscoveryOriginReport {
+  return discoveryOriginReport(JSON.parse(body), DiscoveryReport.Route);
+}
 
 export function telemetryBatchOf({ body }: WireBody): TelemetryBatch {
   return telemetryBatch(JSON.parse(body), WIRE_ROOT.batch);
