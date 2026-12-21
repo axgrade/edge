@@ -20,6 +20,23 @@ describe('discovery files without route handlers', () => {
     expect(fetchOrigin).not.toHaveBeenCalled();
   });
 
+  it.each(['/openapi.json', '/robots.txt', '/sitemap.xml', '/AGENTS.md'])(
+    'checks the origin before serving %s, a root discovery file of the manifest',
+    async (path) => {
+      const fetchOrigin = vi.fn(() =>
+        Promise.resolve(new Response(null, { status: 200 })),
+      );
+
+      const { request, event } = visit(path, { headers: {} });
+
+      await hostWith({ fetchOrigin }).handle(request, event);
+
+      expect(fetchOrigin).toHaveBeenCalledWith(
+        expect.objectContaining({ method: 'HEAD' }),
+      );
+    },
+  );
+
   it('continues to the site when the origin check fails', async () => {
     const { request, event } = visit('/llms.txt', { headers: {} });
 

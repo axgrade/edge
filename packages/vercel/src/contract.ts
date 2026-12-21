@@ -1,3 +1,8 @@
+import {
+  ROOT_DISCOVERY_FILE_PATHS,
+  WELL_KNOWN_DISCOVERY_PREFIX,
+} from '@axgrade/edge-core';
+
 // Constraint: ADR-287 §5 — runtime id of this host in X-AxGrade-Edge.
 export const EDGE_BUILD = {
   runtime: 'vercel',
@@ -21,11 +26,10 @@ export const GATEWAY_URL_VARIABLE = 'AXGRADE_EDGE_GATEWAY_URL';
 
 // Constraint: the core serves a discovery file only on the origin's 404 (contract §7); next() never shows it,
 // so for these paths the host asks the origin itself with a HEAD request that carries ORIGIN_CHECK_HEADER.
-export const DISCOVERY_FILE_PATHS: ReadonlySet<string> = new Set([
-  '/llms.txt',
-  '/agents.md',
-]);
-export const WELL_KNOWN_PREFIX = '/.well-known/';
+export const DISCOVERY_FILE_PATHS: ReadonlySet<string> = new Set(
+  ROOT_DISCOVERY_FILE_PATHS,
+);
+export const WELL_KNOWN_PREFIX = WELL_KNOWN_DISCOVERY_PREFIX;
 export const ORIGIN_CHECK_HEADER = 'x-axgrade-origin-check';
 export const ORIGIN_CHECK_VALUE = '1';
 export const ORIGIN_CHECK_METHOD = 'HEAD';

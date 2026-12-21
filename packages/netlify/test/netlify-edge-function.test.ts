@@ -32,6 +32,12 @@ const PROBE = '/_axgrade/probe/*';
 const DISCOVERY: ApprovedPrefix[] = [
   '/llms.txt',
   '/agents.md',
+  '/AGENTS.md',
+  '/openapi.json',
+  '/robots.txt',
+  '/sitemap.xml',
+  '/auth.md',
+  '/index.md',
   '/.well-known/*',
 ];
 

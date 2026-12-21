@@ -1,3 +1,8 @@
+import {
+  ROOT_DISCOVERY_FILE_PATHS,
+  WELL_KNOWN_DISCOVERY_PREFIX,
+} from '@axgrade/edge-core';
+
 // Constraint: values fixed by ADR-287 and by the Next.js middleware protocol.
 export const EDGE_BUILD = {
   runtime: 'nextjs',
@@ -19,11 +24,10 @@ export const REAL_IP_HEADER = 'x-real-ip';
 // Constraint: the core serves a discovery file only on the origin's 404 (contract §7); the middleware runs before
 // the route and never sees its answer, so for these paths the host asks the site itself with a HEAD request that
 // carries ORIGIN_CHECK_HEADER, as the Vercel host does. No route handler to add.
-export const DISCOVERY_FILE_PATHS: ReadonlySet<string> = new Set([
-  '/llms.txt',
-  '/agents.md',
-]);
-export const WELL_KNOWN_PREFIX = '/.well-known/';
+export const DISCOVERY_FILE_PATHS: ReadonlySet<string> = new Set(
+  ROOT_DISCOVERY_FILE_PATHS,
+);
+export const WELL_KNOWN_PREFIX = WELL_KNOWN_DISCOVERY_PREFIX;
 export const ORIGIN_CHECK_HEADER = 'x-axgrade-origin-check';
 export const ORIGIN_CHECK_VALUE = '1';
 export const ORIGIN_CHECK_METHOD = 'HEAD';

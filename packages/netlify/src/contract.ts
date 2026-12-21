@@ -1,3 +1,5 @@
+import { ROOT_DISCOVERY_FILE_PATHS } from '@axgrade/edge-core';
+
 // Constraint: ADR-287 §5 — runtime id of this host in X-AxGrade-Edge.
 export const EDGE_BUILD = {
   runtime: 'netlify',
@@ -10,11 +12,10 @@ export const EDGE_BUILD = {
 export const PROBE_PATH = '/_axgrade/probe/*';
 
 // Constraint: the core serves these discovery files when the origin answers 404 (contract §7).
-export const DISCOVERY_PATHS = [
-  '/llms.txt',
-  '/agents.md',
+export const DISCOVERY_PATHS: readonly `/${string}`[] = [
+  ...ROOT_DISCOVERY_FILE_PATHS,
   '/.well-known/*',
-] as const;
+];
 
 export const PATH_WILDCARD = '/*';
 export const MARKDOWN_TWIN_SUFFIX = '.md';
