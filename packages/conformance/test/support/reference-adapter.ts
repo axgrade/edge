@@ -4,6 +4,7 @@ import {
   GATEWAY_PATH,
   GATEWAY_QUERY,
   HEADER,
+  MARKDOWN_CACHE_CONTROL,
   MARKDOWN_FORMAT,
   NOSNIFF,
   PROBE_CACHE_CONTROL,
@@ -211,6 +212,7 @@ export class ReferenceAdapter implements EdgeAdapter {
       status: answer?.status ?? 502,
       headers: {
         [HEADER.contentType]: contentType,
+        [HEADER.cacheControl]: MARKDOWN_CACHE_CONTROL,
         [HEADER.vary]: HomeLink.VaryAccept,
       },
     });

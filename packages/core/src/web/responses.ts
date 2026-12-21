@@ -83,8 +83,10 @@ export function discoveryResponse(
     },
   );
 
-  // Constraint: the home answers html or markdown by Accept, so a shared cache keys it by Accept.
+  // Constraint: the home answers html or markdown by Accept; like any markdown it stays out of shared caches
+  // and varies on Accept, so a cache in front never hands it to a browser.
   if (isHomeMarkdown) {
+    response.headers.set(HEADER.cacheControl, MARKDOWN_CACHE_CONTROL);
     response.headers.set(HEADER.vary, VARY_VALUE);
   }
 

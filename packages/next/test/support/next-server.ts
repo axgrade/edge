@@ -14,6 +14,8 @@ export interface NextServerDeps {
 const MIDDLEWARE_NEXT = 'x-middleware-next';
 const MIDDLEWARE_REWRITE = 'x-middleware-rewrite';
 const MIDDLEWARE_PAGE = '/middleware';
+const HTML = 'text/html';
+const VARY = 'vary';
 
 export class NextServer {
   constructor(private readonly deps: NextServerDeps) {}
@@ -55,6 +57,18 @@ export class NextServer {
       middleware: middlewareHeaders,
       configured: this.deps.configuredHeaders,
     });
+
+    // Constraint: Next 15 app-page template — an App Router page sets its own Vary after the middleware's and
+    // next.config.js headers, so the page's Vary always wins on html; the fixture origin stands for that page.
+    const pageVary = rendered.headers.get(VARY);
+
+    if (rendered.headers.get('content-type')?.startsWith(HTML)) {
+      headers.delete(VARY);
+    }
+
+    if (pageVary !== null) {
+      headers.set(VARY, pageVary);
+    }
 
     // Workaround: Node's fetch cancels the body of a garbage-collected Response whose stream is still
     // unlocked, so re-wrapping the body and dropping its Response loses it under GC; piping locks it.
