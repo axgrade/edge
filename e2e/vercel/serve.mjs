@@ -151,7 +151,8 @@ async function serveVisit(runtime, incoming, outgoing) {
       answer.statusText,
       [...answer.headers].flat(),
     );
-    outgoing.end(Buffer.from(await answer.arrayBuffer()));
+    // Constraint: Vercel streams a middleware's own answer (an MCP event stream stays open), never buffers it.
+    await streamTo(outgoing, answer.body);
 
     return;
   }
@@ -199,6 +200,26 @@ function serveOrigin(incoming, outgoing, { headers, body, continued }) {
   )
     .once('error', () => outgoing.destroy())
     .end(body);
+}
+
+async function streamTo(outgoing, body) {
+  const reader = body?.getReader();
+
+  outgoing.once('close', () => {
+    void reader?.cancel().catch(() => undefined);
+  });
+
+  for (;;) {
+    const chunk = await reader?.read();
+
+    if (chunk === undefined || chunk.done) {
+      break;
+    }
+
+    outgoing.write(chunk.value);
+  }
+
+  outgoing.end();
 }
 
 function pairsOf(raw) {

@@ -53,6 +53,11 @@ export async function relayMcp(
       body: request.body && (await request.arrayBuffer()),
     });
 
+    // Constraint: a 5xx is an MCP server that is down; the origin's 404 is kept.
+    if (answer.status >= 500) {
+      return undefined;
+    }
+
     return new Response(answer.body, {
       status: answer.status,
       headers: picked(answer.headers, RELAYED_ANSWER_HEADERS),

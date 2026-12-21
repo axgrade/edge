@@ -269,6 +269,22 @@ describe('MCP on the customer origin', () => {
     expect(await response.text()).toBe(ORIGIN_HTML);
   });
 
+  it.each([502, 503, 522])(
+    "answers the origin's 404 when the MCP server is down behind its CDN: %i",
+    async (status) => {
+      const gateway = servingGateway(manifestFixture({ mcpUrl: MCP_URL }));
+
+      gateway.answerWithStatus(MCP_ROUTE, status);
+
+      const response = await createHarness(gateway).handler.handle(mcpPost(), {
+        next: originAnswering(404),
+      });
+
+      expect(response.status).toBe(404);
+      expect(await response.text()).toBe(ORIGIN_HTML);
+    },
+  );
+
   it("answers the origin's 404 when the MCP server sends no headers in time", async () => {
     vi.useFakeTimers();
 

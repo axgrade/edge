@@ -82,4 +82,19 @@ final class McpOriginReportTest extends Edge_Test_Case {
 
 		$this->assertCount( 2, $this->reports() );
 	}
+
+	public function test_a_concurrent_wp_cron_run_never_sends_the_report_twice(): void {
+		$reporter = $this->reporter();
+		$lock     = hash( 'sha256', DB_NAME . '|wp_options|' . $this->config()->state( Mcp_Origin_Reporter::LOCK ) );
+
+		$reporter->observe( self::HOST, Mcp_Origin_Reporter::SERVED );
+		\WP_Fake::$locks[ $lock ] = true;
+		$reporter->report();
+		unset( \WP_Fake::$locks[ $lock ] );
+		$reporter->report();
+		$reporter->report();
+
+		$this->assertCount( 1, $this->reports() );
+		$this->assertSame( array(), \WP_Fake::$locks );
+	}
 }

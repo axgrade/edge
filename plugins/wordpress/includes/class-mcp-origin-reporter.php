@@ -14,6 +14,7 @@ final class Mcp_Origin_Reporter {
 
 	const CRON_HOOK = 'axgrade_edge_report_mcp_origin';
 	const OPTION    = 'axgrade_edge_mcp_origin';
+	const LOCK      = 'axgrade_edge_mcp_origin_lock';
 	const SERVED    = 'served';
 	const OWNED     = 'origin_owned';
 
@@ -63,9 +64,17 @@ final class Mcp_Origin_Reporter {
 	}
 
 	/**
-	 * Sends the pending report; a network error, 429 or 5xx is retried after the backoff.
+	 * Sends the pending report once, even when two WP-Cron runs pick the same event.
 	 */
 	public function report(): void {
+		// Constraint: one sender per site; a concurrent run skips, and the pending state is read only under the lock.
+		with_site_lock( $this->config->state( self::LOCK ), 0, $this->report_locked( ... ) );
+	}
+
+	/**
+	 * Sends the pending report; a network error, 429 or 5xx is retried after the backoff.
+	 */
+	private function report_locked(): void {
 		$state  = $this->state();
 		$host   = $state['pending_host'] ?? null;
 		$status = $state['pending_status'] ?? null;

@@ -137,6 +137,14 @@ final class McpTest extends Edge_Test_Case {
 		$this->assertNull( $this->relay()->answer( self::mcp_request(), $manifest, self::server(), self::INITIALIZE ) );
 	}
 
+	public function test_keeps_the_wordpress_404_when_the_mcp_server_answers_a_5xx(): void {
+		$manifest = $this->manifest();
+
+		$this->gateway->fail( Gateway_Fault::ServerError );
+
+		$this->assertNull( $this->relay()->answer( self::mcp_request(), $manifest, self::server(), self::INITIALIZE ) );
+	}
+
 	public function test_relays_only_once_wordpress_confirms_its_final_404(): void {
 		$this->route_origin_request();
 		add_filter( Plugin::ORIGIN_404, static fn (): bool => true );

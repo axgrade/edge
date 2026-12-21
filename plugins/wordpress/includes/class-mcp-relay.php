@@ -45,7 +45,8 @@ final class Mcp_Relay {
 
 		$reply = $this->gateway->relay( $manifest->mcp_url, $request->method, self::request_headers( $server ), $body );
 
-		if ( null === $reply ) {
+		// Constraint: a 5xx is an MCP server that is down or unreachable; WordPress's 404 is kept.
+		if ( null === $reply || $reply->status >= Contract::FIRST_SERVER_ERROR ) {
 			return null;
 		}
 
