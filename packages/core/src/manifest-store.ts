@@ -24,7 +24,10 @@ export class ManifestStore {
 
   constructor(private readonly deps: ManifestStoreDeps) {}
 
-  async read(context: EdgeContext): Promise<EdgeManifest | undefined> {
+  async read(
+    context: EdgeContext,
+    isAgentOnly = false,
+  ): Promise<EdgeManifest | undefined> {
     if (this.deps.gateway.isRevoked()) {
       this.refreshInBackground(context);
 
@@ -37,20 +40,29 @@ export class ManifestStore {
       this.refreshInBackground(context);
     }
 
+    // Constraint: a request only agents make (a discovery file, a .md twin, /mcp, Accept preferring markdown) has
+    // nothing at the origin, so a cold start waits up to discoveryTimeoutMs for it; a page waits manifestWaitMs.
     if (freshness === ManifestFreshness.Expired) {
-      await this.waitForRefresh(context);
+      await this.waitForRefresh(
+        context,
+        isAgentOnly
+          ? this.deps.config.discoveryTimeoutMs
+          : this.deps.config.manifestWaitMs,
+      );
     }
 
     return this.usable();
   }
 
-  private waitForRefresh(context: EdgeContext): Promise<unknown> {
+  private waitForRefresh(
+    context: EdgeContext,
+    waitMs: number,
+  ): Promise<unknown> {
     const refreshing = this.refresh();
 
     context.waitUntil?.(refreshing);
 
-    // Constraint: a cold start delays a request by manifestWaitMs at most.
-    return waitAtMost(refreshing, this.deps.config.manifestWaitMs);
+    return waitAtMost(refreshing, waitMs);
   }
 
   private freshness(): ManifestFreshness {

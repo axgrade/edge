@@ -1,4 +1,8 @@
 import { type EdgeManifest, HEADER, ROOT_PATH } from '../contract.js';
+import {
+  ROOT_DISCOVERY_FILE_PATHS,
+  WELL_KNOWN_DISCOVERY_PREFIX,
+} from '../discovery-paths.js';
 import { AgentClass } from '../enums/agent-class.enum.js';
 import { AgentLevel } from '../enums/agent-level.enum.js';
 import { RepresentationFormat } from '../enums/representation-format.enum.js';
@@ -68,6 +72,18 @@ export function isHomeMarkdownRequest(request: Request): boolean {
   // Constraint: the q-aware rule every approved page uses; a person's browser never ranks markdown above html.
   return (
     new URL(request.url).pathname === ROOT_PATH &&
+    prefersMarkdown(headerText(request.headers, HEADER.accept))
+  );
+}
+
+export function isAgentOnlyRequest(request: Request): boolean {
+  // Constraint: a browser never asks for these, so waiting on them never delays a person.
+  const url = new URL(request.url);
+
+  return (
+    requestPathOf(url).isMarkdownTwin ||
+    ROOT_DISCOVERY_FILE_PATHS.some((path) => path === url.pathname) ||
+    url.pathname.startsWith(WELL_KNOWN_DISCOVERY_PREFIX) ||
     prefersMarkdown(headerText(request.headers, HEADER.accept))
   );
 }

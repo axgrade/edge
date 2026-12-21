@@ -63,7 +63,13 @@ export class FakeGateway {
     this.quota = QUOTA.available;
   }
 
-  delivery(): GatewayDelivery {
+  delivery(request: ReceivedRequest): GatewayDelivery {
+    if (this.fault === GatewayFault.SlowManifest) {
+      return gatewayUrlOf(request).pathname === GATEWAY_PATH.manifest
+        ? GatewayDelivery.Delay
+        : GatewayDelivery.Send;
+    }
+
     return DELIVERY_BY_FAULT.get(this.fault) ?? GatewayDelivery.Send;
   }
 

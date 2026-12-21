@@ -24,7 +24,7 @@ Each installation has one edge key (`axge_<32 hex>_<base64url>`, opaque to the a
 | `files`                            | discovery files to serve on the site: `{ path, url, contentType }`                                                 |
 | `stepAside`                        | `{ quotaExhausted, renewsAt }`: whether the agent answers quota is used up (ADR-380)                               |
 
-A manifest that is missing, invalid or older than `ttlSeconds + staleWindowSeconds` means pass-through for every request. The adapter sends `If-None-Match` with the last `ETag`; a `304` keeps the manifest and resets its age.
+A manifest that is missing, invalid or older than `ttlSeconds + staleWindowSeconds` means pass-through for every request. On a cold start a page waits at most 300 ms for the first download; a request only agents make (a discovery file, a `.md` twin, `/mcp`, an `Accept` that prefers markdown) waits up to 1.5 s, since the origin has nothing at those paths. The adapter sends `If-None-Match` with the last `ETag`; a `304` keeps the manifest and resets its age.
 
 ## Request handling
 

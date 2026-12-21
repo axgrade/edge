@@ -83,6 +83,7 @@ export function defineConformance(run: ConformanceRun): void {
     siteUrl,
     profile,
     startsTwoInstallations: resetUrl === undefined,
+    loadsManifestOnRequest: resetUrl === undefined,
   };
 
   describe('edge conformance', () => {

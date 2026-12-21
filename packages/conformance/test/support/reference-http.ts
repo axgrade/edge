@@ -1,6 +1,7 @@
 import {
   alternateLink,
   canonicalLink,
+  DISCOVERY_FILE,
   HEADER,
   MARKDOWN_CACHE_CONTROL,
   MARKDOWN_CONTENT_TYPE,
@@ -85,4 +86,15 @@ export function htmlPathOf(pathname: string): string {
   return pathname.endsWith(TWIN_SUFFIX)
     ? pathname.slice(0, -TWIN_SUFFIX.length)
     : pathname;
+}
+
+export function isAgentOnly(request: Request): boolean {
+  // Constraint: a browser never asks for a twin, a discovery file or markdown, so only these wait out a cold start.
+  const { pathname } = new URL(request.url);
+
+  return (
+    pathname.endsWith(TWIN_SUFFIX) ||
+    Object.values(DISCOVERY_FILE).some(({ path }) => path === pathname) ||
+    prefersMarkdown(request.headers)
+  );
 }

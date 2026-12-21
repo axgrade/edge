@@ -19,6 +19,7 @@ Every code-running adapter behaves the same; the conformance suite is the gate f
 
 - `GET /v1/edge/manifest` with the edge key, cached for `ttlSeconds`, served stale up to `staleWindowSeconds` while refreshing. `If-None-Match` carries the last `ETag`; a 304 keeps the manifest and resets its age.
 - Fields beyond ADR-287: `mcpUrl`, `files: [{ path, url, contentType }]`, `stepAside: { quotaExhausted, renewsAt }`.
+- With no manifest yet (a cold start), a page waits at most `manifestWaitMs` (300 ms) for it; a request only agents make (a discovery file, a `.md` twin, `/mcp`, an `Accept` that prefers markdown) has nothing at the origin and waits up to `discoveryTimeoutMs` (1.5 s). A person never waits longer.
 - Pass everything through when the manifest is missing, invalid, older than `ttlSeconds + staleWindowSeconds`, or has an unknown major `contractVersion` (`packages/core/src/contract-version.ts`).
 - The schema is the backend's, pinned in `contracts/edge-manifest.pin.json`; never edit it by hand.
 

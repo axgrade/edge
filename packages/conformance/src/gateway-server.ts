@@ -4,6 +4,9 @@ import { GatewayDelivery } from './enums/gateway-delivery.enum.js';
 import { type FakeGateway } from './fake-gateway.js';
 import { FixtureServer, type ReceivedRequest } from './fixture-server.js';
 
+// Constraint: past the core's manifestWaitMs (300 ms) and well within its discoveryTimeoutMs (1500 ms).
+export const SLOW_MANIFEST_MS = 800;
+
 export interface GatewayCall {
   url: URL;
   headers: IncomingHttpHeaders;
@@ -91,7 +94,7 @@ export class GatewayServer {
     this.requests.push(request);
     this.wakeWaiters();
 
-    switch (this.deps.gateway.delivery()) {
+    switch (this.deps.gateway.delivery(request)) {
       case GatewayDelivery.Drop:
         response.socket?.destroy();
 
@@ -100,9 +103,24 @@ export class GatewayServer {
         this.held.add({ request, response });
 
         return;
+      case GatewayDelivery.Delay:
+        this.delay({ request, response });
+
+        return;
       case GatewayDelivery.Send:
         this.send({ request, response });
     }
+  }
+
+  private delay(exchange: HeldExchange): void {
+    this.held.add(exchange);
+
+    // Constraint: a reset before the delay ends destroys the exchange, so it is never answered.
+    setTimeout(() => {
+      if (this.held.delete(exchange)) {
+        this.send(exchange);
+      }
+    }, SLOW_MANIFEST_MS);
   }
 
   private send({ request, response }: HeldExchange): void {

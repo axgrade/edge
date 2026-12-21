@@ -20,6 +20,7 @@ import { ConformanceProfile } from '../enums/conformance-profile.enum.js';
 import { GatewayFault } from '../enums/gateway-fault.enum.js';
 import { discoveryFileBody, SITEMAP_BODY } from '../fixture-text.js';
 import { htmlRequest } from '../visitor-requests.js';
+import { describeColdStart } from './cold-start.js';
 import { describeHome } from './home.js';
 import { describeMcp } from './mcp.js';
 import { type ConformanceSuite } from './suite.js';
@@ -76,6 +77,7 @@ export function describeDiscoveryFiles(suite: ConformanceSuite): void {
 
   describeHome(suite);
   describeMcp(suite);
+  describeColdStart(suite);
 }
 
 function describeSitemap({ gateway, adapter }: ConformanceSuite): void {

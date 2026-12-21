@@ -26,6 +26,7 @@ import { isPublishedVersion, referenceAgentOf } from './reference-agents.js';
 import { discoveryFileAt, isServableBody } from './reference-discovery.js';
 import {
   htmlPathOf,
+  isAgentOnly,
   isApproved,
   isListed,
   markdownResponse,
@@ -64,6 +65,8 @@ interface CachedManifest {
 
 // Constraint: test-only adapter proving the suite can be passed; the real decisions live in the core.
 const GATEWAY_TIMEOUT_MS = 300;
+// Constraint: a request only agents make waits this long for a cold manifest.
+const AGENT_MANIFEST_WAIT_MS = 1500;
 // Constraint: a telemetry batch may be held by the suite until it releases it.
 const TELEMETRY_TIMEOUT_MS = 10_000;
 const READ_METHODS = new Set<string>([HttpMethod.Get, HttpMethod.Head]);
@@ -102,7 +105,7 @@ export class ReferenceAdapter implements EdgeAdapter {
       return this.mcp(request);
     }
 
-    const manifest = await this.manifestFor(request.method);
+    const manifest = await this.manifestFor(request);
 
     const isHomeMarkdown =
       url.pathname === '/' && prefersMarkdown(request.headers);
@@ -180,7 +183,8 @@ export class ReferenceAdapter implements EdgeAdapter {
   }
 
   private async mcp(request: Request): Promise<Response> {
-    const manifest = await this.manifestFor(HttpMethod.Get);
+    // Constraint: every /mcp method reads the manifest, as a GET does.
+    const manifest = await this.manifestFor(new Request(request.url));
     const copy = request.clone();
     const origin = await this.passThrough(request);
 
@@ -267,8 +271,10 @@ export class ReferenceAdapter implements EdgeAdapter {
       : this.passThrough(request);
   }
 
-  private async manifestFor(method: string): Promise<EdgeManifest | undefined> {
-    if (!READ_METHODS.has(method)) {
+  private async manifestFor(
+    request: Request,
+  ): Promise<EdgeManifest | undefined> {
+    if (!READ_METHODS.has(request.method)) {
       return undefined;
     }
 
@@ -281,14 +287,19 @@ export class ReferenceAdapter implements EdgeAdapter {
       return cached.manifest;
     }
 
-    return this.refreshManifest(cached);
+    return this.refreshManifest(
+      cached,
+      isAgentOnly(request) ? AGENT_MANIFEST_WAIT_MS : GATEWAY_TIMEOUT_MS,
+    );
   }
 
   private async refreshManifest(
     cached: CachedManifest | undefined,
+    timeoutMs: number,
   ): Promise<EdgeManifest | undefined> {
     const answer = await this.callGateway(GATEWAY_PATH.manifest, {
       etag: cached?.etag,
+      timeoutMs,
     });
 
     if (answer?.status === 304 && cached !== undefined) {
