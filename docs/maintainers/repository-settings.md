@@ -25,7 +25,7 @@ Settings that live in GitHub and npm, not in files. A maintainer applies them on
 - Workflow permissions: read repository contents only; do not allow Actions to approve pull requests.
 - Allow only actions pinned to a full commit SHA (Settings → Actions → "Require actions to be pinned to a full-length commit SHA").
 - Fork pull requests from first-time contributors require approval to run workflows.
-- CI, CodeQL and dependency review run on Blacksmith (`blacksmith-2vcpu-ubuntu-2404`; the WordPress plugin job on `blacksmith-4vcpu-ubuntu-2404`), so the Blacksmith GitHub app must stay installed on the organization with access to this repository; its runners are ephemeral VMs, one per job. Release and Scorecard stay on GitHub-hosted runners: npm provenance and Scorecard's `publish_results` accept no other.
+- Release app: a private GitHub App owned by `axgrade`, installed only on `axgrade/edge`, with Contents and Pull requests read and write and no private key. Its OIDC trust policy admits only `.github/workflows/release.yml` on `main` of this repository. Its Client ID is the repository variable `RELEASE_APP_CLIENT_ID`. `release.yml` opens and updates the version PR with its token, because GitHub holds runs on a PR written with `GITHUB_TOKEN` until someone approves them.
 - Label `protected-config`: only maintainers apply it; it lets CI accept a change to lint, tsconfig, CI or `contracts/` (see `tools/agent/integrity.mjs`). Push runs on `main` accept those changes without the label, since the branch ruleset admits only reviewed pull requests; without that ruleset the check has no gate.
 
 ## npm
