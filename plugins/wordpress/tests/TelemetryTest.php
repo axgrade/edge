@@ -357,4 +357,16 @@ final class TelemetryTest extends Edge_Test_Case {
 		$this->assertStringStartsWith( 'DELETE FROM ', $wpdb->queries[2] );
 		$this->assertSame( 'ROLLBACK', $wpdb->queries[3] );
 	}
+
+	public function test_buffer_counts_concurrent_inserts_so_the_last_writer_sees_it_full(): void {
+		$wpdb = $GLOBALS['wpdb'];
+		\WP_Fake::$options[ Visit_Buffer::SCHEMA_OPTION ] = Visit_Buffer::SCHEMA_VERSION;
+		// Order: 498 rows before this request's insert; another request's insert lands before the recount.
+		$wpdb->counts = array( '498', '500' );
+		$aggregate    = new Visit_Aggregate( '2026-12-21T04:00:00Z', '/docs/example', 'other', 'markdown', 200, 1, 10 );
+
+		$size = ( new Visit_Buffer( $this->config()->revision ) )->add( array( $aggregate ), 500 );
+
+		$this->assertSame( 500, $size );
+	}
 }

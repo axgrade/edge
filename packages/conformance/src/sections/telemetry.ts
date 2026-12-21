@@ -83,9 +83,13 @@ export function describeTelemetry({
 
         expect(new Set(eventIds).size).toBe(eventIds.length);
 
-        expect(events.map(({ payload }) => payload.pathTemplate)).toContain(
-          `${PAGE.telemetry}-0`,
-        );
+        // Order: the burst arrives concurrently and the warm-up visit counts toward the threshold,
+        // so one burst visit, any of them, waits for the next flush.
+        expect(
+          events.some(({ payload }) =>
+            payload.pathTemplate.startsWith(`${PAGE.telemetry}-`),
+          ),
+        ).toBe(true);
       },
       SLOW_TEST_TIMEOUT_MS,
     );
