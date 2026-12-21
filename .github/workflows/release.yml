@@ -16,13 +16,13 @@ env:
 jobs:
   release:
     name: Release / version or publish
-    # Constraint: npm provenance (trusted publishing) runs only on GitHub-hosted runners, so this job stays off Blacksmith.
+    # Constraint: npm provenance (trusted publishing) runs only on GitHub-hosted runners.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
+      # Constraint: changeset publish pushes the release tags with the job token.
       contents: write
-      pull-requests: write
-      # Constraint: npm provenance needs the workflow's OIDC token.
+      # Constraint: npm provenance and the release app token both need the workflow's OIDC token.
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,6 +41,15 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Write changesets from commits
         run: node tools/agent/changesets-from-commits.mjs
+      # Constraint: GitHub holds the pull_request runs of a PR that GITHUB_TOKEN opens or updates until someone
+      # approves them, so the version PR is written by the private AxGrade release app (docs/maintainers/repository-settings.md).
+      - name: Get the release app token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          permission-contents: write
+          permission-pull-requests: write
       - name: Open the version PR or publish
         uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
@@ -49,5 +58,5 @@ jobs:
           commit-message: 'chore(release): version packages'
           pr-title: 'chore(release): version packages'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
           NPM_CONFIG_PROVENANCE: 'true'
