@@ -1,6 +1,5 @@
 ---
 '@axgrade/edge-core': minor
-'@axgrade/edge-conformance': patch
 ---
 
 Classify agents as verified, declared or human by Web Bot Auth signature.

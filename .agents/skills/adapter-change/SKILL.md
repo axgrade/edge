@@ -15,7 +15,7 @@ A host is a thin translation: runtime request → Fetch `Request` → `@axgrade/
 4. The entry point has exactly one `try/catch`, and its `catch` passes the original request to the origin.
 5. Never buffer a pass-through body; stream it.
 6. Tests: unit tests for the translation (headers, status, streaming, `HEAD`) and the host's `describeConformance` file; CI runs them.
-7. `pnpm changeset` for the new or changed package; update the runtime table in `README.md`.
+7. Commit as `feat(<runtime>): ...` or `fix(<runtime>): ...` with a message for customers (CI writes the changeset from it); update the runtime table in `README.md`.
 8. `pnpm verify`.
 
 ## Out of scope for non-Cloudflare hosts
