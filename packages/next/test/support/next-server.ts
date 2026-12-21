@@ -1,12 +1,7 @@
 // Workaround: next/server exports NextFetchEvent as a type only; Next builds it from this module.
 import { NextFetchEvent } from 'next/dist/server/web/spec-extension/fetch-event.js';
 import { type NextMiddleware, NextRequest } from 'next/server.js';
-import { type RouteHandler } from '../../src/index.js';
-import {
-  isDiscoveryRoutePath,
-  mergedHeaders,
-  rewritten,
-} from './forwarded-headers.js';
+import { mergedHeaders, rewritten } from './forwarded-headers.js';
 
 export interface NextServerDeps {
   middleware: NextMiddleware;
@@ -14,9 +9,6 @@ export interface NextServerDeps {
   // Constraint: headers the site declares in next.config.js headers(); Next applies them before the
   // middleware, so a middleware header of the same name replaces them (resolve-routes resHeaders).
   configuredHeaders: readonly string[];
-  // Constraint: the documented app/llms.txt, app/agents.md and app/.well-known/[...path] route handlers;
-  // Next reaches them only when no public file or more specific route owns the path.
-  discoveryRoute: RouteHandler;
 }
 
 const MIDDLEWARE_NEXT = 'x-middleware-next';
@@ -78,7 +70,7 @@ export class NextServer {
   private async render(request: Request): Promise<Response> {
     const { pathname, search } = new URL(request.url);
 
-    const origin = await fetch(
+    return fetch(
       new Request(new URL(`${pathname}${search}`, this.deps.originUrl), {
         method: request.method,
         headers: request.headers,
@@ -87,13 +79,5 @@ export class NextServer {
         duplex: 'half',
       }),
     );
-
-    if (origin.status !== 404 || !isDiscoveryRoutePath(pathname)) {
-      return origin;
-    }
-
-    await origin.body?.cancel();
-
-    return this.deps.discoveryRoute(request);
   }
 }

@@ -2,7 +2,12 @@ import { createEdgeHandler } from '@axgrade/edge-core';
 import { NextResponse } from 'next/server.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AxgradeMiddleware } from '../src/axgrade-middleware.js';
-import { APPROVED_PATH, KEY, visit } from './support/fixtures.js';
+import {
+  APPROVED_PATH,
+  KEY,
+  unreachableSite,
+  visit,
+} from './support/fixtures.js';
 
 const FORWARDED_IP = '23.98.142.180';
 
@@ -23,6 +28,7 @@ async function clientIpSeen(): Promise<string | undefined> {
     edge,
     middleware: undefined,
     hosts: [],
+    fetchOrigin: unreachableSite,
   });
 
   const { request, event } = visit(APPROVED_PATH, {

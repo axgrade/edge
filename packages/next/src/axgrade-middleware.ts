@@ -7,6 +7,12 @@ import {
 } from 'next/server.js';
 import { clientIpFrom } from './options.js';
 import {
+  checkOrigin,
+  type FetchOrigin,
+  isDiscoveryPath,
+  isOriginCheck,
+} from './origin-check.js';
+import {
   isContinuation,
   markRouteAsHtml,
   unmarkRoute,
@@ -17,6 +23,14 @@ export interface AxgradeMiddlewareDeps {
   edge: EdgeHandler;
   middleware: NextMiddleware | undefined;
   hosts: readonly string[];
+  fetchOrigin: FetchOrigin;
+}
+
+interface CoreCall {
+  request: NextRequest;
+  event: NextFetchEvent;
+  site: Request;
+  customer: Response;
 }
 
 export class AxgradeMiddleware {
@@ -26,6 +40,11 @@ export class AxgradeMiddleware {
     // Order: the customer middleware runs first on every request, so its gating (auth, paywall, geo)
     // also covers the markdown; a redirect, 401 or custom answer is returned without asking the core.
     const customer = await this.customerAnswer(request, event);
+
+    // Constraint: our own origin check re-enters the middleware; it takes the site's answer at once, or it would loop.
+    if (isOriginCheck(request)) {
+      return customer;
+    }
 
     // Constraint: a host outside the verified hosts, or a malformed one, passes through like any other answer.
     const site = isContinuation(customer)
@@ -38,20 +57,42 @@ export class AxgradeMiddleware {
 
     // Constraint: never break the customer's site; any failure returns the customer's continuation, never a 500.
     try {
-      const route = markRouteAsHtml(customer, site);
-
-      const response = await this.deps.edge.handle(site, {
-        clientIp: clientIpFrom(request),
-        next: () => Promise.resolve(route.response),
-        waitUntil: (work) => {
-          event.waitUntil(work);
-        },
-      });
-
-      return route.marked ? unmarkRoute(response) : response;
+      return await this.coreAnswer({ request, event, site, customer });
     } catch {
       return customer;
     }
+  }
+
+  private async coreAnswer({
+    request,
+    event,
+    site,
+    customer,
+  }: CoreCall): Promise<Response> {
+    const route = markRouteAsHtml(customer, site);
+
+    const response = await this.deps.edge.handle(site, {
+      clientIp: clientIpFrom(request),
+      next: () => this.continueTo(site, route.response),
+      waitUntil: (work) => {
+        event.waitUntil(work);
+      },
+    });
+
+    // Constraint: the origin check answer has no body; when the core keeps it, Next serves the route.
+    if (isOriginCheck(response)) {
+      return customer;
+    }
+
+    return route.marked ? unmarkRoute(response) : response;
+  }
+
+  private async continueTo(site: Request, route: Response): Promise<Response> {
+    const checked = isDiscoveryPath(site.url)
+      ? await checkOrigin(site, this.deps.fetchOrigin)
+      : undefined;
+
+    return checked ?? route;
   }
 
   private async customerAnswer(

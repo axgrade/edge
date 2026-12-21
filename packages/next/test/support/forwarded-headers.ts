@@ -1,7 +1,5 @@
 const INTERNAL_PREFIX = 'x-middleware-';
 const SKIPPED_HEADERS = new Set(['content-length']);
-const DISCOVERY_ROUTES = new Set(['/llms.txt', '/agents.md']);
-const WELL_KNOWN_PREFIX = '/.well-known/';
 
 export interface HeaderLayers {
   route: Headers;
@@ -27,12 +25,6 @@ export function mergedHeaders({
   });
 
   return headers;
-}
-
-export function isDiscoveryRoutePath(pathname: string): boolean {
-  return (
-    DISCOVERY_ROUTES.has(pathname) || pathname.startsWith(WELL_KNOWN_PREFIX)
-  );
 }
 
 export function rewritten(

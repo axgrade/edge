@@ -7,12 +7,17 @@ import {
 import { NextFetchEvent } from 'next/dist/server/web/spec-extension/fetch-event.js';
 import { type NextMiddleware, NextRequest } from 'next/server.js';
 import { AxgradeMiddleware } from '../../src/axgrade-middleware.js';
+import { type FetchOrigin } from '../../src/origin-check.js';
 
 export interface HostInput {
   middleware?: NextMiddleware;
   clock?: Clock;
   hosts?: readonly string[];
+  fetchOrigin?: FetchOrigin;
 }
+
+export const unreachableSite: FetchOrigin = () =>
+  Promise.reject(new Error('site unreachable'));
 
 export interface VisitInit {
   method?: string;
@@ -76,7 +81,12 @@ function gatewayAnswer(request: Request): Response {
 }
 
 export function hostWith(input: HostInput = {}): AxgradeMiddleware {
-  const { middleware, clock = Date, hosts = [] } = input;
+  const {
+    middleware,
+    clock = Date,
+    hosts = [],
+    fetchOrigin = unreachableSite,
+  } = input;
 
   const edge = createEdgeHandler({
     key: KEY,
@@ -87,7 +97,7 @@ export function hostWith(input: HostInput = {}): AxgradeMiddleware {
     clock,
   });
 
-  return new AxgradeMiddleware({ edge, middleware, hosts });
+  return new AxgradeMiddleware({ edge, middleware, hosts, fetchOrigin });
 }
 
 export function visit(path: string, init: VisitInit): MiddlewareCall {
