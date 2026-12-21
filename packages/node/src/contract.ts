@@ -1,3 +1,8 @@
+import {
+  ROOT_DISCOVERY_FILE_PATHS,
+  WELL_KNOWN_DISCOVERY_PREFIX,
+} from '@axgrade/edge-core';
+
 // Constraint: values fixed by ADR-287 and the Node host contract (AXG-592).
 export const EDGE_BUILD = {
   runtime: 'node',
@@ -27,8 +32,8 @@ export const ORIGIN_FORM_TARGET = /^\/(?![/\\])/;
 
 // Constraint: the paths the core may serve as discovery files (manifest.files); only these hold the origin's answer.
 export const DISCOVERY_PATH = {
-  exact: ['/llms.txt', '/agents.md'],
-  prefix: '/.well-known/',
+  exact: ROOT_DISCOVERY_FILE_PATHS,
+  prefix: WELL_KNOWN_DISCOVERY_PREFIX,
 } as const;
 
 export const FASTIFY = {

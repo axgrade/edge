@@ -1,5 +1,9 @@
 export { type EdgeManifest, type StepAsideSignal } from './contract.js';
 export {
+  ROOT_DISCOVERY_FILE_PATHS,
+  WELL_KNOWN_DISCOVERY_PREFIX,
+} from './discovery-paths.js';
+export {
   EDGE_MANIFEST_CONTRACT,
   SUPPORTED_CONTRACT_MAJOR,
   isSupportedContractVersion,
