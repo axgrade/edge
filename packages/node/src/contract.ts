@@ -28,6 +28,9 @@ export const HEADER = {
   vary: 'vary',
 } as const;
 
+// Constraint: a page without an announced markdown twin renders no <head> links.
+export const NO_HEAD = '';
+
 // Constraint: the core negotiates the HTML it links against markdown, so a shared cache keys it by Accept.
 export const VARY_ACCEPT = 'Accept';
 

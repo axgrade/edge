@@ -19,6 +19,7 @@ import type { McpProxy } from './mcp-proxy.js';
 import type { EdgeContext } from './ports.js';
 import type { ProbeResponder } from './probe-responder.js';
 import type { VisitTelemetry } from './visit-telemetry.js';
+import { type AnnouncedPage, headLinksOf } from './web/head-links.js';
 import { isMcpRequest } from './web/mcp-relay.js';
 import { isAgentOnlyRequest, negotiate } from './web/negotiate.js';
 import { homeLinksOf } from './web/responses.js';
@@ -32,6 +33,9 @@ export interface EdgeHandlerDeps {
   telemetry: VisitTelemetry;
   classifier: AgentClassifier;
 }
+
+// Constraint: an unapproved page reaches the head links only as the home, which has no listed path of its own.
+const HOME_PAGE: AnnouncedPage = { htmlPath: ROOT_PATH, isListed: false };
 
 export class EdgeHandler {
   constructor(private readonly deps: EdgeHandlerDeps) {}
@@ -103,22 +107,26 @@ export class EdgeHandler {
         this.deps.classifier.classify(request, { manifest, context }),
     });
 
+    if (negotiation?.format === RepresentationFormat.Markdown) {
+      return this.deps.markdown.answer(request, {
+        manifest,
+        negotiation,
+        context,
+      });
+    }
+
     // Constraint: RFC 8288 — the home points agents at the discovery files the manifest serves.
     const homeLinks =
       new URL(request.url).pathname === ROOT_PATH ? homeLinksOf(manifest) : [];
 
+    const head = headLinksOf(manifest, negotiation ?? HOME_PAGE);
+
     if (negotiation === undefined) {
       return homeLinks.length > 0
-        ? { kind: DecisionKind.Alternate, links: homeLinks }
+        ? { kind: DecisionKind.Alternate, links: homeLinks, head }
         : passThrough(PassThroughReason.NotApproved);
     }
 
-    return negotiation.format === RepresentationFormat.Html
-      ? alternateFor(negotiation, homeLinks)
-      : this.deps.markdown.answer(request, {
-          manifest,
-          negotiation,
-          context,
-        });
+    return alternateFor(negotiation, { homeLinks, head });
   }
 }

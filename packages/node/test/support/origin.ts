@@ -1,5 +1,6 @@
 import { request, type IncomingMessage, type ServerResponse } from 'node:http';
 import { pipeline } from 'node:stream';
+import { axgradeHead } from '../../src/index.js';
 import {
   MEDIA,
   ORIGIN_HTML,
@@ -11,6 +12,7 @@ import {
   PATH,
   RAW_HEADER,
   STATUS_MESSAGE,
+  templatedPage,
 } from './fixtures.js';
 import { HEADER_NAME } from './headers.js';
 
@@ -22,6 +24,12 @@ export interface NativeExchange {
 export type OriginHandler = (exchange: NativeExchange) => void;
 
 const READ_METHODS = new Set(['GET', 'HEAD']);
+
+const TEMPLATED_PATHS = new Set<string>([
+  PATH.templated,
+  PATH.templatedUnlisted,
+]);
+
 const DROP_FAILURE = (): undefined => undefined;
 
 export const answerAsOrigin: OriginHandler = ({ incoming, native }) => {
@@ -33,6 +41,14 @@ export const answerAsOrigin: OriginHandler = ({ incoming, native }) => {
 
     native.writeHead(201);
     pipeline(incoming, native, DROP_FAILURE);
+
+    return;
+  }
+
+  // Constraint: as a page template would, the app prints the head links the host kept for this request.
+  if (TEMPLATED_PATHS.has(String(incoming.url))) {
+    htmlHeader(native);
+    native.end(templatedPage(axgradeHead(incoming)));
 
     return;
   }

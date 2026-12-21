@@ -31,6 +31,8 @@ export const PATH = {
   flushed: '/docs/flushed',
   reasoned: '/docs/reasoned',
   hinted: '/docs/hinted',
+  templated: '/docs/templated',
+  templatedUnlisted: '/docs/templated-unlisted',
   probe: '/_axgrade/probe/node-nonce',
   discovery: '/.well-known/node-card.json',
   largeDiscovery: '/.well-known/node-large.json',
@@ -79,6 +81,7 @@ export const MANIFEST: EdgeManifest = {
     PATH.flushed,
     PATH.reasoned,
     PATH.hinted,
+    PATH.templated,
   ].map(pathHashOf),
   ttlSeconds: 300,
   staleWindowSeconds: 60,
@@ -116,4 +119,8 @@ export function representationOf(pathHash: string): Response {
       [HEADER_NAME.generation]: MANIFEST.generationId,
     },
   });
+}
+
+export function templatedPage(head: string): string {
+  return `<html><head>${head}</head><body>templated</body></html>`;
 }

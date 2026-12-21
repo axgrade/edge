@@ -12,6 +12,7 @@ export enum DiscoveryFilePath {
   Mcp = '/mcp',
   ApiCatalog = '/.well-known/api-catalog',
   Ard = '/.well-known/ard.json',
+  McpServerCard = '/.well-known/mcp/server-card.json',
   // Constraint: a prefix; every /.well-known/* path is a discovery path.
   WellKnownPrefix = '/.well-known/',
 }

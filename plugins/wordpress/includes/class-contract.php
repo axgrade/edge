@@ -107,6 +107,12 @@ final class Contract {
 	const MCP_RESPONSE_HEADERS = array( 'cache-control', 'content-type', 'mcp-protocol-version', 'mcp-session-id', 'www-authenticate' );
 
 	// Constraint: RFC 8288 — the home links each of these files the manifest serves; /index.md as the markdown alternate.
+	// Constraint: a page whose markdown twin is announced names these files in its <head> (llms.txt v2 describedby; proposed MCP `mcp`).
+	const HEAD_LINKS = array(
+		'/llms.txt'                         => 'describedby',
+		'/.well-known/mcp/server-card.json' => 'mcp',
+	);
+
 	const HOME_LINKS = array(
 		'/sitemap.xml'             => 'sitemap',
 		'/openapi.json'            => 'service-desc',

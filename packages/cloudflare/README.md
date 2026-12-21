@@ -36,7 +36,9 @@ This section describes what the code in this package does on Cloudflare. The sha
 | Markdown                 | From the named cache, or on a miss from the gateway (`GET /v1/edge/representations/<pathHash>`, 1.5 s timeout). The answer is used only if its `X-AxGrade-Installation` and `X-AxGrade-Generation` match the manifest. The Worker builds the response: `Content-Type: text/markdown; charset=utf-8`, `Cache-Control: private, max-age=300`, `Vary: Accept`, `Link: <html URL>; rel="canonical"`, `X-AxGrade-Generation`. A `HEAD` request gets the same headers and no body. The origin is not called. |
 | Telemetry                | The visit is counted in the isolate's memory; a due flush is handed to `ctx.waitUntil`, so it runs after the response.                                                                                                                                                                                                                                                                                                                                                                                 |
 
-Only the markdown text of a representation is ever buffered (to cache and answer it). The Worker never rewrites an HTML body, never changes the status of an origin response, and never touches a request it does not answer.
+On a page with an announced markdown twin (listed in `pathHashes`, or the home with the manifest's `/index.md`), the Worker also streams a 2xx `text/html` answer through `HTMLRewriter` and appends `<link>` tags before `</head>`: `rel="alternate" type="text/markdown"` to the twin, `rel="describedby"` to `/llms.txt` and `rel="mcp"` to `/.well-known/mcp/server-card.json`, the last two only when the manifest serves them. It writes them once, skips any `href` the `<head>` already links, and leaves an answer with `Cache-Control: no-transform` byte for byte. Many fetch tools drop the `Link` header when they turn HTML into text; the tags keep the agent version visible to them.
+
+Only the markdown text of a representation is ever buffered (to cache and answer it). Apart from those `<head>` tags the Worker never rewrites an HTML body, never changes the status of an origin response, and never touches a request it does not answer.
 
 ### How it identifies an agent
 
@@ -96,7 +98,7 @@ To turn it off, remove the route (see [Turn it off](#turn-it-off)); requests the
 
 ### Known limits on Cloudflare
 
-- No WebMCP injection into HTML yet (HTMLRewriter, ADR-134); HTML bodies are never modified.
+- No WebMCP injection into HTML yet (HTMLRewriter, ADR-134); the only change to an HTML body is the `<head>` links above.
 - No verified agent classification (Web Bot Auth, IP ranges, AXG-468); only the declared User-Agent.
 - Telemetry has no timer: aggregates are flushed only from a later request once they are due, so counts still buffered when Cloudflare evicts an isolate are lost.
 - Each isolate keeps its own manifest and telemetry buffer, so a busy zone makes one manifest request per isolate per TTL, in every data center that serves it.

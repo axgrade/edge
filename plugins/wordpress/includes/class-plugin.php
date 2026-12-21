@@ -401,6 +401,10 @@ final class Plugin {
 		}
 
 		add_alternate_link( Contract::VARY_VALUE, Contract::HEADER_VARY );
+
+		if ( array() !== $alternate->head ) {
+			print_head_links_on_wp_head( $alternate->head );
+		}
 	}
 
 	/**

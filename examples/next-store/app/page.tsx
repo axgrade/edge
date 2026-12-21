@@ -1,3 +1,4 @@
+import { AxgradeHead } from '@axgrade/edge-next';
 import type { Metadata } from 'next';
 import { formatPrice } from './price';
 import { products } from './products';
@@ -8,6 +9,7 @@ export const metadata: Metadata = { alternates: { canonical: '/' } };
 export default function Home() {
   return (
     <>
+      <AxgradeHead path={'/'} />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: structuredData() }}

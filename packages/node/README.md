@@ -41,6 +41,21 @@ Pass `hosts` when you can, for example `axgrade({ hosts: ['shop.example'] })`. W
 
 An option passed to `axgrade({ ... })`, `axgradeFastify({ ... })` or `axgradeKoa({ ... })` overrides its variable. The variables are read once, when the function is called. Without an edge key the middleware is off: it passes every request on and never calls the gateway. Creating it never throws.
 
+### Links in your page's `<head>`
+
+Many fetch tools drop the `Link` header when they turn HTML into text. Print the agent version in your template's `<head>` with `axgradeHead(req)`, which returns the `<link>` tags of the current request (the `.md` twin, `/llms.txt` and the MCP server card when the manifest serves them) for a page with an announced markdown twin, and an empty string otherwise:
+
+```js
+import { axgradeHead } from '@axgrade/edge-node';
+
+// Express: axgradeHead(req) · Fastify: axgradeHead(request.raw) · Koa: axgradeHead(ctx.req)
+app.get('/docs/:page', (req, res) => {
+  res.send(`<html><head>${axgradeHead(req)}<title>Docs</title></head>…`);
+});
+```
+
+The attributes are escaped. The middleware never rewrites your app's HTML itself.
+
 ## How it works
 
 ### 1. Where it hooks
@@ -133,7 +148,7 @@ To turn it off, remove the `use`/`register` line and redeploy, unset `AXGRADE_ED
 - Discovery files are served only when the request reaches the hook. A file served earlier in the chain (`express.static` registered before `axgrade()`, a reverse proxy or CDN answering `/.well-known/*` itself) is your file, and the core never sees that path.
 - On a discovery path, your app's answer is buffered in memory (at most 64 KiB, then streamed) while the core decides; that can take up to the 1.5 s file download when your app answered `404`.
 - Telemetry records the real status only on discovery paths. On other pages the host learns the status only after the core has finished, so an HTML visit counted with the Link alternate or step-aside is recorded with status `200` whatever your app answered.
-- No WebMCP injection and no HTML rewriting: that is Cloudflare-only.
+- No WebMCP injection and no HTML rewriting: that is Cloudflare-only. The `<head>` links come from your template through `axgradeHead(req)`.
 - Plain Connect without Express is not supported: the host needs Express's `req.protocol`, `req.hostname` and `req.originalUrl`.
 - Fastify with `http2: true` is not supported. HTTP/2 pseudo-headers (`:authority`, ...) cannot go into a Fetch `Headers`, so every request falls back to your app.
 - A forwarded host from the allowlist is used without its port.

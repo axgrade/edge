@@ -60,6 +60,30 @@ Markdown responses carry `Content-Type: text/markdown; charset=utf-8`, `Cache-Co
 
 The home `/` is negotiated even when it is not an approved page: an `Accept` that ranks `text/markdown` above `text/html` gets the manifest's `/index.md` file with `Cache-Control: private, max-age=300` and `Vary: Accept`, and the HTML home gets `Vary: Accept` and one RFC 8288 `Link` per discovery file the manifest lists (`/index.md` as `rel="alternate"; type="text/markdown"`, `/sitemap.xml` as `sitemap`, `/openapi.json` as `service-desc`, `/.well-known/api-catalog` as `api-catalog`, `/.well-known/ard.json` as `ard`).
 
+### Links in the page's `<head>`
+
+Many fetch tools drop HTTP headers when they turn HTML into text, so a page with an announced markdown twin (listed in `pathHashes`, or the home when the manifest lists `/index.md`) also names the agent version inside its `<head>`:
+
+```html
+<link rel="alternate" type="text/markdown" href="/page.md" />
+<link rel="describedby" type="text/plain; charset=utf-8" href="/llms.txt" />
+<link
+  rel="mcp"
+  type="application/json; charset=utf-8"
+  href="/.well-known/mcp/server-card.json"
+/>
+```
+
+The second and third appear only when the manifest serves that file, with its `contentType`. `describedby` is the relation the llms.txt v2 proposal (llmstxt.org) gives a page's llms.txt; `mcp` is the relation proposed for the MCP server card and is not IANA-registered yet. A page approved only by its prefix, or not approved, gets no tag, for the same reason it gets no `Link` alternate. Nothing is hidden in the body: the tags are ordinary `<head>` metadata, the same for every visitor.
+
+| Host                         | How the tags reach the `<head>`                                                                                                                                                        |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cloudflare                   | `HTMLRewriter` appends them before `</head>` of a 2xx `text/html` answer, skips a `Cache-Control: no-transform` answer and any `href` the `<head>` already links, and writes them once |
+| WordPress                    | printed on `wp_head` (once), unless the response carries `Cache-Control: no-transform`                                                                                                 |
+| Node (Express, Fastify, Koa) | `axgradeHead(req)` returns them for the page's template; the host does not rewrite the app's html                                                                                      |
+| Next.js                      | `<AxgradeHead path="/page" />` in the page; React 19 hoists the tags into `<head>`                                                                                                     |
+| Vercel, Netlify              | the middleware and edge function never rewrite the html; the `Link` header only, or the framework helper above                                                                         |
+
 ## MCP on the site's origin
 
 When the manifest has an `mcpUrl`, `/mcp` on the customer origin speaks MCP Streamable HTTP. The path must be exactly `/mcp` and the upstream is that fixed URL, so there is no open proxy and no path or host injection. The origin is asked first, as for a discovery file: a site with its own `/mcp` keeps it, and the discovery files keep pointing at the AxGrade MCP host. Only on the origin's `404` the adapter relays `POST`, `GET` and `DELETE` with the body (at most 1 MiB) and only the MCP request headers (`Accept`, `Content-Type`, `Mcp-Session-Id`, `Mcp-Protocol-Version`, `Last-Event-ID`) plus a `Bearer` `Authorization`; cookies and the site's own credentials never leave. The answer streams back with its status and only the MCP response headers (`Content-Type`, `Cache-Control`, `Mcp-Session-Id`, `Mcp-Protocol-Version`, `WWW-Authenticate`), `X-Content-Type-Options: nosniff` and `X-AxGrade-Installation`, the signal the backend uses before it advertises `https://<site>/mcp`. Any failure before the headers, or a `5xx` from the MCP server (down, or unreachable behind its CDN), keeps the origin's `404`. After the response the adapter reports `PUT /v1/edge/mcp-origin` `{ host, status: served | origin_owned }` with the edge key, on a change and at least every 6 hours while `/mcp` gets requests (a `HEAD /mcp` reports without relaying, so the backend can trigger a report); the backend advertises `https://<site>/mcp` only while the last `served` report is under 24 hours old. WordPress sends it from WP-Cron. The WordPress plugin holds a PHP worker per request, so it relays `POST` and `DELETE` only and answers `GET` with `405` and `Allow: POST, DELETE`, which the transport allows for a server without an event stream.
@@ -117,6 +141,6 @@ Agent answers are billed at ingest, so a batch that fails with a network error, 
 
 ## Runtime-specific limits
 
-- Only the Cloudflare Worker can inject WebMCP into HTML, because it is the only runtime with a streaming HTML rewriter that sees the final response and its Content Security Policy.
+- Only the Cloudflare Worker rewrites HTML itself (WebMCP and the `<head>` links), because it is the only runtime with a streaming HTML rewriter that sees the final response and its Content Security Policy.
 - Reverse proxies (nginx, Apache, Caddy) hold no manifest: they forward only markdown-negotiating `GET`/`HEAD` requests to the gateway with short timeouts and fall back to the origin on any non-200 answer. They add no `Link` header and send no telemetry of their own.
 - Closed platforms run no code: a head tag points agents to the representation hosted by AxGrade.

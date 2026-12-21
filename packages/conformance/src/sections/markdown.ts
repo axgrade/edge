@@ -26,6 +26,7 @@ import {
   markdownRequest,
 } from '../visitor-requests.js';
 import { describeAlternateLink } from './alternate-link.js';
+import { describeHeadLinks } from './head-links.js';
 import { type ConformanceSuite } from './suite.js';
 
 export function describeMarkdown(suite: ConformanceSuite): void {
@@ -78,6 +79,7 @@ export function describeMarkdown(suite: ConformanceSuite): void {
   });
 
   describeAlternateLink(suite);
+  describeHeadLinks(suite);
 
   describe('installation probe', () => {
     it('forwards /_axgrade/probe/<nonce> to the gateway with the edge key and answers no-store', async () => {

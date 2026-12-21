@@ -117,6 +117,7 @@ The calls, their timeouts and the telemetry batch are the core's; they are liste
 - **Discovery files at other paths.** The config routes `/llms.txt`, `/agents.md` and `/.well-known/*`. A file the manifest lists at any other path is served only if a listed prefix covers it.
 - **Unverified on the platform.** The tests call the function with a stand-in `Context`; checking it with `netlify dev` and a real deployment is tracked in AXG-599.
 - **No WebMCP injection**: that is Cloudflare-only (ADR-134).
+- **No `<head>` links**: the edge function never rewrites your HTML, so it announces the markdown twin by `Link` header only. On Next.js add `AxgradeHead` from `@axgrade/edge-next` to your pages; on another framework print the `<link>` tags in your template (see `docs/architecture.md`).
 
 ## Deploy
 

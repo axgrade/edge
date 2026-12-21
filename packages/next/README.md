@@ -62,6 +62,31 @@ Telemetry and the background manifest refresh run after the response through `ev
 
 `withAxgrade(middleware, options)` takes optional `key`, `gatewayUrl` and `hosts`; a missing key or gateway URL is read from the environment variables above. `hosts` lists the installation's verified hosts (for example `withAxgrade(middleware, { hosts: ['shop.example'] })`): a request for any other host gets your middleware's answer without any gateway call, and on `next start` behind a reverse proxy it is what lets the proxy's `X-Forwarded-Host` count (see [Site host](#site-host)). Pass it when you can.
 
+### Links in your page's `<head>`
+
+Many fetch tools drop the `Link` header when they turn HTML into text, and a middleware cannot rewrite the streamed HTML. Render `AxgradeHead` in each page with the page's path; it renders the `<link>` tags of a page with an announced markdown twin (the `.md` twin, `/llms.txt` and the MCP server card when the manifest serves them) and nothing otherwise:
+
+```tsx
+import { AxgradeHead } from '@axgrade/edge-next';
+
+export default async function ProductPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+
+  return (
+    <article>
+      <AxgradeHead path={`/products/${slug}`} />
+      {/* … */}
+    </article>
+  );
+}
+```
+
+It is an async server component. It reads the manifest with `AXGRADE_EDGE_KEY` in the rendering process (one download per process, kept fresh like the middleware's) and asks the core what it announces for that path. React 19 (Next.js 15) hoists the tags into `<head>`; on React 18 they stay where you render them. A layout does not know the current path, so the component goes in the page. A prerendered page carries the tags of the manifest at build or revalidation time, and the first render after a cold start may lack them while the manifest loads (at most 300 ms of waiting, as for a page).
+
 ### Discovery files
 
 A middleware runs before your routes and never sees their answer, and the core serves a discovery file only where your site answers `404`. So for `/llms.txt`, `/agents.md` and `/.well-known/*` the middleware first sends a `HEAD` request for the same URL to your site, with only the header `x-axgrade-origin-check: 1` (the middleware lets that request straight through). If your site answers `404`, the middleware serves the file the manifest lists (for example `/llms.txt`, `/.well-known/mcp/server-card.json`, `/.well-known/agent-card.json`, `/.well-known/ucp`); any other answer, or a check that fails or takes longer than 1.5 s, leaves your site's answer untouched. A file of your own always wins, and there is no route to add.
@@ -208,7 +233,7 @@ AxGrade never answers with an error page or a 503 of its own. To turn it off, se
 - App Router navigations and prefetches (`RSC: 1`) and Pages Router data requests (`x-nextjs-data: 1`) never get the `Link` alternate. If one asks for markdown with `Accept`, it gets the markdown like any other request.
 - The markdown answer replaces your continuation, so headers and cookies your middleware set on `NextResponse.next()` are not on it.
 - Discovery files cost a second request: the middleware cannot see your route's answer, so for `/llms.txt`, `/agents.md` and `/.well-known/*` it sends one `HEAD` to your site (timeout 1.5 s). On `next start` behind a reverse proxy, that request goes to the public host (see [Site host](#site-host)).
-- No WebMCP injection and no HTML body rewriting: those need a streaming HTML rewriter, which only the Cloudflare host has.
+- No WebMCP injection and no HTML body rewriting: those need a streaming HTML rewriter, which only the Cloudflare host has. The `<head>` links come from `AxgradeHead` in your pages.
 - Each instance keeps its own manifest and cache in memory.
 
 ## Deploy

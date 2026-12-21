@@ -11,6 +11,7 @@ import {
 import {
   APPROVED_PREFIX,
   BUSINESS_SLUG,
+  EMPTY_TEXT,
   UCP_PROFILE,
   GENERATION,
   HASH_APPROVED_PATH,
@@ -25,6 +26,7 @@ import {
 import { AgentClass } from './enums/agent-class.enum.js';
 import { DirectoryAgent } from './enums/directory-agent.enum.js';
 import { DirectoryOperator } from './enums/directory-operator.enum.js';
+import { HeadDocument } from './enums/head-document.enum.js';
 import { HomeFile } from './enums/home-file.enum.js';
 import { McpExchange } from './enums/mcp-exchange.enum.js';
 import {
@@ -88,7 +90,14 @@ export function publicFiles(): PublicFile[] {
 }
 
 // Constraint: pages listed in pathHashes besides HASH_APPROVED_PATH; only a listed page gets the Link alternate, PAGE.unlisted never.
-const LISTED_PATHS = [PAGE.html, PAGE.stepAside, ORIGIN_PATH.linked];
+const LISTED_PATHS = [
+  PAGE.html,
+  PAGE.stepAside,
+  ORIGIN_PATH.linked,
+  HeadDocument.Listed,
+  HeadDocument.Tagged,
+  HeadDocument.NoTransform,
+];
 
 export function manifestFor(
   installationId: string,
@@ -149,4 +158,12 @@ export function operatorDirectoryBody(): string {
     })),
     disabledOperators: [],
   });
+}
+
+export function originDocument(path: string, headTags = EMPTY_TEXT): string {
+  return `<!doctype html><html><head><title>Origin ${path}</title>${headTags}</head><body><h1>Origin ${path}</h1></body></html>`;
+}
+
+export function twinTagOf(path: string): string {
+  return `<link rel="alternate" type="text/markdown" href="${path}.md">`;
 }

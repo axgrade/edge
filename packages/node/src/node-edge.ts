@@ -1,5 +1,5 @@
 import { type IncomingMessage } from 'node:http';
-import { type EdgeHandler } from '@axgrade/edge-core';
+import { type EdgeHandler, headHtmlOf } from '@axgrade/edge-core';
 import { HEADER, HTML_MEDIA_TYPE, MCP_PATH } from './contract.js';
 import { NodeDecisionKind } from './enums/node-decision-kind.enum.js';
 import { isDiscoveryPath } from './http/discovery-path.js';
@@ -22,6 +22,7 @@ export interface NodeEdgeDeps {
 export interface ToOrigin {
   kind: NodeDecisionKind.Origin;
   alternateLink: string | undefined;
+  head: string | undefined;
 }
 
 export interface Respond extends CoreAnswer {
@@ -47,6 +48,7 @@ interface RoutedVisit {
 const PLAIN_ORIGIN: ToOrigin = {
   kind: NodeDecisionKind.Origin,
   alternateLink: undefined,
+  head: undefined,
 };
 
 const SETTLED: Settled = { kind: NodeDecisionKind.Settled };
@@ -126,9 +128,16 @@ export class NodeEdge {
     clientIp,
   }: RoutedVisit): Promise<NodeDecision> {
     const forwarded: Request[] = [];
+    const heads: string[] = [];
 
     const response = await this.deps.handler.handle(request, {
       clientIp,
+      // Constraint: Node cannot rewrite the app's html safely; the page's own template prints these tags (axgradeHead).
+      injectHead: (answer, head) => {
+        heads.push(headHtmlOf(head));
+
+        return answer;
+      },
       next: (passed) => {
         forwarded.push(passed);
 
@@ -145,6 +154,7 @@ export class NodeEdge {
       ? {
           kind: NodeDecisionKind.Origin,
           alternateLink: response.headers.get(HEADER.link) ?? undefined,
+          head: heads[0],
         }
       : { kind: NodeDecisionKind.Respond, ...(await coreAnswerOf(response)) };
   }
