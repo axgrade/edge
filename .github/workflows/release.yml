@@ -61,3 +61,6 @@ jobs:
           github-token: ${{ steps.app-token.outputs.token }}
         env:
           NPM_CONFIG_PROVENANCE: 'true'
+          # Workaround: npm accepts a trusted publisher only for a package that exists, so the first 0.1.0 publish
+          # uses a short-lived granular token. Remove this line and the secret once every package trusts release.yml.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_BOOTSTRAP_TOKEN }}
