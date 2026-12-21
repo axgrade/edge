@@ -16,6 +16,8 @@ describeConformance(({ originUrl, gatewayUrl, key }) => {
     fetch: (input, init) =>
       forwardToOrigin(new Request(input, init), originUrl),
     cache: () => Promise.resolve(zoneCache),
+    // Constraint: Node has no HTMLRewriter; the head tags are checked on workerd (e2e/cloudflare, html-rewriter profile).
+    injectHead: undefined,
   });
 
   const env = {

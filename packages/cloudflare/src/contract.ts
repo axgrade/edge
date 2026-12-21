@@ -17,3 +17,10 @@ export const HEADER = {
 
 // Constraint: ADR-133 — representations live in the Worker's own cache, never in the zone cache that serves HTML.
 export const REPRESENTATION_CACHE_NAME = 'axgrade-representations';
+
+// Constraint: the <link> tags go at the end of the page's own <head>; links it already has are matched by href.
+export const HEAD_SELECTOR = {
+  head: 'head',
+  link: 'head link[href]',
+  href: 'href',
+} as const;

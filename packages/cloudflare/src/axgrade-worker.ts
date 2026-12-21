@@ -1,4 +1,8 @@
-import { createEdgeHandler, type EdgeHandler } from '@axgrade/edge-core';
+import {
+  createEdgeHandler,
+  type EdgeContext,
+  type EdgeHandler,
+} from '@axgrade/edge-core';
 import {
   CacheApiRepresentationCache,
   type EdgeCache,
@@ -21,6 +25,7 @@ export interface WorkerContext {
 export interface AxGradeWorkerDeps {
   fetch: typeof fetch;
   cache: () => Promise<EdgeCache>;
+  injectHead: EdgeContext['injectHead'];
 }
 
 export class AxGradeWorker {
@@ -42,6 +47,7 @@ export class AxGradeWorker {
       return await handler.handle(request, {
         clientIp: request.headers.get(HEADER.connectingIp) ?? undefined,
         next: origin.send,
+        injectHead: this.deps.injectHead,
         waitUntil: (work) => {
           ctx.waitUntil(work);
         },

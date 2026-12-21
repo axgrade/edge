@@ -1,3 +1,4 @@
+import { type HeadLink, HeadLinkRelation } from '@axgrade/edge-core';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_GATEWAY_URL,
@@ -42,6 +43,35 @@ describe('worker entry', () => {
     expect(response.headers.get('link')).toBe(
       '</docs/start.md>; rel="alternate"; type="text/markdown"',
     );
+  });
+
+  it('hands the head links of a listed html page to the HTML rewriter', async () => {
+    const injected: (readonly HeadLink[])[] = [];
+
+    const harness = createWorkerHarness({
+      injectHead: (response, head) => {
+        injected.push(head);
+
+        return response;
+      },
+    });
+
+    await harness.serve(siteRequest(DOCS_PATH));
+
+    expect(injected).toEqual([
+      [
+        {
+          rel: HeadLinkRelation.Alternate,
+          type: 'text/markdown',
+          href: '/docs/start.md',
+        },
+        {
+          rel: HeadLinkRelation.DescribedBy,
+          type: 'text/plain; charset=utf-8',
+          href: '/llms.txt',
+        },
+      ],
+    ] satisfies HeadLink[][]);
   });
 
   it('keeps one handler per isolate, so the manifest is fetched once', async () => {

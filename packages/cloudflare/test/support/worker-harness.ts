@@ -1,3 +1,4 @@
+import { type EdgeContext } from '@axgrade/edge-core';
 import {
   AxGradeWorker,
   type WorkerContext,
@@ -20,6 +21,7 @@ export interface HarnessOptions {
   cache?: () => Promise<EdgeCache>;
   network?: FakeNetwork;
   store?: MemoryCacheApi;
+  injectHead?: EdgeContext['injectHead'];
 }
 
 export const ENV: WorkerEnv = {
@@ -43,6 +45,7 @@ export function createWorkerHarness(
   const worker = new AxGradeWorker({
     fetch: network.fetch,
     cache: options.cache ?? (() => Promise.resolve(cache)),
+    injectHead: options.injectHead,
   });
 
   return {
