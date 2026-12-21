@@ -97,6 +97,8 @@ export function defineConformance(run: ConformanceRun): void {
       gateway.reset();
       gatewayServer.reset();
       await adapter.restart();
+      // Constraint: a background report the previous case sent just before the restart is not this case's call.
+      gatewayServer.reset();
     });
 
     describePassThrough(suite);

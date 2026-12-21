@@ -88,6 +88,17 @@ describe('discovery files', () => {
     expect(fileCall?.headers.get('authorization')).toBeNull();
   });
 
+  it('serves a listed file whatever query a scanner appends', async () => {
+    const harness = createHarness(discoveryGateway());
+
+    const response = await harness.handler.handle(
+      siteRequest('/llms.txt?x=123'),
+      { next: () => Promise.resolve(originAnswering(404)) },
+    );
+
+    expect(await response.text()).toBe(LLMS_TXT);
+  });
+
   it('serves /.well-known/ucp when the manifest lists it', async () => {
     const harness = createHarness(discoveryGateway());
 

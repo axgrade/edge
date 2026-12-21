@@ -35,7 +35,7 @@ final class Mcp_Origin_Reporter {
 	) {}
 
 	/**
-	 * Records who answers /mcp and queues a report when the state changed, the interval passed and no retry is waiting.
+	 * Records who answers /mcp as the pending report, unless it is already pending or was reported within the interval.
 	 *
 	 * @param string $host   Site hostname, without port.
 	 * @param string $status served or origin_owned.
@@ -44,10 +44,11 @@ final class Mcp_Origin_Reporter {
 		$state = $this->state();
 		$now   = ( $this->config->clock )();
 
-		$is_unchanged = ( $state['host'] ?? null ) === $host && ( $state['status'] ?? null ) === $status;
+		$is_pending  = ( $state['pending_host'] ?? null ) === $host && ( $state['pending_status'] ?? null ) === $status;
+		$is_reported = ! isset( $state['pending_status'] ) && ( $state['host'] ?? null ) === $host
+			&& ( $state['status'] ?? null ) === $status && $now - ( $state['reported_at'] ?? 0 ) < self::INTERVAL;
 
-		if ( $now < ( $state['retry_at'] ?? 0 ) || ( $is_unchanged && $now - ( $state['reported_at'] ?? 0 ) < self::INTERVAL )
-			|| ( ( $state['pending_host'] ?? null ) === $host && ( $state['pending_status'] ?? null ) === $status ) ) {
+		if ( $is_pending || $is_reported ) {
 			return;
 		}
 
@@ -57,17 +58,19 @@ final class Mcp_Origin_Reporter {
 				array(
 					'pending_host'   => $host,
 					'pending_status' => $status,
+					'pending_id'     => bin2hex( random_bytes( 8 ) ),
 				)
 			)
 		);
-		schedule_edge_job( self::CRON_HOOK, $this->config, (int) $now );
+		// Constraint: the newest state replaces an older pending one; a waiting retry delays the send, never drops it.
+		schedule_edge_job( self::CRON_HOOK, $this->config, max( (int) $now, (int) ceil( (float) ( $state['retry_at'] ?? 0 ) ) ) );
 	}
 
 	/**
 	 * Sends the pending report once, even when two WP-Cron runs pick the same event.
 	 */
 	public function report(): void {
-		// Constraint: one sender per site; a concurrent run skips, and the pending state is read only under the lock.
+		// Constraint: one sender per site; a concurrent run skips, and the sender reschedules any newer pending state.
 		with_site_lock( $this->config->state( self::LOCK ), 0, $this->report_locked( ... ) );
 	}
 
@@ -75,9 +78,10 @@ final class Mcp_Origin_Reporter {
 	 * Sends the pending report; a network error, 429 or 5xx is retried after the backoff.
 	 */
 	private function report_locked(): void {
-		$state  = $this->state();
+		$state  = $this->state( true );
 		$host   = $state['pending_host'] ?? null;
 		$status = $state['pending_status'] ?? null;
+		$sent   = $state['pending_id'] ?? null;
 
 		if ( ! is_string( $host ) || ! is_string( $status ) ) {
 			return;
@@ -97,10 +101,21 @@ final class Mcp_Origin_Reporter {
 			method: 'PUT'
 		);
 
+		$current = $this->state( true );
+
+		// Constraint: a reset, or a newer observation while this report was in flight, wins over its result.
+		if ( ( $current['pending_id'] ?? null ) !== $sent ) {
+			if ( isset( $current['pending_id'] ) ) {
+				schedule_edge_job( self::CRON_HOOK, $this->config, (int) ( $this->config->clock )() );
+			}
+
+			return;
+		}
+
 		if ( is_retryable( $reply ) ) {
 			$retry_at = max( retry_at_of( $reply, $now ), $now + self::RETRY );
 
-			$this->save( array_merge( $state, array( 'retry_at' => $retry_at ) ) );
+			$this->save( array_merge( $current, array( 'retry_at' => $retry_at ) ) );
 			schedule_edge_job( self::CRON_HOOK, $this->config, (int) ceil( $retry_at ) );
 
 			return;
@@ -118,8 +133,15 @@ final class Mcp_Origin_Reporter {
 
 	/**
 	 * The stored report state of this installation.
+	 *
+	 * @param bool $is_fresh Whether to bypass this request's option cache, to see another request's write or a reset.
 	 */
-	private function state(): array {
+	private function state( bool $is_fresh = false ): array {
+		if ( $is_fresh ) {
+			wp_cache_delete( $this->config->state( self::OPTION ), 'options' );
+			wp_cache_delete( 'notoptions', 'options' );
+		}
+
 		$state = get_option( $this->config->state( self::OPTION ), array() );
 
 		return is_array( $state ) ? $state : array();

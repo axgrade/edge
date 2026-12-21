@@ -80,7 +80,10 @@ final class McpOriginReportTest extends Edge_Test_Case {
 		$this->now += 120;
 		$reporter->report();
 
-		$this->assertCount( 2, $this->reports() );
+		$this->assertSame(
+			array( 'served', 'origin_owned' ),
+			array_map( static fn ( array $request ): string => json_decode( $request[1]['body'], true )['status'], $this->reports() )
+		);
 	}
 
 	public function test_a_concurrent_wp_cron_run_never_sends_the_report_twice(): void {
@@ -96,5 +99,54 @@ final class McpOriginReportTest extends Edge_Test_Case {
 
 		$this->assertCount( 1, $this->reports() );
 		$this->assertSame( array(), \WP_Fake::$locks );
+	}
+
+	public function test_a_reset_during_a_slow_report_is_never_undone(): void {
+		$reporter = $this->reporter();
+		$answer   = \WP_Fake::$http;
+		$option   = $this->config()->state( Mcp_Origin_Reporter::OPTION );
+
+		$reporter->observe( self::HOST, Mcp_Origin_Reporter::SERVED );
+		unset( \WP_Fake::$scheduled[ Mcp_Origin_Reporter::CRON_HOOK ] );
+
+		// Order: the test reset drops the state while the report is still waiting for the gateway, which then fails.
+		\WP_Fake::$http = static function () use ( $option ) {
+			delete_option( $option );
+
+			return array(
+				'response' => array( 'code' => 503 ),
+				'body'     => '',
+				'headers'  => array(),
+			);
+		};
+
+		$reporter->report();
+		\WP_Fake::$http = $answer;
+
+		$this->assertFalse( get_option( $option ) );
+		$this->assertArrayNotHasKey( Mcp_Origin_Reporter::CRON_HOOK, \WP_Fake::$scheduled );
+	}
+
+	public function test_an_observation_during_a_report_is_sent_next_never_dropped(): void {
+		$reporter = $this->reporter();
+		$answer   = \WP_Fake::$http;
+
+		$reporter->observe( self::HOST, Mcp_Origin_Reporter::SERVED );
+
+		// Order: the site starts answering /mcp itself while the served report is in flight.
+		\WP_Fake::$http = function ( string $url, array $args ) use ( $answer ) {
+			$this->reporter()->observe( self::HOST, Mcp_Origin_Reporter::OWNED );
+
+			return $answer( $url, $args );
+		};
+
+		$reporter->report();
+		\WP_Fake::$http = $answer;
+		$reporter->report();
+
+		$this->assertSame(
+			array( 'served', 'origin_owned' ),
+			array_map( static fn ( array $request ): string => json_decode( $request[1]['body'], true )['status'], $this->reports() )
+		);
 	}
 }
