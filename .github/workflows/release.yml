@@ -57,6 +57,7 @@ jobs:
           publish-script: pnpm release
           commit-message: 'chore(release): version packages'
           pr-title: 'chore(release): version packages'
+          # Constraint: changesets/action v2 takes a custom token only through this input and rejects a different GITHUB_TOKEN env.
+          github-token: ${{ steps.app-token.outputs.token }}
         env:
-          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
           NPM_CONFIG_PROVENANCE: 'true'
