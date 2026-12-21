@@ -1,0 +1,26 @@
+# @axgrade/edge-netlify
+
+## 0.1.0
+
+### Minor Changes
+
+- 3dfd82f: First release of the Netlify Edge Functions host for `@axgrade/edge-core`, configured with `AXGRADE_EDGE_KEY`:
+  
+  - `createNetlifyEdgeFunction(Netlify.env)` is the edge function; the origin is reached with `context.next()`.
+  - `edgeFunctionConfig(prefixes)` routes `GET` and `HEAD` on the approved prefixes, their `.md` twins, the discovery files and the install probe, with Netlify's cache off and `onError: 'bypass'`.
+
+### Patch Changes
+
+- cfca190: Stamp JavaScript host artifacts at build time so their gateway requests report the
+  package version and a reproducible build hash. The core also accepts an explicitly
+  undefined `gatewayUrl`, which selects the default gateway.
+- 4866dda: Verify agents by the IP ranges their operators publish. `EdgeContext` takes an optional `clientIp`; after a valid Web Bot Auth signature, a declared agent whose address falls in an IPv4 or IPv6 range of the operator directory is counted as `verified` with that operator. The address is only compared inside the adapter and never reaches telemetry, cache keys or the gateway. Hosts pass it from a trusted source: Cloudflare `CF-Connecting-IP`, Node the socket's `remoteAddress`, Vercel `x-real-ip`, Netlify `context.ip`; Next.js middleware has no trusted address and passes none.
+- Updated dependencies
+- Updated dependencies [ef7bb59]
+- Updated dependencies [cfca190]
+- Updated dependencies [4296e02]
+- Updated dependencies [fd69db2]
+- Updated dependencies [70f5933]
+- Updated dependencies [d087040]
+- Updated dependencies [4866dda]
+  - @axgrade/edge-core@0.1.0
