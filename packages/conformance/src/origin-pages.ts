@@ -15,10 +15,12 @@ import {
   ORIGIN_PATH,
   PAGE,
 } from './defaults.js';
+import { HeadDocument, HeadTag } from './enums/head-document.enum.js';
 import { HomeFile } from './enums/home-file.enum.js';
 import { HttpMethod } from './enums/http-method.enum.js';
 import { McpExchange } from './enums/mcp-exchange.enum.js';
 import { type ReceivedRequest } from './fixture-server.js';
+import { originDocument } from './fixture-text.js';
 
 export interface OriginResponse {
   status: number;
@@ -43,7 +45,18 @@ const STATUS_BY_PATH = new Map<string, number>([
 const EXTRA_HEADERS_BY_PATH = new Map<string, Record<string, string>>([
   [ORIGIN_PATH.redirect, { [HEADER.location]: ORIGIN_PATH.redirectTarget }],
   [ORIGIN_PATH.linked, { [HEADER.link]: ORIGIN_LINK }],
+  [HeadDocument.NoTransform, { [HEADER.cacheControl]: HeadTag.NoTransform }],
 ]);
+
+const DOCUMENTS = new Map<string, string>(
+  Object.values(HeadDocument).map((path) => [
+    path,
+    originDocument(
+      path,
+      path === HeadDocument.Tagged ? HeadTag.OriginTags : undefined,
+    ),
+  ]),
+);
 
 const READ_METHODS = new Set<string>([HttpMethod.Get, HttpMethod.Head]);
 
@@ -97,6 +110,6 @@ export function originResponse(
       [HEADER.setCookie]: ORIGIN_COOKIES,
       ...EXTRA_HEADERS_BY_PATH.get(path),
     },
-    body: Buffer.from(`<h1>Origin ${path}</h1>`),
+    body: Buffer.from(DOCUMENTS.get(path) ?? `<h1>Origin ${path}</h1>`),
   };
 }

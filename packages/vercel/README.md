@@ -117,6 +117,7 @@ The calls, their timeouts and the telemetry batch are the core's; they are liste
 - **Matcher is static.** Approved prefixes added in the dashboard are not covered until you add them to `config.matcher` and redeploy.
 - **Unverified on the platform.** The conformance suite models Vercel's continuation from the `vercel dev` source; checking it on a real deployment is tracked in AXG-599.
 - **No WebMCP injection**: that is Cloudflare-only (ADR-134).
+- **No `<head>` links**: the middleware never rewrites your HTML, so it announces the markdown twin by `Link` header only. On Next.js add `AxgradeHead` from `@axgrade/edge-next` to your pages; on another framework print the `<link>` tags in your template (see `docs/architecture.md`).
 
 ## Deploy
 

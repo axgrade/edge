@@ -98,6 +98,8 @@ Gateway down, slow, invalid manifest, unknown contract major, wrong tenant or ge
 | `cache`                       | optional `RepresentationCache` port; default `MemoryRepresentationCache` (LRU bounded at 8 MiB)                                                     |
 | `clock`, `fetch`              | optional ports for tests or runtimes without a global `fetch`                                                                                       |
 
+The `EdgeContext` a host passes with each request may carry `injectHead(response, head)`: for a 2xx `text/html` answer without `Cache-Control: no-transform` on a page with an announced markdown twin, the core calls it with the `<link>` tags for the page's `<head>` (the twin, `/llms.txt` as `describedby` and the MCP server card as `mcp` when the manifest serves them). `headHtmlOf(head)` writes them as HTML with escaped attributes. A host without it announces by `Link` header only.
+
 ## Gateway calls
 
 See [What leaves the site, and where](#what-leaves-the-site-and-where).

@@ -46,7 +46,7 @@ pnpm --filter @axgrade/edge-conformance build
 node packages/conformance/dist/cli.js [--profile <name>] <adapter-url> <reset-url> [refresh-url]
 ```
 
-`--profile` picks the `ConformanceProfile` (default `default`): a middleware host passes `middleware`, or `middleware-origin-link` where its platform keeps the origin's own `Link`.
+`--profile` picks the `ConformanceProfile` (default `default`): a middleware host passes `middleware`, or `middleware-origin-link` where its platform keeps the origin's own `Link`. A host that rewrites the origin's HTML as it streams passes `html-rewriter`: a listed page must then carry the `<head>` links (the `.md` twin, `/llms.txt`, the MCP server card) exactly once, and a prefix-only or `no-transform` page none; under every other profile the HTML of a listed page stays byte for byte. `e2e/cloudflare/run.sh` runs the Worker on workerd with `html-rewriter`.
 
 Configure the adapter first: origin `http://127.0.0.1:4801`, gateway `http://127.0.0.1:4802`, key `axge_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_Y29uZm9ybWFuY2UtYQ`. The origin answers 404 on `/.well-known/mcp/server-card.json`, `/.well-known/agent-card.json` and `/.well-known/ucp`, and serves `/llms.txt` itself. The same `describe`/`it` blocks run through Vitest over HTTP. Before each test the suite sends `POST <reset-url>` and expects a 2xx once the adapter has dropped all its state: cached manifest and its ETag, revocation, step-aside, manifest retry delay, cached representations and discovery files, and telemetry buffer. Expose that endpoint only in the test deployment. The two-installation cache test (P14) runs only for JS adapters.
 

@@ -14,3 +14,5 @@ export type { EdgeHandler } from './edge-handler.js';
 export { MemoryRepresentationCache } from './memory-cache.js';
 export type { EdgeHandlerOptions } from './options.js';
 export type { Clock, EdgeContext, RepresentationCache } from './ports.js';
+export { HeadLinkRelation } from './enums/head-link-relation.enum.js';
+export { headHtmlOf, type HeadLink } from './web/head-links.js';

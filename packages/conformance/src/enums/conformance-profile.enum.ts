@@ -9,4 +9,7 @@ export enum ConformanceProfile {
   // Constraint: a runtime that holds a worker per open request (the PHP plugin) offers no MCP event stream; MCP
   // Streamable HTTP lets it answer GET /mcp with 405 and an Allow header. Every other case is the default profile.
   NoEventStream = 'no-event-stream',
+  // Constraint: a host that rewrites the origin's html as it streams (the Cloudflare Worker on workerd) adds the
+  // <head> links of a listed page; every other host leaves the body byte for byte. Every other case is the default.
+  HtmlRewriter = 'html-rewriter',
 }
