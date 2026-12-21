@@ -7,6 +7,7 @@ import { FakeGateway } from './fake-gateway.js';
 import { FixtureOrigin } from './fixture-origin.js';
 import { GatewayServer } from './gateway-server.js';
 import { describeDiscoveryFiles } from './sections/discovery-files.js';
+import { describeDiscoveryReport } from './sections/discovery-report.js';
 import { describeGatewayFailures } from './sections/gateway-failures.js';
 import { describeMarkdown } from './sections/markdown.js';
 import { describePassThrough } from './sections/pass-through.js';
@@ -102,12 +103,17 @@ export function defineConformance(run: ConformanceRun): void {
       gatewayServer.reset();
     });
 
-    describePassThrough(suite);
-    describeMarkdown(suite);
-    describeGatewayFailures(suite);
-    describeDiscoveryFiles(suite);
-    describeTelemetry(suite);
-    describeTelemetrySplit(suite);
-    describeSecurity(suite);
+    for (const describeSection of [
+      describePassThrough,
+      describeMarkdown,
+      describeGatewayFailures,
+      describeDiscoveryFiles,
+      describeDiscoveryReport,
+      describeTelemetry,
+      describeTelemetrySplit,
+      describeSecurity,
+    ]) {
+      describeSection(suite);
+    }
   });
 }

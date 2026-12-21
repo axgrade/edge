@@ -9,10 +9,10 @@ export const DEFAULTS = {
   mcpTimeoutMs: 20_000,
   // Constraint: a larger MCP request body is never relayed.
   mcpMaxBodyBytes: 1024 * 1024,
-  // Constraint: the backend trusts a served /mcp report for 24 h and asks for one at least every 12 h.
-  mcpReportIntervalMs: 6 * 60 * 60 * 1000,
-  // Constraint: a failed /mcp report waits this long, or the gateway's Retry-After, before the next try.
-  mcpReportRetryMs: 60_000,
+  // Constraint: the backend trusts a served /mcp or discovery report for 24 h and asks for one at least every 12 h.
+  reportIntervalMs: 6 * 60 * 60 * 1000,
+  // Constraint: a failed origin report waits this long, or the gateway's Retry-After, before the next try.
+  reportRetryMs: 60_000,
   // Constraint: a down gateway is asked for the manifest at most this often, so it adds no latency.
   manifestRetryMs: 30_000,
   // Constraint: a cold start delays a request by this much at most; the refresh continues in the background.

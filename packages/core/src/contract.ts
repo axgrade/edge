@@ -99,7 +99,6 @@ export const GATEWAY_PATH = {
   probe: '/v1/edge/probe/',
   agentVisits: '/v1/edge/agent-visits',
   operatorDirectory: '/v1/edge/operator-directory/',
-  mcpOrigin: '/v1/edge/mcp-origin',
 } as const;
 
 // Constraint: the collector accepts at most 500 events per batch (edge-agent-visit-batch.schema.ts).

@@ -8,6 +8,7 @@ import {
 } from './defaults.js';
 import { GatewayDelivery } from './enums/gateway-delivery.enum.js';
 import { GatewayFault } from './enums/gateway-fault.enum.js';
+import { DiscoveryReport } from './enums/origin-report.enum.js';
 import { type ReceivedRequest } from './fixture-server.js';
 import {
   manifestFor,
@@ -34,6 +35,12 @@ const INSTALLATION_BY_AUTHORIZATION = new Map<string | undefined, string>([
 const DELIVERY_BY_FAULT = new Map<GatewayFault | undefined, GatewayDelivery>([
   [GatewayFault.Down, GatewayDelivery.Drop],
   [GatewayFault.Slow, GatewayDelivery.Hold],
+]);
+
+// Constraint: these faults fail one keyed route only; every other route keeps answering.
+const FAILING_ROUTE_BY_FAULT = new Map<GatewayFault | undefined, string>([
+  [GatewayFault.TelemetryError, GATEWAY_PATH.telemetry],
+  [GatewayFault.DiscoveryReportError, DiscoveryReport.Route],
 ]);
 
 export class FakeGateway {
@@ -113,11 +120,8 @@ export class FakeGateway {
       return textAnswer(500, GATEWAY_BODY.failure);
     }
 
-    // Constraint: only the telemetry POST fails; the manifest and receipts keep answering.
-    if (
-      this.fault === GatewayFault.TelemetryError &&
-      url.pathname === GATEWAY_PATH.telemetry
-    ) {
+    // Constraint: only the telemetry POST, or the discovery report, fails; the manifest and receipts keep answering.
+    if (FAILING_ROUTE_BY_FAULT.get(this.fault) === url.pathname) {
       return textAnswer(500, GATEWAY_BODY.failure);
     }
 
