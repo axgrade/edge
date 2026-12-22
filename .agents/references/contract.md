@@ -19,7 +19,7 @@ Every code-running adapter behaves the same; the conformance suite is the gate f
 
 - `GET /v1/edge/manifest` with the edge key, cached for `ttlSeconds`, served stale up to `staleWindowSeconds` while refreshing. `If-None-Match` carries the last `ETag`; a 304 keeps the manifest and resets its age.
 - Fields beyond ADR-287: `mcpUrl`, `files: [{ path, url, contentType }]`, `stepAside: { quotaExhausted, renewsAt }`.
-- With no manifest yet (a cold start), a page waits at most `manifestWaitMs` (300 ms) for it; a request only agents make (a discovery file, a `.md` twin, `/mcp`, an `Accept` that prefers markdown) has nothing at the origin and waits up to `discoveryTimeoutMs` (1.5 s). A person never waits longer.
+- With no manifest yet (a cold start), a page waits at most `manifestWaitMs` (300 ms) for it; a request only agents make (a discovery file, a `.md` twin, `/mcp`, an `Accept` that prefers markdown) has nothing at the origin and waits up to `discoveryTimeoutMs` (1.5 s). So does a user's assistant recognised by its User-Agent (`ChatGPT-User`, `Claude-User`, `Perplexity-User`), because only the manifest tells whether its class is opted in; without the opt-in, or when the manifest does not come in time, it gets the origin's HTML. Browsers and search or training crawlers keep the 300 ms. WordPress stores the manifest in the site's database, so it has no cold instance and never waits.
 - Pass everything through when the manifest is missing, invalid, older than `ttlSeconds + staleWindowSeconds`, or has an unknown major `contractVersion` (`packages/core/src/contract-version.ts`).
 - The schema is the backend's, pinned in `contracts/edge-manifest.pin.json`; never edit it by hand.
 

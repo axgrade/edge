@@ -25,10 +25,14 @@ const ASSISTANT_USER_TOKEN = /chatgpt-user/i;
 const VARY_AGENT = 'Accept, User-Agent';
 const PLAIN_TEXT_CONTENT_TYPE = 'text/plain; charset=utf-8';
 
+function isAssistant(headers: Headers): boolean {
+  return ASSISTANT_USER_TOKEN.test(headers.get(HEADER.userAgent) ?? '');
+}
+
 export function isOptedIn(manifest: EdgeManifest, headers: Headers): boolean {
   return (
     manifest.classifiedAgentOptIn.includes(AgentClass.AssistantUser) &&
-    ASSISTANT_USER_TOKEN.test(headers.get(HEADER.userAgent) ?? '')
+    isAssistant(headers)
   );
 }
 
@@ -124,12 +128,14 @@ export function htmlPathOf(pathname: string): string {
 }
 
 export function isAgentOnly(request: Request): boolean {
-  // Constraint: a browser never asks for a twin, a discovery file or markdown, so only these wait out a cold start.
+  // Constraint: a browser never asks for a twin, a discovery file or markdown, nor names itself a user's assistant,
+  // so only these wait out a cold start.
   const { pathname } = new URL(request.url);
 
   return (
     pathname.endsWith(TWIN_SUFFIX) ||
     Object.values(DISCOVERY_FILE).some(({ path }) => path === pathname) ||
-    prefersMarkdown(request.headers)
+    prefersMarkdown(request.headers) ||
+    isAssistant(request.headers)
   );
 }

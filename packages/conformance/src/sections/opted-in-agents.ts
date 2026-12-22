@@ -7,26 +7,13 @@ import { OptedInAgent } from '../enums/opted-in-agent.enum.js';
 import { representationBody } from '../fixture-text.js';
 import {
   agentMarkdownRequest,
+  assistantHtmlRequest,
   htmlRequest,
-  type VisitorRequest,
 } from '../visitor-requests.js';
 import { type ConformanceSuite } from './suite.js';
 
 const VARIES_ON_ACCEPT = /\baccept\b/i;
 const VARIES_ON_USER_AGENT = /\buser-agent\b/i;
-
-function assistantHtmlRequest(path: string): VisitorRequest {
-  const request = htmlRequest(path);
-
-  return {
-    ...request,
-    headers: {
-      ...request.headers,
-      [HEADER.accept]: OptedInAgent.Accept,
-      [HEADER.userAgent]: OptedInAgent.UserAgent,
-    },
-  };
-}
 
 export function describeOptedInAgents({
   gateway,

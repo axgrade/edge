@@ -14,7 +14,7 @@ import { AgentClass } from '../enums/agent-class.enum.js';
 import { AgentLevel } from '../enums/agent-level.enum.js';
 import { RepresentationFormat } from '../enums/representation-format.enum.js';
 import { namesMarkdown, prefersMarkdown } from './accept.js';
-import type { AgentClassification } from './classify-agent.js';
+import { type AgentClassification, classifyAgent } from './classify-agent.js';
 import { headerText } from './headers.js';
 import { sha256Hex, isUnderPrefix, requestPathOf } from './request-path.js';
 
@@ -113,13 +113,16 @@ export function isHomeMarkdownRequest(request: Request): boolean {
 }
 
 export function isAgentOnlyRequest(request: Request): boolean {
-  // Constraint: a browser never asks for these, so waiting on them never delays a person.
+  // Constraint: a browser never sends these, so waiting on them never delays a person. A user's assistant counts by its
+  // User-Agent, since only the manifest tells whether its class is opted in; a search or training crawler does not.
   const url = new URL(request.url);
 
   return (
     requestPathOf(url).isMarkdownTwin ||
     ROOT_DISCOVERY_FILE_PATHS.some((path) => path === url.pathname) ||
     url.pathname.startsWith(WELL_KNOWN_DISCOVERY_PREFIX) ||
-    prefersMarkdown(headerText(request.headers, HEADER.accept))
+    prefersMarkdown(headerText(request.headers, HEADER.accept)) ||
+    classifyAgent(request.headers, undefined).agentClass ===
+      AgentClass.AssistantUser
   );
 }

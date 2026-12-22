@@ -41,7 +41,8 @@ export class ManifestStore {
     }
 
     // Constraint: a request only agents make (a discovery file, a .md twin, /mcp, Accept preferring markdown) has
-    // nothing at the origin, so a cold start waits up to discoveryTimeoutMs for it; a page waits manifestWaitMs.
+    // nothing at the origin, and a user's assistant may be opted in, so a cold start waits up to discoveryTimeoutMs
+    // for the manifest; any other page waits manifestWaitMs.
     if (freshness === ManifestFreshness.Expired) {
       await this.waitForRefresh(
         context,

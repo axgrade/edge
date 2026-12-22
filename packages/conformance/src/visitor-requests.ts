@@ -15,6 +15,7 @@ import {
 } from './defaults.js';
 import { HttpMethod } from './enums/http-method.enum.js';
 import { McpExchange, McpHeader } from './enums/mcp-exchange.enum.js';
+import { OptedInAgent } from './enums/opted-in-agent.enum.js';
 
 export interface VisitorRequest {
   method: HttpMethod;
@@ -48,6 +49,19 @@ export function htmlRequest(path: string): VisitorRequest {
     method: HttpMethod.Get,
     path,
     headers: { ...VISITOR_HEADERS, [HEADER.accept]: ACCEPT.html },
+  };
+}
+
+export function assistantHtmlRequest(path: string): VisitorRequest {
+  const request = htmlRequest(path);
+
+  return {
+    ...request,
+    headers: {
+      ...request.headers,
+      [HEADER.accept]: OptedInAgent.Accept,
+      [HEADER.userAgent]: OptedInAgent.UserAgent,
+    },
   };
 }
 
