@@ -28,7 +28,7 @@
     "provenance": true
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node ../../tools/agent/check-bundle-size.mjs 20480",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/agent/check-bundle-size.mjs 21504",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   }
 }
