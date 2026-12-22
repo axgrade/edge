@@ -37,6 +37,7 @@ function relayingGateway(received: ReceivedRelay[] = []): FakeGateway {
     return new Response(EVENT, {
       status: 200,
       headers: {
+        allow: 'POST',
         'content-type': SSE_TYPE,
         'mcp-session-id': SESSION,
         'set-cookie': 'axgrade=1',
@@ -78,6 +79,7 @@ describe('MCP on the customer origin', () => {
         authorization: AGENT_TOKEN,
         'mcp-session-id': SESSION,
         'mcp-protocol-version': '2025-06-18',
+        'user-agent': 'Claude-User/1.0',
         cookie: 'session=visitor',
         connection: 'keep-alive',
         'x-forwarded-for': '203.0.113.9',
@@ -92,6 +94,7 @@ describe('MCP on the customer origin', () => {
         'authorization',
         'mcp-session-id',
         'mcp-protocol-version',
+        'user-agent',
         'cookie',
         'connection',
         'x-forwarded-for',
@@ -100,6 +103,7 @@ describe('MCP on the customer origin', () => {
 
     const answered = Object.fromEntries(
       [
+        'allow',
         'content-type',
         'mcp-session-id',
         'x-axgrade-installation',
@@ -116,6 +120,7 @@ describe('MCP on the customer origin', () => {
       authorization: AGENT_TOKEN,
       'mcp-session-id': SESSION,
       'mcp-protocol-version': '2025-06-18',
+      'user-agent': 'Claude-User/1.0',
       cookie: null,
       connection: null,
       'x-forwarded-for': null,
@@ -124,6 +129,7 @@ describe('MCP on the customer origin', () => {
     expect(response.status).toBe(200);
 
     expect(answered).toEqual({
+      allow: 'POST',
       'content-type': SSE_TYPE,
       'mcp-session-id': SESSION,
       'x-axgrade-installation': 'inst_1',

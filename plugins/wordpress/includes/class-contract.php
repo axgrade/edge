@@ -107,8 +107,9 @@ final class Contract {
 		'CONTENT_TYPE'              => 'Content-Type',
 		'HTTP_MCP_PROTOCOL_VERSION' => 'Mcp-Protocol-Version',
 		'HTTP_MCP_SESSION_ID'       => 'Mcp-Session-Id',
+		'HTTP_USER_AGENT'           => 'User-Agent',
 	);
-	const MCP_RESPONSE_HEADERS = array( 'cache-control', 'content-type', 'mcp-protocol-version', 'mcp-session-id', 'www-authenticate' );
+	const MCP_RESPONSE_HEADERS = array( 'allow', 'cache-control', 'content-type', 'mcp-protocol-version', 'mcp-session-id', 'www-authenticate' );
 
 	// Constraint: RFC 8288 — the home links each of these files the manifest serves; /index.md as the markdown alternate.
 	// Constraint: a page whose markdown twin is announced names these files in its <head> (llms.txt v2 describedby; proposed MCP `mcp`).

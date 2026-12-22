@@ -5,4 +5,5 @@ export enum McpRequestHeader {
   LastEventId = 'last-event-id',
   ProtocolVersion = 'mcp-protocol-version',
   SessionId = 'mcp-session-id',
+  UserAgent = 'user-agent',
 }
