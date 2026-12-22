@@ -1,6 +1,7 @@
-// Sale price, reviews and stock per size of one product, loaded by its page after it renders.
+// Sale price, reviews and stock per size of one product: the data its page shows, as JSON (see /developers).
 import { productDetails } from '../../../../merchandising';
 import { findProduct } from '../../../../products';
+import { apiError } from '../../../api-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,5 +13,5 @@ export async function GET(
 
   return product
     ? Response.json(productDetails(product))
-    : Response.json({ error: 'Product not found' }, { status: 404 });
+    : apiError(404, 'Product not found');
 }

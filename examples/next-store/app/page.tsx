@@ -56,6 +56,9 @@ export default function Home() {
           <li>
             <a href="/catalog">Browse the catalog</a> a page at a time.
           </li>
+          <li>
+            <a href="/developers">Developers</a>: the catalog as a JSON API.
+          </li>
         </ul>
       </section>
       <section>
