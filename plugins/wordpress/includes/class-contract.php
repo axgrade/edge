@@ -137,14 +137,20 @@ final class Contract {
 
 	// Constraint: User-Agent tokens published by each operator, matched case-insensitively.
 	const DECLARED_AGENT_TOKENS = array(
-		'gptbot'           => Agent_Class::TrainingCrawler,
-		'claudebot'        => Agent_Class::TrainingCrawler,
-		'ccbot'            => Agent_Class::TrainingCrawler,
-		'oai-searchbot'    => Agent_Class::SearchCrawler,
-		'claude-searchbot' => Agent_Class::SearchCrawler,
-		'perplexitybot'    => Agent_Class::SearchCrawler,
-		'chatgpt-user'     => Agent_Class::AssistantUser,
-		'claude-user'      => Agent_Class::AssistantUser,
-		'perplexity-user'  => Agent_Class::AssistantUser,
+		'gptbot'                => Agent_Class::TrainingCrawler,
+		'claudebot'             => Agent_Class::TrainingCrawler,
+		'ccbot'                 => Agent_Class::TrainingCrawler,
+		'oai-searchbot'         => Agent_Class::SearchCrawler,
+		'claude-searchbot'      => Agent_Class::SearchCrawler,
+		'perplexitybot'         => Agent_Class::SearchCrawler,
+		'chatgpt-user'          => Agent_Class::AssistantUser,
+		'claude-user'           => Agent_Class::AssistantUser,
+		'perplexity-user'       => Agent_Class::AssistantUser,
+		'google-agent'          => Agent_Class::AssistantUser,
+		'google-gemininotebook' => Agent_Class::AssistantUser,
+		'google-notebooklm'     => Agent_Class::AssistantUser,
+		'meta-externalfetcher'  => Agent_Class::AssistantUser,
+		'meta-webindexer'       => Agent_Class::SearchCrawler,
+		'meta-externalagent'    => Agent_Class::TrainingCrawler,
 	);
 }

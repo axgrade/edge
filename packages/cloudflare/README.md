@@ -48,14 +48,14 @@ Only the markdown text of a representation is ever buffered (to cache and answer
 
 ### How it identifies an agent
 
-| Signal                                                                              | Result                                                                       |
-| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `Accept` ranks `text/markdown` above `text/html`, or a `.md` twin                   | markdown, for anyone who asks; no identification needed                      |
-| User-Agent contains an agent's `userAgentPatterns` in the cached operator directory | that agent's `agentClass`, level `declared`, with its `operator` and `agent` |
-| otherwise, User-Agent contains `GPTBot`, `ClaudeBot`, `CCBot`                       | class `training_crawler`, level `declared`                                   |
-| User-Agent contains `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot`            | class `search_crawler`, level `declared`                                     |
-| User-Agent contains `ChatGPT-User`, `Claude-User`, `Perplexity-User`                | class `assistant_user`, level `declared`                                     |
-| anything else                                                                       | class `other`: a person, or an agent that did not declare itself             |
+| Signal                                                                                                                                                     | Result                                                                       |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `Accept` ranks `text/markdown` above `text/html`, or a `.md` twin                                                                                          | markdown, for anyone who asks; no identification needed                      |
+| User-Agent contains an agent's `userAgentPatterns` in the cached operator directory                                                                        | that agent's `agentClass`, level `declared`, with its `operator` and `agent` |
+| otherwise, User-Agent contains `GPTBot`, `ClaudeBot`, `CCBot`, `meta-externalagent`                                                                        | class `training_crawler`, level `declared`                                   |
+| User-Agent contains `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot`, `meta-webindexer`                                                                | class `search_crawler`, level `declared`                                     |
+| User-Agent contains `ChatGPT-User`, `Claude-User`, `Perplexity-User`, `Google-Agent`, `Google-GeminiNotebook`, `Google-NotebookLM`, `meta-externalfetcher` | class `assistant_user`, level `declared`                                     |
+| anything else                                                                                                                                              | class `other`: a person, or an agent that did not declare itself             |
 
 Patterns and tokens are matched case-insensitively, first match wins; the operator directory is used once cached, never waited for. `declared` means the client says who it is; the Worker does not verify it. A classified agent gets markdown without asking only if the manifest opts its class in (off by default). An agent is `verified` by a valid Web Bot Auth signature or, for a declared agent, by its `CF-Connecting-IP` (set by Cloudflare, not by the visitor) inside a range its operator publishes; the address never leaves the Worker. Classification never blocks anyone.
 

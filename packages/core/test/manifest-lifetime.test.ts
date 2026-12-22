@@ -156,7 +156,14 @@ describe('manifest lifetime', () => {
       expect(await (await serving).text()).toBe(MARKDOWN);
     });
 
-    it.each([ASSISTANT_AGENT, 'Claude-User/1.0', 'Perplexity-User/1.0'])(
+    it.each([
+      ASSISTANT_AGENT,
+      'Claude-User/1.0',
+      'Perplexity-User/1.0',
+      'Mozilla/5.0 (compatible; Google-Agent)',
+      'Google-NotebookLM',
+      'meta-externalfetcher/1.1',
+    ])(
       "waits up to discoveryTimeoutMs for a user's assistant, %s, and serves it markdown when its class is opted in",
       async (userAgent) => {
         vi.useFakeTimers({ toFake: ['setTimeout'] });

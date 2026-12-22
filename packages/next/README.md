@@ -185,14 +185,14 @@ What it never touches: the HTML body, the route's status, your cookies, request 
 
 ### 3. How it identifies an agent
 
-| Signal                                                                              | Result                                                                       |
-| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `Accept` prefers `text/markdown`, or a `.md` twin                                   | markdown, for anyone who asks; no identification needed                      |
-| User-Agent contains an agent's `userAgentPatterns` in the cached operator directory | that agent's `agentClass`, level `declared`, with its `operator` and `agent` |
-| otherwise, User-Agent contains `GPTBot`, `ClaudeBot`, `CCBot`                       | class `training_crawler`, level `declared`                                   |
-| User-Agent contains `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot`            | class `search_crawler`, level `declared`                                     |
-| User-Agent contains `ChatGPT-User`, `Claude-User`, `Perplexity-User`                | class `assistant_user`, level `declared`                                     |
-| anything else                                                                       | class `other`: a person, or an agent that did not declare itself             |
+| Signal                                                                                                                                                     | Result                                                                       |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `Accept` prefers `text/markdown`, or a `.md` twin                                                                                                          | markdown, for anyone who asks; no identification needed                      |
+| User-Agent contains an agent's `userAgentPatterns` in the cached operator directory                                                                        | that agent's `agentClass`, level `declared`, with its `operator` and `agent` |
+| otherwise, User-Agent contains `GPTBot`, `ClaudeBot`, `CCBot`, `meta-externalagent`                                                                        | class `training_crawler`, level `declared`                                   |
+| User-Agent contains `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot`, `meta-webindexer`                                                                | class `search_crawler`, level `declared`                                     |
+| User-Agent contains `ChatGPT-User`, `Claude-User`, `Perplexity-User`, `Google-Agent`, `Google-GeminiNotebook`, `Google-NotebookLM`, `meta-externalfetcher` | class `assistant_user`, level `declared`                                     |
+| anything else                                                                                                                                              | class `other`: a person, or an agent that did not declare itself             |
 
 `declared` means the client says who it is. Patterns and tokens match case-insensitively. The operator directory the manifest names (`operatorDirectoryVersion`) is used once it is cached: a request never waits for it, and while it loads in the background the built-in tokens give the class without an operator. A valid Web Bot Auth signature makes it `verified`. Published IP ranges are checked only on Vercel, where the host passes `x-real-ip` (Vercel sets it itself; detected with `VERCEL=1`). Self-hosted Next passes no IP, because forwarded headers can be forged on `next start` and middleware has no trusted address; if you run behind a proxy, its trust-proxy setting does not apply to this host. Classification never blocks anyone: it only selects markdown for agent classes the site owner opted in (off by default) and labels the statistics.
 

@@ -57,14 +57,14 @@ Every host follows this flow. Each host README links here and adds only what is 
 
 ### How an agent is identified
 
-| Signal                                                                              | Result                                                                       |
-| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `Accept` prefers `text/markdown`, or a `.md` twin                                   | markdown, for anyone who asks; no identification needed                      |
-| User-Agent contains an agent's `userAgentPatterns` in the cached operator directory | that agent's `agentClass`, level `declared`, with its `operator` and `agent` |
-| otherwise, User-Agent contains `GPTBot`, `ClaudeBot`, `CCBot`                       | class `training_crawler`, level `declared`                                   |
-| User-Agent contains `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot`            | class `search_crawler`, level `declared`                                     |
-| User-Agent contains `ChatGPT-User`, `Claude-User`, `Perplexity-User`                | class `assistant_user`, level `declared`                                     |
-| anything else                                                                       | class `other`: a person, or an agent that did not declare itself             |
+| Signal                                                                                                                                                     | Result                                                                       |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `Accept` prefers `text/markdown`, or a `.md` twin                                                                                                          | markdown, for anyone who asks; no identification needed                      |
+| User-Agent contains an agent's `userAgentPatterns` in the cached operator directory                                                                        | that agent's `agentClass`, level `declared`, with its `operator` and `agent` |
+| otherwise, User-Agent contains `GPTBot`, `ClaudeBot`, `CCBot`, `meta-externalagent`                                                                        | class `training_crawler`, level `declared`                                   |
+| User-Agent contains `OAI-SearchBot`, `Claude-SearchBot`, `PerplexityBot`, `meta-webindexer`                                                                | class `search_crawler`, level `declared`                                     |
+| User-Agent contains `ChatGPT-User`, `Claude-User`, `Perplexity-User`, `Google-Agent`, `Google-GeminiNotebook`, `Google-NotebookLM`, `meta-externalfetcher` | class `assistant_user`, level `declared`                                     |
+| anything else                                                                                                                                              | class `other`: a person, or an agent that did not declare itself             |
 
 `declared` means the client says who it is; the core does not verify it. Patterns and tokens match case-insensitively. The operator directory the manifest names (`operatorDirectoryVersion`) is used once it is cached: a request never waits for it, and while it loads in the background the built-in tokens give the class without an operator. Spoofing a User-Agent gets you at most the public markdown of an approved page, which anyone can get with `Accept: text/markdown`. An agent is `verified` (ADR-263) by a valid Web Bot Auth signature from a key of the operator directory, or else, when the host passes `EdgeContext.clientIp`, by an address inside an IPv4 or IPv6 range the operator publishes; the address is only compared in the core and never sent anywhere. Classification never blocks anyone. It only selects markdown for opted-in classes and labels the statistics.
 

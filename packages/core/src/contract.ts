@@ -1,5 +1,3 @@
-import { AgentClass } from './enums/agent-class.enum.js';
-
 // Constraint: protocol values fixed by ADR-287 and ADR-133, shared with the gateway.
 export interface EdgeManifest {
   contractVersion: string;
@@ -152,19 +150,6 @@ export const SECURE_URL = {
   mappedIpv4Hex: /^\[::ffff:(?<high>[\da-f]{1,4}):(?<low>[\da-f]{1,4})\]$/i,
   ipv4Separator: '.',
 } as const;
-
-// Constraint: User-Agent tokens published by each operator, matched case-insensitively.
-export const DECLARED_AGENT_TOKENS: Readonly<Record<string, AgentClass>> = {
-  gptbot: AgentClass.TrainingCrawler,
-  claudebot: AgentClass.TrainingCrawler,
-  ccbot: AgentClass.TrainingCrawler,
-  'oai-searchbot': AgentClass.SearchCrawler,
-  'claude-searchbot': AgentClass.SearchCrawler,
-  perplexitybot: AgentClass.SearchCrawler,
-  'chatgpt-user': AgentClass.AssistantUser,
-  'claude-user': AgentClass.AssistantUser,
-  'perplexity-user': AgentClass.AssistantUser,
-};
 
 // Constraint: the backend's operator directory (get-edge-operator-directory, ADR-263); a version is a decimal integer.
 export const OPERATOR_DIRECTORY = {
