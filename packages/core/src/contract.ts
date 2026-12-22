@@ -57,6 +57,8 @@ export const MEDIA_TYPE = {
 } as const;
 
 export const MARKDOWN_CONTENT_TYPE = 'text/markdown; charset=utf-8';
+// Constraint: the same markdown for a client that did not name text/markdown; some assistant fetchers take only text/plain or html.
+export const PLAIN_TEXT_CONTENT_TYPE = 'text/plain; charset=utf-8';
 export const NOSNIFF = 'nosniff';
 // Constraint: a discovery file is data, never a page.
 export const DISCOVERY_CSP = "default-src 'none'; sandbox";

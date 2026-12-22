@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { prefersMarkdown } from '../src/web/accept.js';
+import { namesMarkdown, prefersMarkdown } from '../src/web/accept.js';
 import { type RequestPath, requestPathOf } from '../src/web/request-path.js';
 
 // Constraint: enough slashes that a backtracking trailing-slash regex outlasts the test timeout.
@@ -28,6 +28,22 @@ describe('prefersMarkdown', () => {
   ])('is false for %j', (accept) => {
     expect(prefersMarkdown(accept)).toBe(false);
   });
+});
+
+describe('namesMarkdown', () => {
+  it.each(['text/markdown', 'text/html, text/markdown;q=0.1', 'TEXT/MARKDOWN'])(
+    'is true for %j',
+    (accept) => {
+      expect(namesMarkdown(accept)).toBe(true);
+    },
+  );
+
+  it.each(['', '*/*', 'text/*', 'text/html, */*;q=0.8', 'text/markdown;q=0'])(
+    'is false for %j',
+    (accept) => {
+      expect(namesMarkdown(accept)).toBe(false);
+    },
+  );
 });
 
 describe('requestPathOf', () => {

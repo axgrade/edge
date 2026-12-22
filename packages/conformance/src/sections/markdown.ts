@@ -27,6 +27,7 @@ import {
 } from '../visitor-requests.js';
 import { describeAlternateLink } from './alternate-link.js';
 import { describeHeadLinks } from './head-links.js';
+import { describeOptedInAgents } from './opted-in-agents.js';
 import { type ConformanceSuite } from './suite.js';
 
 export function describeMarkdown(suite: ConformanceSuite): void {
@@ -78,6 +79,7 @@ export function describeMarkdown(suite: ConformanceSuite): void {
     });
   });
 
+  describeOptedInAgents(suite);
   describeAlternateLink(suite);
   describeHeadLinks(suite);
 

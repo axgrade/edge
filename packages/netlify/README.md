@@ -95,7 +95,7 @@ The calls, their timeouts and the telemetry batch are the core's; they are liste
 - **Representations:** in the memory of the edge function's isolate (`MemoryRepresentationCache`, an LRU bounded at 8 MiB). The key is `tenant|host|path|generation|format`. The cache is not shared between isolates or locations and is lost when an isolate stops. A new generation or another tenant never hits an old entry.
 - **Manifest:** in the same isolate's memory, for `ttlSeconds`, then stale for up to `staleWindowSeconds` while one refresh runs.
 - **Discovery files:** in the same isolate's memory, until the manifest's generation changes.
-- **Netlify's cache:** `cache: 'off'` keeps every answer of this function out of Netlify's edge cache, so the function runs on every matching request (ADR-133). The markdown answer also carries `Cache-Control: private, max-age=300` and `Vary: Accept`, so no shared cache stores it and HTML visitors never get it. The package changes no cache header of your pages.
+- **Netlify's cache:** `cache: 'off'` keeps every answer of this function out of Netlify's edge cache, so the function runs on every matching request (ADR-133). The markdown answer also carries `Cache-Control: private, max-age=300` and `Vary: Accept` (`Accept, User-Agent` while the manifest opts a class in), so no shared cache stores it and HTML visitors never get it. The package changes no cache header of your pages.
 
 ### 6. Failure behaviour
 

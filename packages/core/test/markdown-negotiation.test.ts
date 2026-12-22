@@ -17,6 +17,9 @@ import {
 
 type HeaderMap = Record<string, string>;
 
+const ASSISTANT_USER_AGENT = 'Mozilla/5.0 ChatGPT-User/1.0';
+const MARKDOWN_TYPE = 'text/markdown; charset=utf-8';
+
 async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest(
     'SHA-256',
@@ -37,7 +40,7 @@ describe('markdown representation', () => {
     expect(response.status).toBe(200);
 
     expect(Object.fromEntries(response.headers)).toEqual({
-      [HEADER.contentType]: 'text/markdown; charset=utf-8',
+      [HEADER.contentType]: MARKDOWN_TYPE,
       etag: '"gen_1"',
       'cache-control': 'private, max-age=300',
       vary: 'Accept',
@@ -129,9 +132,7 @@ describe('markdown representation', () => {
 
     const response = await harness.serve(startRequest({ method: 'HEAD' }));
 
-    expect(response.headers.get(HEADER.contentType)).toBe(
-      'text/markdown; charset=utf-8',
-    );
+    expect(response.headers.get(HEADER.contentType)).toBe(MARKDOWN_TYPE);
 
     expect(response.body).toBeNull();
   });
@@ -166,6 +167,77 @@ describe('markdown representation', () => {
 
     expect(await response.text()).toBe(MARKDOWN);
   });
+
+  it('answers an opted-in agent that did not name markdown as text/plain, varying on Accept and User-Agent', async () => {
+    const manifest = manifestFixture({
+      classifiedAgentOptIn: ['assistant_user'],
+    });
+
+    const harness = createHarness(servingGateway(manifest));
+
+    const response = await harness.serve(
+      siteRequest(START_PATH, {
+        headers: {
+          accept: 'text/html, application/xhtml+xml, */*;q=0.8',
+          'user-agent': ASSISTANT_USER_AGENT,
+        },
+      }),
+    );
+
+    expect(response.headers.get(HEADER.contentType)).toBe(
+      'text/plain; charset=utf-8',
+    );
+
+    expect(response.headers.get(HEADER.vary)).toBe('Accept, User-Agent');
+    expect(await response.text()).toBe(MARKDOWN);
+  });
+
+  it.each([
+    {
+      name: 'an Accept naming text/markdown',
+      path: START_PATH,
+      accept: 'text/html, text/markdown',
+    },
+    { name: 'a .md twin', path: `${START_PATH}.md`, accept: 'text/html' },
+  ])(
+    'keeps text/markdown for an opted-in agent with $name',
+    async ({ path, accept }) => {
+      const manifest = manifestFixture({
+        classifiedAgentOptIn: ['assistant_user'],
+      });
+
+      const harness = createHarness(servingGateway(manifest));
+
+      const response = await harness.serve(
+        siteRequest(path, {
+          headers: { accept, 'user-agent': ASSISTANT_USER_AGENT },
+        }),
+      );
+
+      expect(response.headers.get(HEADER.contentType)).toBe(MARKDOWN_TYPE);
+      expect(await response.text()).toBe(MARKDOWN);
+    },
+  );
+
+  it.each([
+    [['assistant_user'], 'Accept, User-Agent'],
+    [['agent_browser'], 'Accept'],
+    [[], 'Accept'],
+  ])(
+    'varies the html of an approved path with opt-in %j on %s',
+    async (classifiedAgentOptIn, vary) => {
+      const harness = createHarness(
+        servingGateway(manifestFixture({ classifiedAgentOptIn })),
+      );
+
+      const response = await harness.serve(
+        siteRequest(START_PATH, { headers: { accept: 'text/html' } }),
+      );
+
+      expect(response.headers.get(HEADER.vary)).toBe(vary);
+      expect(await response.text()).toBe(ORIGIN_HTML);
+    },
+  );
 
   it('never opts in agent browsers even when the manifest lists them', async () => {
     const manifest = manifestFixture({

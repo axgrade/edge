@@ -39,15 +39,15 @@ Every host follows this flow. Each host README links here and adds only what is 
    - `Accept` ranks `text/markdown` above `text/html`;
    - the caller is a classified agent whose class the site owner opted in (off by default).
 
-   Otherwise the HTML page comes from the origin unchanged, with `Vary: Accept` added, and `Link: </page.md>; rel="alternate"; type="text/markdown"` when the manifest lists the path in `pathHashes`. A path approved only by a prefix still gets the markdown when asked, but is not announced, since the backend may have no representation for it. Both headers are added only to 2xx `text/html` answers.
+   Otherwise the HTML page comes from the origin unchanged, with `Vary: Accept` added (`Vary: Accept, User-Agent` while the manifest opts a class in, since the User-Agent then picks the answer too), and `Link: </page.md>; rel="alternate"; type="text/markdown"` when the manifest lists the path in `pathHashes`. A path approved only by a prefix still gets the markdown when asked, but is not announced, since the backend may have no representation for it. Both headers are added only to 2xx `text/html` answers.
 
    The home `/` follows the same rule even when it is not an approved page. Asked for markdown (the same q-aware `Accept` rule), it answers the manifest's `/index.md` file with `Cache-Control: private, max-age=300` and `Vary: Accept`, without asking the origin. Its HTML gets `Vary: Accept` and one RFC 8288 `Link` per discovery file the manifest lists: `</index.md>; rel="alternate"; type="text/markdown"`, `</sitemap.xml>; rel="sitemap"`, `</openapi.json>; rel="service-desc"`, `</.well-known/api-catalog>; rel="api-catalog"` and `</.well-known/ard.json>; rel="ard"`. A home whose manifest lists none of them is untouched.
 
 8. **Step-aside.** While the manifest's `stepAside` or the last telemetry receipt says the agent answers quota is used up (ADR-380), a markdown request goes to the origin instead, and is still counted. The Link alternate and the discovery files keep being served. This lasts until `renewsAt` passes, or until a later receipt or manifest says otherwise.
 9. **Representation.** The markdown is fetched from the gateway by its path hash (1.5 s timeout), then cached under `tenant|host|path|generation|format`. The answer is used only when its `X-AxGrade-Installation` and `X-AxGrade-Generation` match the manifest. The response carries:
-   - `Content-Type: text/markdown; charset=utf-8`;
+   - `Content-Type: text/markdown; charset=utf-8` when `Accept` names `text/markdown` or on a `.md` twin, otherwise `text/plain; charset=utf-8` (an opted-in assistant that asked for HTML);
    - `Cache-Control: private, max-age=300`;
-   - `Vary: Accept`;
+   - `Vary: Accept`, or `Vary: Accept, User-Agent` while the manifest opts a class in;
    - a canonical `Link` to the HTML page;
    - `X-AxGrade-Generation`.
 

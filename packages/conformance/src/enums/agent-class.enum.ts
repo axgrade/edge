@@ -2,4 +2,5 @@
 export enum AgentClass {
   TrainingCrawler = 'training_crawler',
   Other = 'other',
+  AssistantUser = 'assistant_user',
 }

@@ -124,7 +124,7 @@ The edge key lives where you put it: in the process environment (`AXGRADE_EDGE_K
 
 Representations are cached in the process's memory by the core's `MemoryRepresentationCache`. It is an LRU bounded at 8 MiB of markdown per `axgrade()` call. Each process (each cluster worker, each container) has its own cache, and a restart empties it. The key is `tenant|host|path|generation|format`, so a new content generation or another installation never hits an old entry. The manifest and the discovery files (per generation) are also kept in memory, per process.
 
-The markdown answer carries `Cache-Control: private, max-age=300` and `Vary: Accept`, so a shared cache in front of Node (nginx `proxy_cache`, a CDN) does not store it and serve it to browsers. HTML responses keep your own cache headers. The host adds no `Vary` to them.
+The markdown answer carries `Cache-Control: private, max-age=300` and `Vary: Accept`, so a shared cache in front of Node (nginx `proxy_cache`, a CDN) does not store it and serve it to browsers. HTML responses keep your own cache headers; the HTML of an approved page gets `Vary: Accept` appended (`Accept, User-Agent` while the manifest opts a class in).
 
 ### 6. Failure behaviour
 

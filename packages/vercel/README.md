@@ -93,7 +93,7 @@ The calls, their timeouts and the telemetry batch are the core's; they are liste
 
 - **Representations:** in the memory of the middleware instance (`MemoryRepresentationCache`, an LRU bounded at 8 MiB). The key is `tenant|host|path|generation|format`. The cache is not shared between instances or regions and is lost when an instance stops. A new generation or another tenant never hits an old entry.
 - **Manifest:** in the same instance's memory, for `ttlSeconds`, then stale for up to `staleWindowSeconds` while one refresh runs.
-- **Vercel's cache:** the middleware runs before it on every matched request. The markdown answer carries `Cache-Control: private, max-age=300` and `Vary: Accept`, so a shared cache does not store it and HTML visitors never get it. The package changes no cache header of your pages.
+- **Vercel's cache:** the middleware runs before it on every matched request. The markdown answer carries `Cache-Control: private, max-age=300` and `Vary: Accept` (`Accept, User-Agent` while the manifest opts a class in), so a shared cache does not store it and HTML visitors never get it. The package changes no cache header of your pages.
 
 ### 6. Failure behaviour
 

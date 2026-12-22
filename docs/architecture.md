@@ -44,7 +44,7 @@ request ─▶ exactly /mcp, POST/GET/DELETE, manifest mcpUrl? ─yes─▶ orig
          approved path? ─no──────────────────────────────────────▶ origin (the home: + Link headers to its discovery files)
               │yes
               ▼
-         asks for markdown (Accept or .md twin)? ─no─▶ origin + Vary: Accept (+ Link alternate when pathHashes lists the path)
+         asks for markdown (Accept, .md twin or opted-in agent)? ─no─▶ origin + Vary (+ Link alternate when pathHashes lists the path)
               │yes
               ▼
          quota used up (step-aside)? ─yes────────────────────────▶ origin
@@ -56,7 +56,9 @@ request ─▶ exactly /mcp, POST/GET/DELETE, manifest mcpUrl? ─yes─▶ orig
          markdown response
 ```
 
-Markdown responses carry `Content-Type: text/markdown; charset=utf-8`, `Cache-Control: private, max-age=300`, `Vary: Accept`, a strong `ETag` per content generation (`"<generation>"`), a canonical `Link` to the HTML page and `X-AxGrade-Generation`. A `GET` or `HEAD` whose `If-None-Match` matches the ETag (weak comparison, a list or `*`) gets `304` with no body and the same headers; origin responses are never answered with 304.
+Markdown responses carry `Content-Type: text/markdown; charset=utf-8` when the `Accept` names `text/markdown` or the URL is a `.md` twin, and otherwise the same body as `text/plain; charset=utf-8` (an opted-in assistant that asked for HTML; some assistant fetchers accept only `text/plain` and `text/html`). They carry `Cache-Control: private, max-age=300`, the `Vary` below, a strong `ETag` per content generation (`"<generation>"`), a canonical `Link` to the HTML page and `X-AxGrade-Generation`. A `GET` or `HEAD` whose `If-None-Match` matches the ETag (weak comparison, a list or `*`) gets `304` with no body and the same headers; origin responses are never answered with 304.
+
+**Vary of an approved path.** Its markdown and its HTML carry `Vary: Accept`; while the manifest's `classifiedAgentOptIn` lists a class other than `agent_browser`, the answer also depends on the User-Agent, so both carry `Vary: Accept, User-Agent`. The trade-off: a shared cache that honours `Vary` keys the HTML of an approved page by the full User-Agent string, so people's HTML is cached once per browser version instead of once. That cost is limited to approved paths and to manifests that opt a class in; any other page, and every page without opt-in, keeps `Vary: Accept` (and an unapproved page gets no `Vary` at all). Leaving `User-Agent` out would be safe for people, since the markdown is `private` and never stored by a shared cache, but a cache could then hand an opted-in assistant the HTML it stored for a person. Middleware hosts run before the platform's cache (Vercel, Netlify), so this matters only for caches in front of the adapter, and Next.js App Router pages keep Next's own `Vary` (see the Next.js README).
 
 The home `/` is negotiated even when it is not an approved page: an `Accept` that ranks `text/markdown` above `text/html` gets the manifest's `/index.md` file with `Cache-Control: private, max-age=300` and `Vary: Accept`, and the HTML home gets `Vary: Accept` and one RFC 8288 `Link` per discovery file the manifest lists (`/index.md` as `rel="alternate"; type="text/markdown"`, `/sitemap.xml` as `sitemap`, `/openapi.json` as `service-desc`, `/.well-known/api-catalog` as `api-catalog`, `/.well-known/ard.json` as `ard`).
 

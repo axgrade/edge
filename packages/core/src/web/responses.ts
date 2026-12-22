@@ -7,7 +7,6 @@ import {
   HEADER,
   HTTP_METHOD,
   MARKDOWN_CACHE_CONTROL,
-  MARKDOWN_CONTENT_TYPE,
   MEDIA_TYPE,
   NO_TEXT,
   NOSNIFF,
@@ -22,10 +21,12 @@ export interface MarkdownResponseInput {
   markdown: string;
   generation: string;
   htmlPath: string;
+  vary: string;
+  contentType: string;
 }
 
 export function markdownResponse(input: MarkdownResponseInput): Response {
-  const { request, markdown, generation, htmlPath } = input;
+  const { request, markdown, generation, htmlPath, vary, contentType } = input;
 
   const canonical = new URL(htmlPath, request.url).toString();
   const etag = `"${generation}"`;
@@ -43,9 +44,9 @@ export function markdownResponse(input: MarkdownResponseInput): Response {
       status: unchanged ? 304 : 200,
       headers: {
         [HEADER.etag]: etag,
-        [HEADER.contentType]: MARKDOWN_CONTENT_TYPE,
+        [HEADER.contentType]: contentType,
         [HEADER.cacheControl]: MARKDOWN_CACHE_CONTROL,
-        [HEADER.vary]: VARY_VALUE,
+        [HEADER.vary]: vary,
         [HEADER.link]: `<${canonical}>; rel="canonical"`,
         [HEADER.generation]: generation,
       },
@@ -93,9 +94,14 @@ export function discoveryResponse(
   return response;
 }
 
+export interface NegotiatedHtml {
+  links: readonly string[];
+  vary: string;
+}
+
 export function withLinks(
   response: Response,
-  links: readonly string[],
+  { links, vary }: NegotiatedHtml,
 ): Response {
   const contentType = headerText(response.headers, HEADER.contentType);
 
@@ -113,8 +119,8 @@ export function withLinks(
     linked.headers.append(HEADER.link, link);
   }
 
-  // Constraint: the edge negotiated this html against markdown, so a shared cache keys it by Accept.
-  linked.headers.append(HEADER.vary, VARY_VALUE);
+  // Constraint: the edge negotiated this html against markdown, so a shared cache keys it by what chose it.
+  linked.headers.append(HEADER.vary, vary);
 
   return linked;
 }

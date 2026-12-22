@@ -9,6 +9,7 @@ import {
   TWIN_SUFFIX,
 } from '../../src/contract.js';
 import { sha256Hex } from '../../src/defaults.js';
+import { AgentClass } from '../../src/enums/agent-class.enum.js';
 import { HomeLink } from '../../src/enums/home-link.enum.js';
 import { HttpMethod } from '../../src/enums/http-method.enum.js';
 import { type EdgeManifest } from '../../src/gateway-types.js';
@@ -16,6 +17,25 @@ import { type EdgeManifest } from '../../src/gateway-types.js';
 export interface Representation {
   markdown: string;
   generationId: string;
+  vary: string;
+}
+
+// Constraint: the reference classifies only the built-in ChatGPT-User token, the one the suite sends.
+const ASSISTANT_USER_TOKEN = /chatgpt-user/i;
+const VARY_AGENT = 'Accept, User-Agent';
+const PLAIN_TEXT_CONTENT_TYPE = 'text/plain; charset=utf-8';
+
+export function isOptedIn(manifest: EdgeManifest, headers: Headers): boolean {
+  return (
+    manifest.classifiedAgentOptIn.includes(AgentClass.AssistantUser) &&
+    ASSISTANT_USER_TOKEN.test(headers.get(HEADER.userAgent) ?? '')
+  );
+}
+
+export function varyOf(manifest: EdgeManifest): string {
+  return manifest.classifiedAgentOptIn.length > 0
+    ? VARY_AGENT
+    : HomeLink.VaryAccept;
 }
 
 export function isApproved(manifest: EdgeManifest, path: string): boolean {
@@ -36,9 +56,14 @@ export function prefersMarkdown(headers: Headers): boolean {
 
 export function markdownResponse(
   request: Request,
-  { markdown, generationId }: Representation,
+  { markdown, generationId, vary }: Representation,
 ): Response {
   const url = new URL(request.url);
+
+  const namesMarkdown =
+    url.pathname.endsWith(TWIN_SUFFIX) ||
+    (request.headers.get(HEADER.accept) ?? '').includes(MEDIA_TYPE.markdown);
+
   const path = htmlPathOf(url.pathname);
   const etag = `"${generationId}"`;
 
@@ -56,9 +81,11 @@ export function markdownResponse(
       status: isUnchanged ? 304 : 200,
       headers: {
         [HEADER.etag]: etag,
-        [HEADER.contentType]: MARKDOWN_CONTENT_TYPE,
+        [HEADER.contentType]: namesMarkdown
+          ? MARKDOWN_CONTENT_TYPE
+          : PLAIN_TEXT_CONTENT_TYPE,
         [HEADER.cacheControl]: MARKDOWN_CACHE_CONTROL,
-        [HEADER.vary]: HEADER.accept,
+        [HEADER.vary]: vary,
         [HEADER.link]: canonicalLink(`${url.origin}${path}`),
         [HEADER.generation]: generationId,
       },
@@ -70,14 +97,22 @@ export function isListed(manifest: EdgeManifest, path: string): boolean {
   return manifest.pathHashes.includes(sha256Hex(path));
 }
 
-export function withAlternateLink(origin: Response, path: string): Response {
+export interface NegotiatedPage {
+  path: string;
+  vary: string;
+}
+
+export function withAlternateLink(
+  origin: Response,
+  { path, vary }: NegotiatedPage,
+): Response {
   // Workaround: undici cancels an unlocked body when its Response is garbage-collected; piping locks it.
   const body = origin.body?.pipeThrough(new TransformStream()) ?? null;
   const response = new Response(body, origin);
 
   // Constraint: append, never replace: the origin's own Link header survives.
   response.headers.append(HEADER.link, alternateLink(path));
-  response.headers.append(HEADER.vary, HomeLink.VaryAccept);
+  response.headers.append(HEADER.vary, vary);
 
   return response;
 }
