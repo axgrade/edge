@@ -1,4 +1,5 @@
 import {
+  type Clock,
   createEdgeHandler,
   type EdgeContext,
   type EdgeHandler,
@@ -26,6 +27,8 @@ export interface AxGradeWorkerDeps {
   fetch: typeof fetch;
   cache: () => Promise<EdgeCache>;
   injectHead: EdgeContext['injectHead'];
+  // Constraint: tests only; the Worker entry leaves it unset, so the core uses Date and setTimeout.
+  clock?: Clock | undefined;
 }
 
 export class AxGradeWorker {
@@ -92,6 +95,7 @@ export class AxGradeWorker {
       ...(gatewayUrl === undefined ? {} : { gatewayUrl }),
       cache: new CacheApiRepresentationCache(await cache()),
       fetch,
+      ...(this.deps.clock === undefined ? {} : { clock: this.deps.clock }),
     });
   }
 }

@@ -74,5 +74,6 @@ export async function flush({
     },
   });
 
+  clock.wake();
   await Promise.all(pending);
 }

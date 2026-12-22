@@ -10,6 +10,8 @@ export interface EdgeContext {
 
 export interface Clock {
   now: () => number;
+  // Constraint: a host or test may supply its own timer; without one the core uses setTimeout.
+  sleep?: (ms: number) => Promise<void>;
 }
 
 export interface RepresentationCache {

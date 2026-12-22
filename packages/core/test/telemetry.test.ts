@@ -18,24 +18,23 @@ import { flush, telemetryFor, visitTo } from './support/telemetry-harness.js';
 const BATCH_LIMIT = 500;
 const MAX_EVENT_ID_LENGTH = 83;
 
+// Constraint: the core's flushDelayMs; a visit this long after a burst starts the next one.
+const BURST_DELAY_MS = 5000;
+
 describe('telemetry', () => {
-  it('aggregates agent visits by minute, path template, class, representation and status, and posts one batch', async () => {
+  it('aggregates a burst of agent visits by minute, path template, class, representation and status, and posts one batch shortly after it, without waiting for a later request', async () => {
     const gateway = servingGateway();
     const harness = createHarness(gateway);
 
     await harness.serve(markdownRequest('/docs/a'));
     await harness.serve(markdownRequest('/docs/a'));
-    await settle(harness);
-    const batchesBeforeTheMinute = gateway.telemetryBatches().length;
-
-    harness.clock.advance(MINUTE_MS);
-
-    await harness.serve(siteRequest('/cart'));
+    // Order: the burst's delay passes; no later request reaches this instance.
     await settle(harness);
 
-    const [batch] = gateway.telemetryBatches();
+    const batches = gateway.telemetryBatches();
+    const [batch] = batches;
 
-    expect(batchesBeforeTheMinute).toBe(0);
+    expect(batches).toHaveLength(1);
 
     expect(batch).toMatchObject({
       adapterVersion: 'test/1.2.3+abc123',
@@ -57,6 +56,23 @@ describe('telemetry', () => {
     });
 
     expect(batch?.events[0]?.eventId).toMatch(/^[\da-f]{64}$/);
+  });
+
+  it('starts a new burst, and a new batch, for a visit after the last burst was sent', async () => {
+    const gateway = servingGateway();
+    const harness = createHarness(gateway);
+
+    await harness.serve(markdownRequest('/docs/a'));
+    await settle(harness);
+    harness.clock.advance(BURST_DELAY_MS);
+    await harness.serve(markdownRequest('/docs/b'));
+    await settle(harness);
+
+    expect(
+      gateway
+        .telemetryBatches()
+        .map(({ events }) => events.map(({ payload }) => payload.pathTemplate)),
+    ).toEqual([['/docs/a'], ['/docs/b']]);
   });
 
   it('records a declared crawler reading html but not a plain browser', async () => {

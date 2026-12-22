@@ -46,6 +46,8 @@ export function createWorkerHarness(
     fetch: network.fetch,
     cache: options.cache ?? (() => Promise.resolve(cache)),
     injectHead: options.injectHead,
+    // Order: the burst flush runs as soon as a test awaits the pending waitUntil work.
+    clock: { now: () => Date.now(), sleep: () => Promise.resolve() },
   });
 
   return {

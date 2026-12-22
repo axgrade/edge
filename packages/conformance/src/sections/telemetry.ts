@@ -47,8 +47,17 @@ export function describeTelemetry(suite: ConformanceSuite): void {
   const flushVisits = async (): Promise<void> => {
     await adapter.sendAll(telemetryVisits());
 
-    // Order: hosts may flush after answering the visitor (waitUntil, fastcgi_finish_request).
-    await gatewayServer.untilCalls(GATEWAY_PATH.telemetry, 1);
+    // Order: hosts may flush after answering the visitor (waitUntil, fastcgi_finish_request), and a host may send
+    // the warm-up visit in a burst flush of its own first, so wait for a batch that carries the burst.
+    await vi.waitFor(() => {
+      expect(
+        batches()
+          .flatMap(({ events }) => events)
+          .some(({ payload }) =>
+            payload.pathTemplate.startsWith(`${PAGE.telemetry}-`),
+          ),
+      ).toBe(true);
+    }, POLL);
   };
 
   describe('telemetry batch', () => {

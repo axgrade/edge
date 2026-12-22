@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { GATEWAY_PATH, TELEMETRY_LIMITS } from '../contract.js';
 import { PAGE, SLOW_TEST_TIMEOUT_MS, WARM_UP_PATH } from '../defaults.js';
 import { AgentClass } from '../enums/agent-class.enum.js';
@@ -123,7 +123,19 @@ export function describeAgentClassification({
           ),
         );
 
-        await gatewayServer.untilCalls(GATEWAY_PATH.telemetry, 1);
+        // Order: a host may send the warm-up visits in a burst flush of their own before the full batch.
+        await vi.waitFor(
+          () => {
+            expect(
+              visits.every(({ path }) =>
+                sentPayloads().some(
+                  ({ pathTemplate }) => pathTemplate === path,
+                ),
+              ),
+            ).toBe(true);
+          },
+          { timeout: SLOW_TEST_TIMEOUT_MS, interval: 250 },
+        );
 
         const payloads = sentPayloads();
 

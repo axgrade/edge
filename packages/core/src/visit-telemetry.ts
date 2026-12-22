@@ -9,6 +9,7 @@ import {
   visitEventOf,
   type VisitRecord,
 } from './web/visit-event.js';
+import { sleep } from './web/wait.js';
 
 export interface VisitTelemetryDeps {
   config: EdgeConfig;
@@ -27,6 +28,7 @@ export class VisitTelemetry {
   private readonly counts = new Map<string, VisitAggregate>();
   private lastFlushAt: number;
   private readonly flushing = new SingleFlight();
+  private burstFlushAt = 0;
 
   constructor(private readonly deps: VisitTelemetryDeps) {
     this.lastFlushAt = deps.config.clock.now();
@@ -37,10 +39,36 @@ export class VisitTelemetry {
       this.record(visit, status);
     }
 
-    if (this.isFlushDue()) {
-      const flushing = this.send();
+    // Order: the work starts here; `waitUntil?.(work())` would skip it on a host without waitUntil.
+    const flushing = this.isFlushDue() ? this.send() : this.burstFlush();
 
+    if (flushing !== undefined) {
       context.waitUntil?.(flushing);
+    }
+  }
+
+  private burstFlush(): Promise<void> | undefined {
+    // Constraint: a serverless instance may never see another request, so a visit with no flush scheduled after it
+    // hands the runtime one shortly after; at most one per flushDelayMs and instance. A time, not a flag, so a flush
+    // the runtime cut off never blocks the next one.
+    const now = this.deps.config.clock.now();
+
+    if (this.counts.size === 0 || now < this.burstFlushAt) {
+      return undefined;
+    }
+
+    this.burstFlushAt = now + this.deps.config.flushDelayMs;
+
+    return this.flushAfterBurst();
+  }
+
+  private async flushAfterBurst(): Promise<void> {
+    const { clock, flushDelayMs } = this.deps.config;
+
+    await (clock.sleep ?? sleep)(flushDelayMs);
+
+    if (this.canSend()) {
+      await this.send();
     }
   }
 
@@ -69,14 +97,16 @@ export class VisitTelemetry {
     const { clock, flushIntervalMs, flushThreshold } = this.deps.config;
     const isIntervalOver = clock.now() - this.lastFlushAt >= flushIntervalMs;
     const isFull = this.counts.size >= flushThreshold;
+
+    return this.canSend() && (isIntervalOver || isFull);
+  }
+
+  private canSend(): boolean {
     // Constraint: events kept for a retry are resent even when no new visit arrived.
     const hasEvents = this.counts.size > 0 || this.deps.sender.hasRetry();
 
     return (
-      !this.flushing.isRunning() &&
-      !this.deps.sender.isWaiting() &&
-      hasEvents &&
-      (isIntervalOver || isFull)
+      !this.flushing.isRunning() && !this.deps.sender.isWaiting() && hasEvents
     );
   }
 
