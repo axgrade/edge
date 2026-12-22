@@ -15,6 +15,7 @@ A store on Next.js (by default the fictional Northwind Outfitters; brand it with
 | `/catalog` (`?page=N`)                                            | Server renders 6 products per page; "Load more" appends the next page from `/api/products?page=N`, with a plain `<a href="/catalog?page=2">` fallback | HTML for the page asked, JSON route for the rest          | the first 6 products, and the other 4 by following the link to `?page=2`                                        |
 
 - `/developers` documents the read-only JSON API: `/api/products?page=N`, `/api/products/<slug>/details` and `/api/deals`. Every `/api` failure answers `{ "error": "<message>" }`: 400 for an invalid `page`, 404 for a page past the last one, an unknown slug or an unknown route.
+- `/pricing.md` is the price list as a markdown table, built from the same catalog. No page links to it, so a source that crawls the pages does not read each price twice.
 - `/privacy` (agent visits and MCP) and `/developers` (`/mcp`, `/openapi.json`, `/llms.txt`) describe the agent features only while `AXGRADE_EDGE_KEY` is set at build time, so redeploy after setting or removing it.
 - `/sitemap.xml` is the store's own (`app/sitemap.ts`), so the origin's file wins over the AxGrade one the middleware would otherwise serve there.
 - Any unknown URL answers `404`, in markdown when `Accept` ranks `text/markdown` above `text/html` and as a short page otherwise (`app/[...missing]/route.ts`).
