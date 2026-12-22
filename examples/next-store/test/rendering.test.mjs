@@ -66,9 +66,12 @@ const outsideScripts = (html) => {
 
 const visibleHtml = async (path) => outsideScripts(await rawHtml(path));
 
-// The text between the tags, with the empty comments React puts between text nodes removed.
+// The text between the tags: what follows the `>` of each one, React's empty comments included.
 const visibleText = async (path) =>
-  (await visibleHtml(path)).replaceAll('<!-- -->', '').replace(/<[^>]*>/g, '');
+  (await visibleHtml(path))
+    .split('<')
+    .map((part) => part.slice(part.indexOf('>') + 1))
+    .join('');
 
 const structuredData = async (path) => {
   const [, json] = (await rawHtml(path)).match(
