@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AgentClassifier } from '../src/agent-classifier.js';
 import { type DiscoveryFileEntry } from '../src/contract.js';
+import { DiscoveryFiles } from '../src/discovery-files.js';
 import { DiscoveryOrigins } from '../src/discovery-origins.js';
 import { DiscoveryResponder } from '../src/discovery-responder.js';
 import { OriginReportRoute } from '../src/enums/origin-report.enum.js';
@@ -269,8 +270,7 @@ describe('discovery generations', () => {
     const client = new GatewayClient(config);
 
     const responder = new DiscoveryResponder({
-      config,
-      gateway: client,
+      files: new DiscoveryFiles({ config, gateway: client }),
       classifier: new AgentClassifier({
         config,
         directories: new OperatorDirectoryStore({

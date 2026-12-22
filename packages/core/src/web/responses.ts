@@ -138,3 +138,18 @@ export function homeLinksOf({ files }: EdgeManifest): string[] {
     ...links.map(([path, rel]) => `<${path}>; rel="${rel}"`),
   ];
 }
+
+export async function replacing(
+  origin: Response | undefined,
+  load: () => Promise<DiscoveryFile | undefined>,
+): Promise<DiscoveryFile | undefined> {
+  // Constraint: the origin's own file wins; ours only replaces its 404, and any failure keeps the origin answer.
+  const file =
+    origin === undefined || origin.status === 404 ? await load() : undefined;
+
+  if (file !== undefined) {
+    await origin?.body?.cancel();
+  }
+
+  return file;
+}

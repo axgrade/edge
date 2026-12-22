@@ -110,14 +110,90 @@ describe('discovery files', () => {
     expect(await response.text()).toBe(UCP_PROFILE);
   });
 
-  it('lets the origin win when it has the file itself', async () => {
+  it('lets the origin win when it has the file itself, downloading ours at most once while it is valid', async () => {
     const gateway = discoveryGateway();
     const harness = createHarness(gateway);
 
-    const response = await harness.serve(siteRequest('/llms.txt'));
+    await expectOriginAnswer(await harness.serve(siteRequest('/llms.txt')));
+    await expectOriginAnswer(await harness.serve(siteRequest('/llms.txt')));
+    await expectOriginAnswer(await harness.serve(siteRequest('/llms.txt')));
 
-    await expectOriginAnswer(response);
-    expect(gateway.calledPaths()).not.toContain(LLMS_ROUTE);
+    await settle(harness);
+
+    expect(
+      gateway.calledPaths().filter((path) => path === LLMS_ROUTE),
+    ).toHaveLength(1);
+  });
+
+  it('asks the gateway once the origin answers, never in parallel, for a path the origin is known to own', async () => {
+    const gateway = discoveryGateway();
+    const harness = createHarness(gateway);
+
+    await harness.serve(siteRequest('/llms.txt'));
+    await settle(harness);
+    harness.clock.advance(DISCOVERY_MANIFEST.ttlSeconds * 1000);
+
+    const before = gateway.calledPaths().length;
+
+    await expectOriginAnswer(await harness.serve(siteRequest('/llms.txt')));
+    await settle(harness);
+
+    expect(gateway.calledPaths().slice(before)).not.toContain(LLMS_ROUTE);
+  });
+
+  it('loads the file while the origin answers, so a cold start waits for the slower one, not both', async () => {
+    const gateway = discoveryGateway();
+    const harness = createHarness(gateway);
+    const asked: string[] = [];
+
+    await harness.handler.handle(siteRequest('/llms.txt'), {
+      next: () => {
+        asked.push(...gateway.calledPaths());
+
+        return Promise.resolve(originAnswering(404));
+      },
+    });
+
+    expect(asked).toContain(LLMS_ROUTE);
+  });
+
+  it('serves a new file at the same URL and generation once its max-age is over, and the old one while the gateway fails', async () => {
+    const gateway = discoveryGateway();
+    const harness = createHarness(gateway);
+    const answers = ['v1', 'v2'];
+
+    const serveLlms = async (): Promise<string> =>
+      (
+        await harness.handler.handle(siteRequest('/llms.txt'), {
+          next: () => Promise.resolve(originAnswering(404)),
+          waitUntil: (work) => harness.pending.push(work),
+        })
+      ).text();
+
+    gateway.answerWith(LLMS_ROUTE, () => {
+      const text = answers.shift();
+
+      return Promise.resolve(
+        text === undefined
+          ? new Response(null, { status: 500 })
+          : new Response(text, { headers: { 'cache-control': 'max-age=60' } }),
+      );
+    });
+
+    expect(await serveLlms()).toBe('v1');
+    harness.clock.advance(30_000);
+    expect(await serveLlms()).toBe('v1');
+
+    harness.clock.advance(31_000);
+    // Order: the first request after max-age gets the old file and revalidates it in the background.
+    expect(await serveLlms()).toBe('v1');
+    await settle(harness);
+    expect(await serveLlms()).toBe('v2');
+
+    harness.clock.advance(61_000);
+    await serveLlms();
+    await settle(harness);
+    expect(await serveLlms()).toBe('v2');
   });
 
   it("answers the origin's 404 when the backend file fails", async () => {

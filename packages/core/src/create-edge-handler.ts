@@ -1,4 +1,5 @@
 import { AgentClassifier } from './agent-classifier.js';
+import { DiscoveryFiles } from './discovery-files.js';
 import { DiscoveryOrigins } from './discovery-origins.js';
 import { DiscoveryResponder } from './discovery-responder.js';
 import { EdgeHandler } from './edge-handler.js';
@@ -36,8 +37,7 @@ export function createEdgeHandler(options: EdgeHandlerOptions): EdgeHandler {
     manifests: new ManifestStore({ config, gateway, stepAside }),
     probe: new ProbeResponder({ config, gateway }),
     discovery: new DiscoveryResponder({
-      config,
-      gateway,
+      files: new DiscoveryFiles({ config, gateway }),
       classifier,
       origins: new DiscoveryOrigins(
         new OriginReporter({
