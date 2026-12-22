@@ -31,6 +31,9 @@ export const WELL_KNOWN_PREFIX = WELL_KNOWN_DISCOVERY_PREFIX;
 export const ORIGIN_CHECK_HEADER = 'x-axgrade-origin-check';
 export const ORIGIN_CHECK_VALUE = '1';
 export const ORIGIN_CHECK_METHOD = 'HEAD';
+// Constraint: a prerendered page keeps its tags until the next revalidation, so its render waits longer for the first
+// manifest than a visitor's request does; later renders of the process never wait.
+export const HEAD_MANIFEST_WAIT_MS = 1500;
 // Constraint: a redirect is the site's own answer, never followed.
 export const ORIGIN_CHECK_REDIRECT: NonNullable<RequestInit['redirect']> =
   'manual';

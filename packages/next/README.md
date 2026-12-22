@@ -85,7 +85,7 @@ export default async function ProductPage({
 }
 ```
 
-It is an async server component. It reads the manifest with `AXGRADE_EDGE_KEY` in the rendering process (one download per process, kept fresh like the middleware's) and asks the core what it announces for that path. React 19 (Next.js 15) hoists the tags into `<head>`; on React 18 they stay where you render them. A layout does not know the current path, so the component goes in the page. A prerendered page carries the tags of the manifest at build or revalidation time, and the first render after a cold start may lack them while the manifest loads (at most 300 ms of waiting, as for a page).
+It is an async server component. It reads the manifest with `AXGRADE_EDGE_KEY` in the rendering process (one download per process, kept fresh like the middleware's) and asks the core what it announces for that path. React 19 (Next.js 15) hoists the tags into `<head>`; on React 18 they stay where you render them. A layout does not know the current path, so the component goes in the page. A prerendered page carries the tags of the manifest at build or revalidation time, and the first render of a process waits for the manifest up to 1.5 s, because a prerendered page would keep missing tags until its next revalidation. Only if the manifest takes longer, or the gateway is down, does that render lack them.
 
 The same component renders the WebMCP tag, `<script src="/.well-known/axgrade/webmcp.js" defer></script>`, on a page of an approved path while your installation has WebMCP on (off by default). A site that already uses `AxgradeHead` has nothing to add, and the middleware serves the script (keep `/.well-known/:path*` in the matcher). Off, or on a page outside the approved paths, there is no tag.
 
