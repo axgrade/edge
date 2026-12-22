@@ -46,6 +46,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <p>
             {site.name} · <a href={`mailto:${site.email}`}>{site.email}</a>
           </p>
+          {site.hasAgentFiles ? (
+            // Visible to everyone: text-only fetchers drop <head>, and assistants mostly open URLs they have seen.
+            <p>
+              For AI agents: <a href="/llms.txt">llms.txt</a> ·{' '}
+              <a href="/agents.md">agents.md</a>
+            </p>
+          ) : null}
           {site.isFictional ? (
             <p>A fictional store for testing AxGrade.</p>
           ) : null}

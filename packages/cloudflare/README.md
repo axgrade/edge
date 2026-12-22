@@ -40,6 +40,10 @@ On a page with an announced markdown twin (listed in `pathHashes`, or the home w
 
 Only the markdown text of a representation is ever buffered (to cache and answer it). Apart from those `<head>` tags the Worker never rewrites an HTML body, never changes the status of an origin response, and never touches a request it does not answer.
 
+#### A visible link to the agent files (recommended)
+
+`<head>` tags and `Link` headers reach only clients that read them: fetch tools that turn HTML into text drop the `<head>`, and AI assistants mostly open URLs they have already seen in the page. We recommend one plain link in your footer, the same for every visitor, to the files the manifest serves on your domain, for example `For AI agents: <a href="/llms.txt">llms.txt</a> · <a href="/agents.md">agents.md</a>`. Link only files that answer `200` on your domain, and keep the link visible to people too: hidden text, or links shown only to bots, is cloaking. The adapter never adds it; it is part of your page.
+
 ### How it identifies an agent
 
 | Signal                                                                              | Result                                                                       |

@@ -89,6 +89,10 @@ describe('static pages keep their data in the HTML', () => {
     assert.match(await rawHtml('/'), /application\/ld\+json/);
   });
 
+  it('links no agent file while the edge is off, since it would answer 404', async () => {
+    assert.doesNotMatch(await visibleHtml('/'), /href="\/llms\.txt"/);
+  });
+
   it('links the home page to every shop page', async () => {
     const html = await visibleHtml('/');
 

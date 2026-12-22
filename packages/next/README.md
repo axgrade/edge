@@ -87,6 +87,10 @@ export default async function ProductPage({
 
 It is an async server component. It reads the manifest with `AXGRADE_EDGE_KEY` in the rendering process (one download per process, kept fresh like the middleware's) and asks the core what it announces for that path. React 19 (Next.js 15) hoists the tags into `<head>`; on React 18 they stay where you render them. A layout does not know the current path, so the component goes in the page. A prerendered page carries the tags of the manifest at build or revalidation time, and the first render after a cold start may lack them while the manifest loads (at most 300 ms of waiting, as for a page).
 
+### A visible link to the agent files (recommended)
+
+`<head>` tags and `Link` headers reach only clients that read them: fetch tools that turn HTML into text drop the `<head>`, and AI assistants mostly open URLs they have already seen in the page. We recommend one plain link in your footer, the same for every visitor, to the files the manifest serves on your domain, for example `For AI agents: <a href="/llms.txt">llms.txt</a> · <a href="/agents.md">agents.md</a>`. Link only files that answer `200` on your domain, and keep the link visible to people too: hidden text, or links shown only to bots, is cloaking. The adapter never adds it; it is part of your page.
+
 ### Discovery files
 
 A middleware runs before your routes and never sees their answer, and the core serves a discovery file only where your site answers `404`. So for `/llms.txt`, `/agents.md` and `/.well-known/*` the middleware first sends a `HEAD` request for the same URL to your site, with only the header `x-axgrade-origin-check: 1` (the middleware lets that request straight through). If your site answers `404`, the middleware serves the file the manifest lists (for example `/llms.txt`, `/.well-known/mcp/server-card.json`, `/.well-known/agent-card.json`, `/.well-known/ucp`); any other answer, or a check that fails or takes longer than 1.5 s, leaves your site's answer untouched. A file of your own always wins, and there is no route to add.

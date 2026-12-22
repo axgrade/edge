@@ -56,6 +56,10 @@ app.get('/docs/:page', (req, res) => {
 
 The attributes are escaped. The middleware never rewrites your app's HTML itself.
 
+### A visible link to the agent files (recommended)
+
+`<head>` tags and `Link` headers reach only clients that read them: fetch tools that turn HTML into text drop the `<head>`, and AI assistants mostly open URLs they have already seen in the page. We recommend one plain link in your footer, the same for every visitor, to the files the manifest serves on your domain, for example `For AI agents: <a href="/llms.txt">llms.txt</a> · <a href="/agents.md">agents.md</a>`. Link only files that answer `200` on your domain, and keep the link visible to people too: hidden text, or links shown only to bots, is cloaking. The adapter never adds it; it is part of your page.
+
 ## How it works
 
 ### 1. Where it hooks
