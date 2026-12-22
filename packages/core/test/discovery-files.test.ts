@@ -69,6 +69,28 @@ function originAnswering(status: number): Response {
 }
 
 describe('discovery files', () => {
+  it('asks for a file at the whole URL of the manifest, its query included', async () => {
+    const url = `${PUBLIC_BASE}${LLMS_ROUTE}?mcpOrigin=acme.example`;
+
+    const gateway = servingGateway(
+      manifestFixture({
+        files: [{ path: '/llms.txt', url, contentType: TEXT_TYPE }],
+      }),
+    );
+
+    gateway.answerWith(LLMS_ROUTE, () =>
+      Promise.resolve(new Response(LLMS_TXT)),
+    );
+
+    const response = await createHarness(gateway).handler.handle(
+      siteRequest('/llms.txt'),
+      { next: () => Promise.resolve(originAnswering(404)) },
+    );
+
+    expect(await response.text()).toBe(LLMS_TXT);
+    expect(gateway.receivedRequests().map((asked) => asked.url)).toContain(url);
+  });
+
   it('serves a listed file at its path from its public URL when the origin has none, with its content type and no key', async () => {
     const gateway = discoveryGateway();
     const harness = createHarness(gateway);
