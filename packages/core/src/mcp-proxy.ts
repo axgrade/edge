@@ -12,9 +12,8 @@ import {
   isMcpMethod,
   isOutsideMcp,
   mcpRequestHeaders,
-  mcpResponseHeaders,
+  mcpResponse,
 } from './web/mcp-relay.js';
-import { deadlineIn } from './web/wait.js';
 
 export interface McpRelay {
   request: Request;
@@ -83,8 +82,10 @@ export class McpProxy {
     installationId,
   }: McpRelay): Promise<Response | undefined> {
     const { fetch, mcpTimeoutMs, mcpMaxBodyBytes } = this.deps.config;
+    const abort = new AbortController();
+
     // Constraint: the timeout bounds the wait for headers only; an event stream then runs as long as the runtime allows.
-    const deadline = deadlineIn(mcpTimeoutMs);
+    const timer = setTimeout(abort.abort.bind(abort), mcpTimeoutMs);
 
     try {
       const upstream = await fetch(mcpUrl, {
@@ -96,25 +97,14 @@ export class McpProxy {
             cappedBody(request.body, mcpMaxBodyBytes),
           ).arrayBuffer()),
         redirect: GATEWAY_REDIRECT,
-        signal: deadline.signal,
+        signal: abort.signal,
       });
 
-      // Constraint: a 5xx is an MCP server that is down or unreachable (a CDN answers 502 to 504, Cloudflare 52x); the
-      // origin's 404 is kept, as for any gateway call that does not answer.
-      if (upstream.status >= 500) {
-        await upstream.body?.cancel();
-
-        return undefined;
-      }
-
-      return new Response(upstream.body, {
-        status: upstream.status,
-        headers: mcpResponseHeaders(upstream.headers, installationId),
-      });
+      return await mcpResponse(upstream, installationId);
     } catch {
       return undefined;
     } finally {
-      deadline.clear();
+      clearTimeout(timer);
     }
   }
 }
