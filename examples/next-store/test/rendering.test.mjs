@@ -67,11 +67,13 @@ const outsideScripts = (html) => {
 const visibleHtml = async (path) => outsideScripts(await rawHtml(path));
 
 // The text between the tags: what follows the `>` of each one, React's empty comments included.
-const visibleText = async (path) =>
-  (await visibleHtml(path))
+const textOf = (html) =>
+  html
     .split('<')
     .map((part) => part.slice(part.indexOf('>') + 1))
     .join('');
+
+const visibleText = async (path) => textOf(await visibleHtml(path));
 
 const structuredData = async (path) => {
   const [, json] = (await rawHtml(path)).match(
@@ -236,6 +238,28 @@ describe('/products/[slug]: everything in the HTML, with matching JSON-LD', () =
         assert.ok(text.includes(` · ${stock}`), path);
       }),
     );
+  });
+
+  it('gives every product enough text to stand alone, with no other price on it', async () => {
+    const { products } = await (await get('/products.json')).json();
+    const texts = await Promise.all(
+      products.map(async ({ url }) => {
+        const html = await visibleHtml(url);
+
+        return html.slice(html.indexOf('<article'), html.indexOf('</article'));
+      }),
+    );
+
+    texts.forEach((html, index) => {
+      const { name, slug, url } = products[index];
+      const text = textOf(html);
+
+      assert.ok(text.length > 500, `${slug}: ${String(text.length)}`);
+      assert.match(text, /Returns are accepted within 30 days/, slug);
+      assert.ok(html.includes('href="/collections/'), slug);
+      assert.ok(!html.includes(`href="${url}"`), slug);
+      assert.ok(text.match(/\$\d/g).length <= 2, `${name} shows other prices`);
+    });
   });
 
   it('links the store by @id and names the way to the page', async () => {
