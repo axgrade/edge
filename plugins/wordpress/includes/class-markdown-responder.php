@@ -44,7 +44,7 @@ final class Markdown_Responder {
 			return Decision::pass_through( $fallback );
 		}
 
-		$response = Edge_Response::markdown( $request, $markdown, $manifest->generation_id, $negotiation->html_path );
+		$response = Edge_Response::markdown( $request, $markdown, $manifest->generation_id, $negotiation );
 
 		return Decision::respond( $response, $negotiation->visit( Agent_Visit_Representation::Markdown, $response->bytes() ) );
 	}

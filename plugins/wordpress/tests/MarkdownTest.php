@@ -12,6 +12,9 @@ use AxGrade\Edge\Edge_Request;
 
 final class MarkdownTest extends Edge_Test_Case {
 
+	const BROWSER   = 'text/html, application/xhtml+xml, */*;q=0.8';
+	const ASSISTANT = 'Mozilla/5.0 (compatible; ChatGPT-User/1.0)';
+
 	public function test_serves_the_representation_to_get_with_accept_markdown(): void {
 		$decision = $this->send( self::markdown_request( '/docs/guide' ) );
 
@@ -137,6 +140,54 @@ final class MarkdownTest extends Edge_Test_Case {
 		$decision = $this->send( self::html_request( '/docs/guide', 'Mozilla/5.0 (compatible; ChatGPT-User/1.0)' ) );
 
 		$this->assertSame( Decision_Kind::Respond, $decision->kind );
+	}
+
+	public function test_answers_an_opted_in_agent_that_does_not_name_markdown_as_text_plain_varying_on_user_agent(): void {
+		$this->serve_manifest( array( 'classifiedAgentOptIn' => array( 'assistant_user' ) ) );
+
+		$decision = $this->send( new Edge_Request( 'GET', self::HOST, '/docs/guide', self::BROWSER, self::ASSISTANT ) );
+
+		$this->assertSame( Fake_Gateway::markdown_of( '/docs/guide' ), $decision->response->body );
+		$this->assertSame( 'text/plain; charset=utf-8', $decision->response->headers['Content-Type'] );
+		$this->assertSame( 'Accept, User-Agent', $decision->response->headers['Vary'] );
+	}
+
+	/**
+	 * @dataProvider markdown_naming_requests
+	 */
+	public function test_keeps_text_markdown_for_an_opted_in_agent_that_names_it_or_asks_the_twin( string $path, string $accept ): void {
+		$this->serve_manifest( array( 'classifiedAgentOptIn' => array( 'assistant_user' ) ) );
+
+		$decision = $this->send( new Edge_Request( 'GET', self::HOST, $path, $accept, self::ASSISTANT ) );
+
+		$this->assertSame( 'text/markdown; charset=utf-8', $decision->response->headers['Content-Type'] );
+	}
+
+	public static function markdown_naming_requests(): array {
+		return array(
+			'Accept names it' => array( '/docs/guide', 'text/html, text/markdown' ),
+			'.md twin'        => array( '/docs/guide.md', self::BROWSER ),
+		);
+	}
+
+	/**
+	 * @dataProvider opt_in_varies
+	 */
+	public function test_varies_the_html_of_an_approved_path_on_user_agent_only_while_a_class_is_opted_in( array $opt_in, string $vary ): void {
+		$this->serve_manifest( array( 'classifiedAgentOptIn' => $opt_in ) );
+
+		$decision = $this->send( self::html_request( '/docs/guide' ) );
+
+		$this->assertSame( Decision_Kind::Alternate, $decision->kind );
+		$this->assertSame( $vary, $decision->vary );
+	}
+
+	public static function opt_in_varies(): array {
+		return array(
+			'assistant opted in'    => array( array( 'assistant_user' ), 'Accept, User-Agent' ),
+			'only an agent browser' => array( array( 'agent_browser' ), 'Accept' ),
+			'nothing opted in'      => array( array(), 'Accept' ),
+		);
 	}
 
 	public function test_serves_from_the_cache_without_calling_the_gateway_again(): void {

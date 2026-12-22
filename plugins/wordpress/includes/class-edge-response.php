@@ -31,9 +31,11 @@ final class Edge_Response {
 	 * @param Edge_Request $request    Visitor request.
 	 * @param string       $markdown   Representation.
 	 * @param string       $generation Generation id.
-	 * @param string       $html_path  HTML path the representation stands for.
+	 * @param Negotiation  $negotiation Path, Vary and type of the representation.
 	 */
-	public static function markdown( Edge_Request $request, string $markdown, string $generation, string $html_path ): self {
+	public static function markdown( Edge_Request $request, string $markdown, string $generation, Negotiation $negotiation ): self {
+		$html_path = $negotiation->html_path;
+
 		$canonical = ( is_ssl() ? 'https://' : 'http://' ) . $request->host . $html_path;
 
 		$etag = '"' . $generation . '"';
@@ -48,9 +50,9 @@ final class Edge_Response {
 		return new self(
 			array(
 				Contract::HEADER_ETAG          => $etag,
-				Contract::HEADER_CONTENT_TYPE  => Contract::MARKDOWN_CONTENT_TYPE,
+				Contract::HEADER_CONTENT_TYPE  => $negotiation->content_type,
 				Contract::HEADER_CACHE_CONTROL => Contract::MARKDOWN_CACHE_CONTROL,
-				Contract::HEADER_VARY          => Contract::VARY_VALUE,
+				Contract::HEADER_VARY          => $negotiation->vary,
 				Contract::HEADER_LINK          => '<' . $canonical . '>; rel="canonical"',
 				Contract::HEADER_GENERATION    => $generation,
 			),

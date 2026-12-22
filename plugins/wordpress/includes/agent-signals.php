@@ -36,6 +36,23 @@ function accept_quality( string $accept, string $media_type ): float {
 }
 
 /**
+ * Whether Accept names text/markdown itself with a quality above zero; a wildcard does not ask for it.
+ *
+ * @param string $accept Accept header.
+ */
+function names_markdown( string $accept ): bool {
+	foreach ( explode( ',', $accept ) as $entry ) {
+		$parts = array_map( static fn ( string $part ): string => strtolower( trim( $part ) ), explode( ';', $entry ) );
+
+		if ( Contract::MEDIA_MARKDOWN === array_shift( $parts ) ) {
+			return accept_quality( $accept, Contract::MEDIA_MARKDOWN ) > 0;
+		}
+	}
+
+	return false;
+}
+
+/**
  * Whether Accept ranks markdown strictly above html (ADR-133).
  *
  * @param string $accept Accept header.
