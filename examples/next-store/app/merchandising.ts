@@ -45,6 +45,7 @@ export interface ProductPage {
 }
 
 export const PAGE_SIZE = 6;
+const RELATED_LIMIT = 3;
 
 export const collections: Collection[] = [
   {
@@ -188,6 +189,18 @@ export function findCollection(slug: string): Collection | undefined {
 
 export function collectionProducts(collection: Collection): Product[] {
   return collection.productSlugs.map(requireProduct);
+}
+
+export function collectionsOf({ slug }: Product): Collection[] {
+  return collections.filter(({ productSlugs }) => productSlugs.includes(slug));
+}
+
+// Other products of the same collections, each one once, in the order the collections list them.
+export function relatedProducts(product: Product): Product[] {
+  const others = new Set(collectionsOf(product).flatMap(collectionProducts));
+  others.delete(product);
+
+  return [...others].slice(0, RELATED_LIMIT);
 }
 
 export function deals(): Deal[] {

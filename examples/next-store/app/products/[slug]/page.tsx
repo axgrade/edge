@@ -1,6 +1,7 @@
 import { AxgradeHead } from '@axgrade/edge-next';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { ProductContext } from '../../_components/product-context';
 import { ProductExtras } from '../../_components/product-extras';
 import { productDetails } from '../../merchandising';
 import { formatPrice } from '../../price';
@@ -60,6 +61,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
       </p>
       <p>Category: {product.category}</p>
       <ProductExtras details={details} />
+      <ProductContext product={product} />
     </article>
   );
 }
