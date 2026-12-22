@@ -75,7 +75,10 @@ export class GatewayClient {
       access === GatewayAccess.Public ? route : this.config.gatewayUrl + route,
     );
 
-    url.search = new URLSearchParams(query).toString();
+    // Constraint: a public file's own query is part of its address: it tells the gateway which site the links name.
+    if (query) {
+      url.search = new URLSearchParams(query).toString();
+    }
 
     return url;
   }
