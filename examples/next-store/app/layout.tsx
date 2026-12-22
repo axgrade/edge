@@ -46,6 +46,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <p>
             {site.name} · <a href={`mailto:${site.email}`}>{site.email}</a>
           </p>
+          <p>
+            <a href="/contact">Contact</a> · <a href="/privacy">Privacy</a> ·{' '}
+            <a href="/developers">Developers</a>
+          </p>
           {site.hasAgentFiles ? (
             // Visible to everyone: text-only fetchers drop <head>, and assistants mostly open URLs they have seen.
             <p>

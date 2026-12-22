@@ -1,31 +1,9 @@
-'use client';
-
-// Sale price, reviews and stock per size, fetched once the product page has loaded.
-import { useEffect, useState } from 'react';
+// Stock per size, rating and reviews of one product, rendered on the server with its page.
 import type { ProductDetails } from '../merchandising';
-import { formatPrice } from '../price';
 
-export function ProductExtras({ slug }: { slug: string }) {
-  const [details, setDetails] = useState<ProductDetails | null>(null);
-
-  useEffect(() => {
-    fetch(`/api/products/${slug}/details`)
-      .then((response) => response.json() as Promise<ProductDetails>)
-      .then(setDetails)
-      .catch(() => {
-        setDetails(null);
-      });
-  }, [slug]);
-
-  if (!details) return <p aria-busy="true">Loading reviews and sizes…</p>;
-
+export function ProductExtras({ details }: { details: ProductDetails }) {
   return (
     <>
-      {details.salePrice ? (
-        <p>
-          On sale: <strong>{formatPrice(details.salePrice)}</strong>
-        </p>
-      ) : null}
       {details.sizes.length > 0 ? (
         <section>
           <h2>Sizes</h2>

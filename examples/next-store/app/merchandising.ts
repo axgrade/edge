@@ -209,11 +209,11 @@ export function productPage(page: number): ProductPage {
   };
 }
 
-// A page number from a query string: anything but a whole number from 1 up reads as the first page.
-export function pageNumber(value: string | null | undefined): number {
+// A page number from a query string, the first page when there is none; null for anything but a whole number from 1 up.
+export function pageNumber(value: string | null | undefined): number | null {
   const page = Number(value ?? '1');
 
-  return Number.isInteger(page) && page >= 1 ? page : 1;
+  return Number.isInteger(page) && page >= 1 ? page : null;
 }
 
 export function productDetails(product: Product): ProductDetails {
