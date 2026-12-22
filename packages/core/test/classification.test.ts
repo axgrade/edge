@@ -43,6 +43,9 @@ interface ClassificationSetup {
 
 const HOUR_SECONDS = 3600;
 
+const CHROME_UA =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
+
 async function classificationSetup(
   classifiedAgentOptIn: string[] = [],
 ): Promise<ClassificationSetup> {
@@ -142,6 +145,18 @@ function directoryWithRanges(key: BotKey, ipRanges: string[]): WireDirectory {
   };
 }
 
+function singleAgentDirectory(key: BotKey): WireDirectory {
+  const directory = directoryFor(key);
+
+  return {
+    ...directory,
+    operators: directory.operators.map((operator) => ({
+      ...operator,
+      agents: operator.agents.slice(0, 1),
+    })),
+  };
+}
+
 async function expectDeclaredAfterFailure(
   setup: ClassificationSetup,
 ): Promise<void> {
@@ -197,6 +212,25 @@ describe('Web Bot Auth', () => {
 
     expect(await response.text()).toBe(ORIGIN_HTML);
     expect(await payloadsOf(setup)).toEqual([VERIFIED_ASSISTANT]);
+  });
+
+  it('names the only agent of the operator whose key signed, behind a browser User-Agent', async () => {
+    const setup = await classificationSetup();
+
+    serveDirectory(setup.gateway, singleAgentDirectory(setup.key));
+    await setup.harness.serve(await signedBy(setup, { userAgent: CHROME_UA }));
+
+    expect(await payloadsOf(setup)).toEqual([VERIFIED_ASSISTANT]);
+  });
+
+  it('names only the operator when it has several agents and the User-Agent names none', async () => {
+    const setup = await classificationSetup();
+
+    await setup.harness.serve(await signedBy(setup, { userAgent: CHROME_UA }));
+
+    expect(await payloadsOf(setup)).toEqual([
+      { ...VERIFIED_ASSISTANT, class: AgentClass.Other, agent: undefined },
+    ] satisfies AgentVisitPayload[]);
   });
 
   it('keeps a tampered signature declared, named by the directory', async () => {
