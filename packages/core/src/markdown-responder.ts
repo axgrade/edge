@@ -43,7 +43,7 @@ export class MarkdownResponder {
       return passThrough(PassThroughReason.QuotaExhausted, fallback);
     }
 
-    const markdown = await this.deps.representations.load({
+    const loaded = await this.deps.representations.load({
       manifest,
       host: new URL(request.url).host,
       htmlPath,
@@ -51,8 +51,15 @@ export class MarkdownResponder {
       context,
     });
 
+    const { markdown, isManifestOutdated } = loaded;
+
     if (markdown === undefined) {
-      return passThrough(PassThroughReason.NoRepresentation, fallback);
+      return passThrough(
+        isManifestOutdated
+          ? PassThroughReason.OutdatedManifest
+          : PassThroughReason.NoRepresentation,
+        fallback,
+      );
     }
 
     const response = markdownResponse({

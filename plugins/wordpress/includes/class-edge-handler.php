@@ -49,7 +49,7 @@ final class Edge_Handler {
 	}
 
 	/**
-	 * Probe first, then the manifest, then a discovery file or negotiation.
+	 * Probe first, then the manifest, then what that manifest decides.
 	 *
 	 * @param Edge_Request  $request     Visitor request.
 	 * @param callable|null $allows_path Runtime public-path attestation.
@@ -67,6 +67,21 @@ final class Edge_Handler {
 			return Decision::pass_through();
 		}
 
+		$decision = $this->decide_from( $manifest, $request, $allows_path );
+		$newer    = $decision->is_manifest_outdated ? $this->manifests->replace( $manifest ) : null;
+
+		// Constraint: one retry per request, decided again from the new manifest, which may no longer approve the path.
+		return null === $newer ? $decision : $this->decide_from( $newer, $request, $allows_path );
+	}
+
+	/**
+	 * The MCP relay, a discovery file or negotiation, as the manifest lists them.
+	 *
+	 * @param Manifest      $manifest    Usable manifest.
+	 * @param Edge_Request  $request     Visitor request.
+	 * @param callable|null $allows_path Runtime public-path attestation.
+	 */
+	private function decide_from( Manifest $manifest, Edge_Request $request, ?callable $allows_path ): Decision {
 		if ( Contract::MCP_PATH === $request->path ) {
 			return null === $manifest->mcp_url ? Decision::pass_through() : Decision::mcp( $manifest );
 		}

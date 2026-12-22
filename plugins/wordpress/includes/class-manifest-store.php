@@ -8,7 +8,7 @@
 namespace AxGrade\Edge;
 
 /**
- * Manifest in a transient, refreshed by a separate WP-Cron request.
+ * Manifest in a transient, refreshed by a separate WP-Cron request, or at once when the gateway serves a newer generation.
  */
 final class Manifest_Store {
 
@@ -62,9 +62,26 @@ final class Manifest_Store {
 	}
 
 	/**
-	 * Refreshes while holding the installation lock.
+	 * The manifest that follows one whose generation the gateway no longer serves, or null when there is none yet.
+	 *
+	 * @param Manifest $outdated Manifest the request was decided from.
 	 */
-	private function refresh_locked(): void {
+	public function replace( Manifest $outdated ): ?Manifest {
+		// Constraint: only a request about to get markdown comes here, so no person waits; concurrent ones share the
+		// download by waiting for its lock, no longer than the download itself may take.
+		with_site_lock( $this->config->state( self::LOCK ), (int) ceil( $this->config->gateway_timeout ), fn () => $this->refresh_locked( $outdated ) );
+
+		$manifest = $this->read();
+
+		return $manifest?->generation_id === $outdated->generation_id ? null : $manifest;
+	}
+
+	/**
+	 * Refreshes while holding the installation lock.
+	 *
+	 * @param Manifest|null $outdated Manifest a visitor request asks to replace; null in WP-Cron.
+	 */
+	private function refresh_locked( ?Manifest $outdated = null ): void {
 		if ( ! $this->config->is_current() ) {
 			return;
 		}
@@ -85,8 +102,20 @@ final class Manifest_Store {
 			return;
 		}
 
-		$stored = $this->stored();
-		$reply  = $this->gateway->call(
+		$stored     = $this->stored();
+		$replace_at = $stored['replace_at'] ?? 0.0;
+
+		if ( null !== $outdated ) {
+			// Order: a manifest another request already replaced needs no download.
+			// Constraint: the retry option is gone after a success, so replace_at bounds a gateway that keeps answering another generation.
+			if ( $stored['manifest']?->generation_id !== $outdated->generation_id || $this->config->now() < $replace_at ) {
+				return;
+			}
+
+			$replace_at = $this->config->now() + $this->config->manifest_retry;
+		}
+
+		$reply = $this->gateway->call(
 			Contract::GATEWAY_MANIFEST,
 			$this->config->gateway_timeout,
 			Gateway_Access::Revocable,
@@ -119,7 +148,7 @@ final class Manifest_Store {
 		// Constraint: ADR-384 — a 304 keeps the manifest; only its age resets.
 		if ( Contract::NOT_MODIFIED === $reply->status ) {
 			if ( null !== $stored ) {
-				$this->store( $stored['text'], $stored['manifest'], $stored['etag'] );
+				$this->store( $stored['text'], $stored['manifest'], $stored['etag'], $replace_at, null !== $outdated );
 			}
 
 			return;
@@ -135,17 +164,19 @@ final class Manifest_Store {
 
 		$this->step_aside->update( $manifest->step_aside );
 
-		$this->store( $reply->body, $manifest, etag_of( $reply->header( Contract::HEADER_ETAG ) ) );
+		$this->store( $reply->body, $manifest, etag_of( $reply->header( Contract::HEADER_ETAG ) ), $replace_at, null !== $outdated );
 	}
 
 	/**
 	 * Saves a good manifest and plans its next refresh.
 	 *
-	 * @param string      $text     Manifest JSON as received.
-	 * @param Manifest    $manifest Parsed manifest.
-	 * @param string|null $etag     ETag of the reply that carried it.
+	 * @param string      $text       Manifest JSON as received.
+	 * @param Manifest    $manifest   Parsed manifest.
+	 * @param string|null $etag       ETag of the reply that carried it.
+	 * @param float       $replace_at Earliest time a visitor request may replace it.
+	 * @param bool        $is_visit   Whether a visitor request waits for this.
 	 */
-	private function store( string $text, Manifest $manifest, ?string $etag ): void {
+	private function store( string $text, Manifest $manifest, ?string $etag, float $replace_at, bool $is_visit ): void {
 		$now = $this->config->now();
 
 		// Keep the validator and the body for a 304 even after the manifest stops being usable.
@@ -157,6 +188,7 @@ final class Manifest_Store {
 				'text'       => $text,
 				'fetched_at' => $now,
 				'etag'       => $etag,
+				'replace_at' => $replace_at,
 			),
 			$lifetime
 		);
@@ -170,7 +202,12 @@ final class Manifest_Store {
 
 		$args = array( $this->config->revision );
 		wp_clear_scheduled_hook( self::CRON_HOOK, $args );
-		schedule_edge_job( self::CRON_HOOK, $this->config, (int) ceil( $now + $manifest->ttl_seconds ) );
+		schedule_edge_job( self::CRON_HOOK, $this->config, (int) ( $is_visit ? floor( $now ) : ceil( $now + $manifest->ttl_seconds ) ) );
+
+		// Constraint: DNS and the operator directory may be slow, so a visitor leaves them to the WP-Cron run just planned.
+		if ( $is_visit ) {
+			return;
+		}
 
 		prime_discovery_peers( $this->config, $manifest->files, $lifetime );
 		// Constraint: a new manifest drops a path it no longer lists from the report, and a due interval resends it.
@@ -181,7 +218,7 @@ final class Manifest_Store {
 	/**
 	 * Stored manifest, its JSON, fetch time and ETag; null when none is stored.
 	 *
-	 * @return array{manifest:Manifest,text:string,fetched_at:float,etag:?string}|null
+	 * @return array{manifest:Manifest,text:string,fetched_at:float,etag:?string,replace_at:float}|null
 	 */
 	private function stored(): ?array {
 		$fields   = fields_of( get_transient( $this->config->state( self::TRANSIENT ) ) );
@@ -197,6 +234,7 @@ final class Manifest_Store {
 			'text'       => $text,
 			'fetched_at' => (float) seconds_of( $fields['fetched_at'] ?? null ),
 			'etag'       => etag_of( $fields['etag'] ?? null ),
+			'replace_at' => (float) seconds_of( $fields['replace_at'] ?? null ),
 		);
 	}
 

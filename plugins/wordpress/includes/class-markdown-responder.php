@@ -38,13 +38,13 @@ final class Markdown_Responder {
 			return Decision::pass_through( $fallback );
 		}
 
-		$markdown = $this->representations->load( $manifest, $request->host, $negotiation );
+		$loaded = $this->representations->load( $manifest, $request->host, $negotiation );
 
-		if ( null === $markdown ) {
-			return Decision::pass_through( $fallback );
+		if ( null === $loaded->markdown ) {
+			return Decision::pass_through( $fallback, $loaded->is_manifest_outdated );
 		}
 
-		$response = Edge_Response::markdown( $request, $markdown, $manifest->generation_id, $negotiation );
+		$response = Edge_Response::markdown( $request, $loaded->markdown, $manifest->generation_id, $negotiation );
 
 		return Decision::respond( $response, $negotiation->visit( Agent_Visit_Representation::Markdown, $response->bytes() ) );
 	}

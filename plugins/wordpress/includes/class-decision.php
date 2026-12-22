@@ -26,6 +26,7 @@ final class Decision {
 	 * @param bool                $is_home    Whether the file answers the home asked for markdown.
 	 * @param array               $head       <link> tags for the page's <head>, for Alternate.
 	 * @param string              $vary       Vary of the html, for Alternate.
+	 * @param bool                $is_manifest_outdated Whether a newer manifest may answer this request, for PassThrough.
 	 */
 	private function __construct(
 		public readonly Decision_Kind $kind,
@@ -39,15 +40,17 @@ final class Decision {
 		public readonly bool $is_home = false,
 		public readonly array $head = array(),
 		public readonly string $vary = Contract::VARY_VALUE,
+		public readonly bool $is_manifest_outdated = false,
 	) {}
 
 	/**
 	 * WordPress answers as if the plugin were not installed.
 	 *
-	 * @param Visit|null $visit Agent visit to count, if any.
+	 * @param Visit|null $visit                Agent visit to count, if any.
+	 * @param bool       $is_manifest_outdated Whether the gateway already serves another generation.
 	 */
-	public static function pass_through( ?Visit $visit = null ): self {
-		return new self( Decision_Kind::PassThrough, $visit );
+	public static function pass_through( ?Visit $visit = null, bool $is_manifest_outdated = false ): self {
+		return new self( Decision_Kind::PassThrough, $visit, is_manifest_outdated: $is_manifest_outdated );
 	}
 
 	/**

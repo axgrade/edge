@@ -33,6 +33,7 @@ Every code-running adapter behaves the same; the conformance suite is the gate f
 ## Cache
 
 - Through a port; the default is an in-memory LRU. Keys follow `tenant|host|path|generation|format`, so a new generation or another tenant never hits an old entry.
+- A `200` representation of the same installation but another generation means the manifest is out of date: never serve or cache it; refresh the manifest at once (shared by concurrent requests, at most once per `manifestRetryMs` for this reason) and decide the same request once more from the new manifest. A failed refresh, a second mismatch or another installation passes through. WordPress does this inside the request and leaves DNS and the operator directory to WP-Cron.
 
 ## Classification and telemetry
 

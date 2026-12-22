@@ -46,6 +46,7 @@ require_once __DIR__ . '/includes/head-links.php';
 require_once __DIR__ . '/includes/class-operator-directory.php';
 require_once __DIR__ . '/includes/class-manifest-store.php';
 require_once __DIR__ . '/includes/class-negotiation.php';
+require_once __DIR__ . '/includes/class-loaded-representation.php';
 require_once __DIR__ . '/includes/class-representation-loader.php';
 require_once __DIR__ . '/includes/class-visit-aggregate.php';
 require_once __DIR__ . '/includes/class-visit-buffer.php';

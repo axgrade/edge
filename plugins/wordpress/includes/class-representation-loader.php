@@ -26,13 +26,13 @@ final class Representation_Loader {
 	) {}
 
 	/**
-	 * The markdown, or null when the gateway cannot provide it.
+	 * The markdown when the gateway can provide it, and whether the manifest is out of date.
 	 *
 	 * @param Manifest    $manifest    Usable manifest.
 	 * @param string      $host        Site host.
 	 * @param Negotiation $negotiation Approved markdown request.
 	 */
-	public function load( Manifest $manifest, string $host, Negotiation $negotiation ): ?string {
+	public function load( Manifest $manifest, string $host, Negotiation $negotiation ): Loaded_Representation {
 		// Constraint: ADR-287 §6 — tenant and generation in the key, so no cross-tenant or stale hit.
 		$key = $this->config->state( self::TRANSIENT_PREFIX ) . md5(
 			implode(
@@ -44,7 +44,7 @@ final class Representation_Loader {
 		$cached = get_transient( $key );
 
 		if ( is_string( $cached ) ) {
-			return $this->config->is_current() ? $cached : null;
+			return new Loaded_Representation( $this->config->is_current() ? $cached : null );
 		}
 
 		$reply = $this->gateway->call(
@@ -59,9 +59,9 @@ final class Representation_Loader {
 
 		// Constraint: ADR-287 §6 — a representation of another tenant or generation is neither served nor cached.
 		if ( null === $reply || 200 !== $reply->status || ! $manifest->owns( $reply ) ) {
-			return null;
+			return new Loaded_Representation( is_manifest_outdated: 200 === $reply?->status && $manifest->is_outdated_by( $reply ) );
 		}
 
-		return $this->config->cache( $key, $reply->body, $this->config->cache_ttl ) ? $reply->body : null;
+		return new Loaded_Representation( $this->config->cache( $key, $reply->body, $this->config->cache_ttl ) ? $reply->body : null );
 	}
 }

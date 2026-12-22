@@ -86,6 +86,16 @@ final class Manifest {
 	}
 
 	/**
+	 * Whether a gateway answer carries another generation of this installation, so this manifest is out of date.
+	 *
+	 * @param Gateway_Reply $reply Gateway answer.
+	 */
+	public function is_outdated_by( Gateway_Reply $reply ): bool {
+		return $reply->header( Contract::HEADER_INSTALLATION ) === $this->installation_id
+			&& $reply->header( Contract::HEADER_GENERATION ) !== $this->generation_id;
+	}
+
+	/**
 	 * Whether the path is approved by its hash or by a prefix.
 	 *
 	 * @param string $html_path HTML path.
