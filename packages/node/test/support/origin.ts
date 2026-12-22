@@ -28,6 +28,7 @@ const READ_METHODS = new Set(['GET', 'HEAD']);
 const TEMPLATED_PATHS = new Set<string>([
   PATH.templated,
   PATH.templatedUnlisted,
+  PATH.templatedOutside,
 ]);
 
 const DROP_FAILURE = (): undefined => undefined;

@@ -1,3 +1,4 @@
+import { AxgradeHead } from '@axgrade/edge-next';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ProductItem } from '../../_components/product-item';
@@ -32,6 +33,7 @@ export default async function CollectionPage({ params }: CollectionPageProps) {
 
   return (
     <section>
+      <AxgradeHead path={`/collections/${collection.slug}`} />
       <h1>{collection.name}</h1>
       <p>{collection.description}</p>
       <ul>

@@ -20,4 +20,4 @@ A host is a thin translation: runtime request → Fetch `Request` → `@axgrade/
 
 ## Out of scope for non-Cloudflare hosts
 
-WebMCP injection (ADR-134), body rewriting of HTML. The reverse proxy config is rendered by the backend, not shipped here.
+Body rewriting of HTML: the WebMCP tag and the `<head>` links reach the page through the site's own template there. The reverse proxy config is rendered by the backend, not shipped here.

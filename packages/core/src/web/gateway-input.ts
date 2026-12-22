@@ -9,6 +9,7 @@ import {
 } from '../contract.js';
 import { DEFAULTS } from '../defaults.js';
 import { SITEMAP_PATH } from '../discovery-paths.js';
+import { WebMcpScript } from '../enums/web-mcp-script.enum.js';
 import {
   completeOf,
   entriesOf,
@@ -19,7 +20,11 @@ import {
   textOf,
   textsOf,
 } from './parse-json.js';
-import { isSitemapXml } from './sitemap-xml.js';
+import {
+  filesAllowedBy,
+  isWebMcpScript,
+  type WebMcpFields,
+} from './web-mcp.js';
 
 // Constraint: RFC 9111 §5.2.2.1 — max-age=<delta-seconds>.
 const MAX_AGE = /\bmax-age=(\d+)/i;
@@ -84,6 +89,11 @@ function discoveryTypeOf(
 ): string | undefined {
   const type = textOf(candidate);
 
+  // Constraint: only the script's path takes JavaScript, and it takes nothing else.
+  if (isWebMcpScript(path)) {
+    return type === WebMcpScript.ContentType.valueOf() ? type : undefined;
+  }
+
   if (type === undefined || type === DISCOVERY_CONTENT_TYPE.apiCatalog) {
     return type;
   }
@@ -109,13 +119,6 @@ function fileOf(entry: unknown): DiscoveryFileEntry | undefined {
   });
 }
 
-export function discoveryBodyOf(
-  path: string,
-  text: string,
-): string | undefined {
-  return path !== SITEMAP_PATH || isSitemapXml(text) ? text : undefined;
-}
-
 function versionOf(contractVersion: unknown): string | undefined {
   const version = textOf(contractVersion);
 
@@ -125,7 +128,9 @@ function versionOf(contractVersion: unknown): string | undefined {
 }
 
 export function parseManifest(text: string): EdgeManifest | undefined {
-  const fields = fieldsOf<keyof EdgeManifest>(parseJson(text));
+  const fields = fieldsOf<keyof EdgeManifest | keyof WebMcpFields>(
+    parseJson(text),
+  );
 
   const manifest = completeOf({
     contractVersion: versionOf(fields.contractVersion),
@@ -141,8 +146,14 @@ export function parseManifest(text: string): EdgeManifest | undefined {
     stepAside: stepAsideOf(fields.stepAside),
   });
 
-  // Constraint: a non-conforming mcpUrl is dropped, not fatal.
-  return manifest && { ...manifest, mcpUrl: trustedUrlOf(fields.mcpUrl) };
+  // Constraint: a non-conforming mcpUrl or webMcp is dropped, not fatal.
+  return (
+    manifest && {
+      ...manifest,
+      mcpUrl: trustedUrlOf(fields.mcpUrl),
+      files: filesAllowedBy(fields.webMcp, manifest.files),
+    }
+  );
 }
 
 export function parseReceipt(text: string): StepAsideSignal | undefined {

@@ -38,6 +38,8 @@ This section describes what the code in this package does on Cloudflare. The sha
 
 On a page with an announced markdown twin (listed in `pathHashes`, or the home with the manifest's `/index.md`), the Worker also streams a 2xx `text/html` answer through `HTMLRewriter` and appends `<link>` tags before `</head>`: `rel="alternate" type="text/markdown"` to the twin, `rel="describedby"` to `/llms.txt` and `rel="mcp"` to `/.well-known/mcp/server-card.json`, the last two only when the manifest serves them. It writes them once, skips any `href` the `<head>` already links, and leaves an answer with `Cache-Control: no-transform` byte for byte. Many fetch tools drop the `Link` header when they turn HTML into text; the tags keep the agent version visible to them.
 
+While your installation has WebMCP on (off by default), the Worker also writes `<script src="/.well-known/axgrade/webmcp.js" defer></script>` before `</head>` of the pages under your approved paths, once, and serves that script. Pages outside them stay byte for byte, and a `<head>` that already has the tag gets no other. The Worker never changes your Content Security Policy: `script-src 'self'` allows the tag; with a nonce or `'strict-dynamic'` write the tag yourself with your nonce. A page your visitors or a cache already hold keeps what it had until it is renewed. Details: [WebMCP script](../../docs/architecture.md#webmcp-script).
+
 Only the markdown text of a representation is ever buffered (to cache and answer it). Apart from those `<head>` tags the Worker never rewrites an HTML body, never changes the status of an origin response, and never touches a request it does not answer.
 
 #### A visible link to the agent files (recommended)
@@ -102,7 +104,7 @@ To turn it off, remove the route (see [Turn it off](#turn-it-off)); requests the
 
 ### Known limits on Cloudflare
 
-- No WebMCP injection into HTML yet (HTMLRewriter, ADR-134); the only change to an HTML body is the `<head>` links above.
+- The only changes to an HTML body are the `<head>` links and the WebMCP tag above.
 - No verified agent classification (Web Bot Auth, IP ranges, AXG-468); only the declared User-Agent.
 - Telemetry has no timer: aggregates are flushed only from a later request once they are due, so counts still buffered when Cloudflare evicts an isolate are lost.
 - Each isolate keeps its own manifest and telemetry buffer, so a busy zone makes one manifest request per isolate per TTL, in every data center that serves it.
@@ -183,5 +185,4 @@ Removing the route stops the Worker from running on your site; every request the
 
 ## Not in this version
 
-- WebMCP injection into HTML (HTMLRewriter, ADR-134).
 - Web Bot Auth signatures and published IP ranges for agent classification (AXG-468); agents are classified by their declared User-Agent, as in the core.

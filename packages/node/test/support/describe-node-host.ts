@@ -16,6 +16,8 @@ import {
   STATUS_MESSAGE,
   templatedPage,
   UPLOAD_BYTES,
+  WEBMCP_MANIFEST,
+  WEBMCP_PATH,
 } from './fixtures.js';
 import { type HostStarter } from './framework-hosts.js';
 import { HEADER_NAME } from './headers.js';
@@ -85,6 +87,19 @@ export function describeNodeHost(start: HostStarter): void {
         const response = await visit(PATH.templatedUnlisted);
 
         expect(await response.text()).toBe(templatedPage(''));
+      });
+
+      it('hands the WebMCP tag to an approved page only, once the manifest turns it on', async () => {
+        gateway.serveManifest(WEBMCP_MANIFEST);
+
+        const approved = await visit(PATH.templatedUnlisted);
+        const outside = await visit(PATH.templatedOutside);
+
+        expect(await approved.text()).toBe(
+          templatedPage(`<script src="${WEBMCP_PATH}" defer></script>`),
+        );
+
+        expect(await outside.text()).toBe(templatedPage(''));
       });
     });
 

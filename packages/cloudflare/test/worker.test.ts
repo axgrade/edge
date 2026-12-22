@@ -1,4 +1,8 @@
-import { type HeadLink, HeadLinkRelation } from '@axgrade/edge-core';
+import {
+  type HeadLink,
+  HeadLinkRelation,
+  type HeadTag,
+} from '@axgrade/edge-core';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_GATEWAY_URL,
@@ -46,7 +50,7 @@ describe('worker entry', () => {
   });
 
   it('hands the head links of a listed html page to the HTML rewriter', async () => {
-    const injected: (readonly HeadLink[])[] = [];
+    const injected: (readonly HeadTag[])[] = [];
 
     const harness = createWorkerHarness({
       injectHead: (response, head) => {

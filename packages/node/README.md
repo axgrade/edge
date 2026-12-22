@@ -56,6 +56,8 @@ app.get('/docs/:page', (req, res) => {
 
 The attributes are escaped. The middleware never rewrites your app's HTML itself.
 
+While your installation has WebMCP on (off by default), the same string also carries `<script src="/.well-known/axgrade/webmcp.js" defer></script>` on a page of an approved path, and the host serves that script. Escape nothing and add nothing. `script-src 'self'` allows it; with a nonce or `'strict-dynamic'` in your Content Security Policy, add your nonce to the tag: `axgradeHead(req).replace('<script ', `<script nonce="${nonce}" `)`. Details: [WebMCP script](../../docs/architecture.md#webmcp-script).
+
 ### A visible link to the agent files (recommended)
 
 `<head>` tags and `Link` headers reach only clients that read them: fetch tools that turn HTML into text drop the `<head>`, and AI assistants mostly open URLs they have already seen in the page. We recommend one plain link in your footer, the same for every visitor, to the files the manifest serves on your domain, for example `For AI agents: <a href="/llms.txt">llms.txt</a> · <a href="/agents.md">agents.md</a>`. Link only files that answer `200` on your domain, and keep the link visible to people too: hidden text, or links shown only to bots, is cloaking. The adapter never adds it; it is part of your page.
@@ -152,7 +154,7 @@ To turn it off, remove the `use`/`register` line and redeploy, unset `AXGRADE_ED
 - Discovery files are served only when the request reaches the hook. A file served earlier in the chain (`express.static` registered before `axgrade()`, a reverse proxy or CDN answering `/.well-known/*` itself) is your file, and the core never sees that path.
 - On a discovery path, your app's answer is buffered in memory (at most 64 KiB, then streamed) while the core decides; that can take up to the 1.5 s file download when your app answered `404`.
 - Telemetry records the real status only on discovery paths. On other pages the host learns the status only after the core has finished, so an HTML visit counted with the Link alternate or step-aside is recorded with status `200` whatever your app answered.
-- No WebMCP injection and no HTML rewriting: that is Cloudflare-only. The `<head>` links come from your template through `axgradeHead(req)`.
+- No HTML rewriting: that is Cloudflare-only. The `<head>` links and the WebMCP tag come from your template through `axgradeHead(req)`.
 - Plain Connect without Express is not supported: the host needs Express's `req.protocol`, `req.hostname` and `req.originalUrl`.
 - Fastify with `http2: true` is not supported. HTTP/2 pseudo-headers (`:authority`, ...) cannot go into a Fetch `Headers`, so every request falls back to your app.
 - A forwarded host from the allowlist is used without its port.

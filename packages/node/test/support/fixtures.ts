@@ -33,6 +33,7 @@ export const PATH = {
   hinted: '/docs/hinted',
   templated: '/docs/templated',
   templatedUnlisted: '/docs/templated-unlisted',
+  templatedOutside: '/checkout/templated',
   probe: '/_axgrade/probe/node-nonce',
   discovery: '/.well-known/node-card.json',
   largeDiscovery: '/.well-known/node-large.json',
@@ -95,6 +96,20 @@ export const MANIFEST: EdgeManifest = {
     }),
   ),
   stepAside: { quotaExhausted: false, renewsAt: null },
+};
+
+export const WEBMCP_PATH = '/.well-known/axgrade/webmcp.js';
+
+export const WEBMCP_MANIFEST = {
+  ...MANIFEST,
+  webMcp: { scriptPath: WEBMCP_PATH },
+  files: [
+    {
+      path: WEBMCP_PATH,
+      url: `${GATEWAY_URL}${FILE_ROUTE}webmcp.js`,
+      contentType: 'text/javascript; charset=utf-8',
+    },
+  ],
 };
 
 export function markdownOf(path: string): string {

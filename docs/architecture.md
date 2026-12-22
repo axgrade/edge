@@ -12,17 +12,18 @@ The core never imports a runtime API, and nothing in this repository imports AxG
 
 Each installation has one edge key (`axge_<32 hex>_<base64url>`, opaque to the adapter), scoped to one site host and its approved path prefixes. With it the adapter downloads the manifest from `GET /v1/edge/manifest`:
 
-| Field                              | Meaning                                                                                                            |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `contractVersion`                  | `edge-manifest/1`; an unknown major version makes the adapter pass everything through                              |
-| `installationId`, `generationId`   | which installation and which content generation the manifest describes                                             |
-| `approvedPrefixes`, `pathHashes`   | approved paths; hashes are SHA-256 of the normalised path; only a listed hash is announced with a `Link` alternate |
-| `ttlSeconds`, `staleWindowSeconds` | how long the manifest is fresh, and how long a stale copy may be used while refreshing                             |
-| `classifiedAgentOptIn`             | which classified agent kinds receive markdown without asking for it (off by default)                               |
-| `operatorDirectoryVersion`         | which version of the verified agent operator directory to use                                                      |
-| `mcpUrl`                           | the hosted MCP URL of the business                                                                                 |
-| `files`                            | discovery files to serve on the site: `{ path, url, contentType }`                                                 |
-| `stepAside`                        | `{ quotaExhausted, renewsAt }`: whether the agent answers quota is used up (ADR-380)                               |
+| Field                              | Meaning                                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `contractVersion`                  | `edge-manifest/1`; an unknown major version makes the adapter pass everything through                               |
+| `installationId`, `generationId`   | which installation and which content generation the manifest describes                                              |
+| `approvedPrefixes`, `pathHashes`   | approved paths; hashes are SHA-256 of the normalised path; only a listed hash is announced with a `Link` alternate  |
+| `ttlSeconds`, `staleWindowSeconds` | how long the manifest is fresh, and how long a stale copy may be used while refreshing                              |
+| `classifiedAgentOptIn`             | which classified agent kinds receive markdown without asking for it (off by default)                                |
+| `operatorDirectoryVersion`         | which version of the verified agent operator directory to use                                                       |
+| `mcpUrl`                           | the hosted MCP URL of the business                                                                                  |
+| `files`                            | discovery files to serve on the site: `{ path, url, contentType }`                                                  |
+| `webMcp`                           | optional `{ scriptPath }`: the page loads the WebMCP script; absent means off (see [WebMCP script](#webmcp-script)) |
+| `stepAside`                        | `{ quotaExhausted, renewsAt }`: whether the agent answers quota is used up (ADR-380)                                |
 
 A manifest that is missing, invalid or older than `ttlSeconds + staleWindowSeconds` means pass-through for every request. On a cold start a page waits at most 300 ms for the first download; a request only agents make (a discovery file, a `.md` twin, `/mcp`, an `Accept` that prefers markdown) waits up to 1.5 s, since the origin has nothing at those paths. So does a user's assistant recognised by its User-Agent (`ChatGPT-User`, `Claude-User`, `Perplexity-User`), because only the manifest tells whether its class is opted in; without the opt-in, or when the manifest does not come in time, it gets the origin's HTML. Browsers and search or training crawlers keep the 300 ms. The adapter sends `If-None-Match` with the last `ETag`; a `304` keeps the manifest and resets its age.
 
@@ -92,9 +93,34 @@ When the manifest has an `mcpUrl`, `/mcp` on the customer origin speaks MCP Stre
 
 ## Discovery files
 
-The adapter serves each entry of `files` at its `path` on the site (for example `/llms.txt`, `/agents.md`, `/.well-known/mcp/server-card.json` or `/.well-known/ucp`). It asks the origin first: the origin's own file always wins, and the adapter's file replaces only a `404`. The file comes from the entry's `url`, an absolute public URL the backend builds from its own public base, fetched without the edge key, with a short timeout, and served with the entry's `contentType`; it is cached until the gateway's `max-age` (else the manifest's `ttlSeconds`) and per generation; an expired file is served while one download revalidates it in the background, and kept if that download fails. The download starts while the origin answers, unless the origin is known to own the path, so a cold start waits for the slower of the two. Only inert types are served: `text/plain`, `text/markdown` or `application/json` as `<type>; charset=utf-8`, and the RFC 9727 api-catalog type. `application/xml` is accepted only at `/sitemap.xml`, and the body must be a sitemaps.org `urlset` or `sitemapindex` with no processing instruction other than the XML declaration and no `DOCTYPE` or `ENTITY`; otherwise the download counts as failed. Every file is sent with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`. The adapter knows no backend route or host for these files. Any failure answers the origin's response.
+The adapter serves each entry of `files` at its `path` on the site (for example `/llms.txt`, `/agents.md`, `/.well-known/mcp/server-card.json` or `/.well-known/ucp`). It asks the origin first: the origin's own file always wins, and the adapter's file replaces only a `404`. The file comes from the entry's `url`, an absolute public URL the backend builds from its own public base, fetched without the edge key, with a short timeout, and served with the entry's `contentType`; it is cached until the gateway's `max-age` (else the manifest's `ttlSeconds`) and per generation; an expired file is served while one download revalidates it in the background, and kept if that download fails. The download starts while the origin answers, unless the origin is known to own the path, so a cold start waits for the slower of the two. Only inert types are served: `text/plain`, `text/markdown` or `application/json` as `<type>; charset=utf-8`, and the RFC 9727 api-catalog type. JavaScript is accepted only at the [WebMCP script](#webmcp-script)'s path. `application/xml` is accepted only at `/sitemap.xml`, and the body must be a sitemaps.org `urlset` or `sitemapindex` with no processing instruction other than the XML declaration and no `DOCTYPE` or `ENTITY`; otherwise the download counts as failed. Every file is sent with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`. The adapter knows no backend route or host for these files. Any failure answers the origin's response.
 
 The adapter tells the backend which of these files it serves, so the discovery files can link `https://<site>/<file>` instead of the AxGrade hosted URL. Each answer records what actually happened to its path: `origin_owned` when the origin answered anything but `404` (the customer's file wins), `served` when the adapter's file replaced that `404`. A failed download, or the home markdown that never asks the origin, records nothing. After the response the adapter sends `PUT /v1/edge/discovery-origin` `{ host, files: [{ path, status }] }` with the edge key: the full snapshot of the recorded paths the current manifest still lists (at most 32, each once), which replaces the previous report. A path the adapter has not seen is left out, and the backend treats it as `origin_owned`. The report goes out once a status is known, whenever a status flips or the manifest's `files` change, and at least every 6 hours while the site gets requests (WordPress also on each manifest refresh); it shares the `/mcp` report's schedule, retries (`Retry-After` or one minute after a network error, `429` or `5xx`) and revocation on `401`, and a visitor never waits for it. The backend trusts a report for 24 hours. On runtimes with several isolates each one reports what it has seen, and the latest report wins; a missing path falls back to the hosted URL, the safe side. WordPress keeps the statuses in an option and sends the report from WP-Cron, and its manifest refresh resends it when the manifest drops a path.
+
+## WebMCP script
+
+WebMCP lets an agent that drives a browser call the site's tools from the page. AxGrade's backend writes the script from the site's active tool release; the adapter only delivers it and names it in the page. It is off by default, per installation. On, the manifest carries both of these; with either one missing or different, WebMCP is off and the rest of the manifest is used as usual:
+
+- `webMcp: { "scriptPath": "/.well-known/axgrade/webmcp.js" }`, exactly that path: another path or origin is refused;
+- an entry of `files` at that path with its `url` and `contentType: "text/javascript; charset=utf-8"`. JavaScript is refused at any other path.
+
+An adapter released before WebMCP ignores `webMcp` and drops that one entry, so nothing changes on its site.
+
+**The script** is served as the discovery files are: the origin is asked first and wins, ours replaces only its `404`, and any failure answers the origin's response. It also carries a strong `ETag` of its bytes and `Cache-Control: public, max-age=300`; a matching `If-None-Match` gets `304`. The adapter downloads it once per validity, not per page view, and never counts it as an agent visit, since every browser loads it. Off, the path goes to the origin.
+
+**The tag** is `<script src="/.well-known/axgrade/webmcp.js" defer></script>`, always external and same-origin, never inline. It goes only into the 2xx HTML of a `GET` or `HEAD` to a path the manifest approves (by prefix or by hash). Login, account, checkout and any other page stay byte for byte. It is left out once the adapter knows the origin answers the script's path itself, as an app that answers every unknown path with its HTML does; until the first request for the script tells it so, the browser logs a script error on such a site. Make that path answer `404`.
+
+| Host            | How the tag reaches the page                                                                                         |
+| --------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Cloudflare      | `HTMLRewriter` writes it once before `</head>`, unless the `<head>` already has it or the answer is `no-transform`   |
+| Next.js         | `<AxgradeHead path="/page" />`, the component that renders the `<head>` links                                        |
+| Node            | `axgradeHead(req)` in the page's template                                                                            |
+| Vercel, Netlify | the script is served, the tag is yours to add: write it in the template of the approved pages while the option is on |
+| WordPress       | not supported: the plugin ignores the script                                                                         |
+
+**Content Security Policy.** The adapter never changes the site's policy. `script-src 'self'` allows the tag. A policy with a nonce and no `'self'`, or with `'strict-dynamic'` (which makes browsers ignore `'self'`), blocks it, and the browser logs the violation: the page works, WebMCP does not. There, write the tag yourself with the page's nonce, `<script src="/.well-known/axgrade/webmcp.js" defer nonce="…"></script>`, in the `<head>`: Cloudflare sees it and adds no other. In Next.js pass `nonce` to `AxgradeHead`.
+
+**Turning it off.** A running adapter stops within the manifest's `ttlSeconds` (plus one request in the stale window). A page stored earlier, by a browser, a CDN or a static build, keeps the tag until it is renewed; its script then answers the origin's `404`, which the browser console shows and the visitor does not see.
 
 ## Step-aside when the quota is used up
 

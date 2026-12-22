@@ -87,6 +87,12 @@ export default async function ProductPage({
 
 It is an async server component. It reads the manifest with `AXGRADE_EDGE_KEY` in the rendering process (one download per process, kept fresh like the middleware's) and asks the core what it announces for that path. React 19 (Next.js 15) hoists the tags into `<head>`; on React 18 they stay where you render them. A layout does not know the current path, so the component goes in the page. A prerendered page carries the tags of the manifest at build or revalidation time, and the first render after a cold start may lack them while the manifest loads (at most 300 ms of waiting, as for a page).
 
+The same component renders the WebMCP tag, `<script src="/.well-known/axgrade/webmcp.js" defer></script>`, on a page of an approved path while your installation has WebMCP on (off by default). A site that already uses `AxgradeHead` has nothing to add, and the middleware serves the script (keep `/.well-known/:path*` in the matcher). Off, or on a page outside the approved paths, there is no tag.
+
+- **In a layout** the same rule applies to the `path` you pass, which stands for every page below it: use it only for a section whose pages are all approved, and not again in those pages, or the tag appears twice. The root layout cannot know the page's path, and reading it from the request would make every page dynamic, so put the component in the pages.
+- **A static page** keeps the tags of its last build or revalidation. Turned on later, the page has no tag until then; turned off later, it still has the tag, and the script answers your site's `404`, which only the browser console shows. Set `revalidate` on the page, or redeploy after changing the option.
+- **Content Security Policy**: `script-src 'self'` allows the tag. With a nonce or `'strict-dynamic'` pass your nonce, `<AxgradeHead path="/page" nonce={nonce} />`, or the browser blocks the script. Your policy is never changed.
+
 ### A visible link to the agent files (recommended)
 
 `<head>` tags and `Link` headers reach only clients that read them: fetch tools that turn HTML into text drop the `<head>`, and AI assistants mostly open URLs they have already seen in the page. We recommend one plain link in your footer, the same for every visitor, to the files the manifest serves on your domain, for example `For AI agents: <a href="/llms.txt">llms.txt</a> · <a href="/agents.md">agents.md</a>`. Link only files that answer `200` on your domain, and keep the link visible to people too: hidden text, or links shown only to bots, is cloaking. The adapter never adds it; it is part of your page.
@@ -237,7 +243,7 @@ AxGrade never answers with an error page or a 503 of its own. To turn it off, se
 - App Router navigations and prefetches (`RSC: 1`) and Pages Router data requests (`x-nextjs-data: 1`) never get the `Link` alternate. If one asks for markdown with `Accept`, it gets the markdown like any other request.
 - The markdown answer replaces your continuation, so headers and cookies your middleware set on `NextResponse.next()` are not on it.
 - Discovery files cost a second request: the middleware cannot see your route's answer, so for `/llms.txt`, `/agents.md` and `/.well-known/*` it sends one `HEAD` to your site (timeout 1.5 s). On `next start` behind a reverse proxy, that request goes to the public host (see [Site host](#site-host)).
-- No WebMCP injection and no HTML body rewriting: those need a streaming HTML rewriter, which only the Cloudflare host has. The `<head>` links come from `AxgradeHead` in your pages.
+- No HTML body rewriting: that needs a streaming HTML rewriter, which only the Cloudflare host has. The `<head>` links and the WebMCP tag come from `AxgradeHead` in your pages.
 - Each instance keeps its own manifest and cache in memory.
 
 ## Deploy

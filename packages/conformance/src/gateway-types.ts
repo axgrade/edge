@@ -14,8 +14,13 @@ export interface EdgeManifest {
   classifiedAgentOptIn: string[];
   operatorDirectoryVersion: string;
   mcpUrl?: string | undefined;
+  webMcp?: WebMcp | undefined;
   files: DiscoveryFileEntry[];
   stepAside: StepAsideSignal;
+}
+
+export interface WebMcp {
+  scriptPath: string;
 }
 
 export interface DiscoveryFileEntry {

@@ -132,6 +132,10 @@ export class EdgeHandler {
         : passThrough(PassThroughReason.NotApproved);
     }
 
-    return alternateFor(negotiation, { homeLinks, head });
+    // Constraint: only a page of an approved path loads the WebMCP script; every other page stays byte for byte.
+    return alternateFor(negotiation, {
+      homeLinks,
+      head: [...head, ...this.deps.discovery.headScripts(manifest)],
+    });
   }
 }

@@ -66,6 +66,7 @@ export const AUTHORITY_PREFIX = '//';
 // RequestInit lacks the field.
 export const STREAMED_BODY = { duplex: 'half' } as const;
 
-// Constraint: AxgradeHead asks the core as for a person's html page; the core links paths only, so the host is a placeholder.
+// Constraint: AxgradeHead asks the core as for a person's html page; the core names paths only, so the host is a placeholder.
 export const HEAD_SITE = 'http://site.invalid/';
 export const HEAD_LINK_ELEMENT = 'link';
+export const HEAD_SCRIPT_ELEMENT = 'script';

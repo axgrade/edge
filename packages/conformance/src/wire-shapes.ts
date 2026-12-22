@@ -1,10 +1,12 @@
 import { WIRE_FIELD } from './contract.js';
 import { WIRE_ROOT } from './defaults.js';
 import { DiscoveryReport } from './enums/origin-report.enum.js';
+import { WebMcpScript } from './enums/web-mcp-script.enum.js';
 import {
   type DiscoveryFileEntry,
   type EdgeManifest,
   type StepAsideSignal,
+  type WebMcp,
 } from './gateway-types.js';
 import {
   flag,
@@ -99,6 +101,10 @@ const discoveryFile = objectOf<DiscoveryFileEntry>((field) => ({
   contentType: field(WIRE_FIELD.contentType, text),
 }));
 
+const webMcp = objectOf<WebMcp>((field) => ({
+  scriptPath: field(WebMcpScript.PathField, text),
+}));
+
 const edgeManifest = objectOf<EdgeManifest>((field) => ({
   contractVersion: field(WIRE_FIELD.contractVersion, text),
   installationId: field(WIRE_FIELD.installationId, text),
@@ -110,6 +116,7 @@ const edgeManifest = objectOf<EdgeManifest>((field) => ({
   classifiedAgentOptIn: field(WIRE_FIELD.classifiedAgentOptIn, listOf(text)),
   operatorDirectoryVersion: field(WIRE_FIELD.operatorDirectoryVersion, text),
   mcpUrl: field(WIRE_FIELD.mcpUrl, optional(text)),
+  webMcp: field(WebMcpScript.ManifestField, optional(webMcp)),
   files: field(WIRE_FIELD.files, listOf(discoveryFile)),
   stepAside: field(WIRE_FIELD.stepAside, stepAsideSignal),
 }));

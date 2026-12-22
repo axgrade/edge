@@ -1,4 +1,6 @@
-import { SITEMAP_PATH } from '../../src/contract.js';
+import { HEADER, SITEMAP_PATH } from '../../src/contract.js';
+import { sha256Hex } from '../../src/defaults.js';
+import { WebMcpScript } from '../../src/enums/web-mcp-script.enum.js';
 import {
   type DiscoveryFileEntry,
   type EdgeManifest,
@@ -20,8 +22,32 @@ export function discoveryFileAt(
   return manifest.files.find(
     (entry) =>
       entry.path === path &&
+      isListable(manifest, entry) &&
       (path === SITEMAP_PATH || !entry.contentType.startsWith(XML_MEDIA_TYPE)),
   );
+}
+
+function isListable(
+  { webMcp }: EdgeManifest,
+  { path }: DiscoveryFileEntry,
+): boolean {
+  // Constraint: the script is served only while webMcp names exactly its path.
+  return path !== WebMcpScript.Path.valueOf() || webMcp?.scriptPath === path;
+}
+
+export function scriptResponse(request: Request, served: Response): Response {
+  const etag = `"${sha256Hex(WebMcpScript.Body)}"`;
+  const isUnchanged = request.headers.get(HEADER.ifNoneMatch) === etag;
+
+  const response = new Response(isUnchanged ? null : served.body, {
+    status: isUnchanged ? 304 : 200,
+    headers: served.headers,
+  });
+
+  response.headers.set(HEADER.etag, etag);
+  response.headers.set(HEADER.cacheControl, WebMcpScript.CacheControl);
+
+  return response;
 }
 
 export function isServableBody(path: string, body: string): boolean {

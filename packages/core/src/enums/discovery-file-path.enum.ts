@@ -13,6 +13,8 @@ export enum DiscoveryFilePath {
   ApiCatalog = '/.well-known/api-catalog',
   Ard = '/.well-known/ard.json',
   McpServerCard = '/.well-known/mcp/server-card.json',
+  // Constraint: the one executable file; served and named in <script> only while the manifest carries webMcp.
+  WebMcpScript = '/.well-known/axgrade/webmcp.js',
   // Constraint: a prefix; every /.well-known/* path is a discovery path.
   WellKnownPrefix = '/.well-known/',
 }

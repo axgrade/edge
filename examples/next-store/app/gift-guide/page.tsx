@@ -1,3 +1,4 @@
+import { AxgradeHead } from '@axgrade/edge-next';
 import type { Metadata } from 'next';
 import { GiftGuide } from '../_components/gift-guide';
 import { giftPicks } from '../merchandising';
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
 export default function GiftGuidePage() {
   return (
     <section>
+      <AxgradeHead path={'/gift-guide'} />
       <h1>Gift guide</h1>
       <GiftGuide picks={giftPicks()} />
     </section>
