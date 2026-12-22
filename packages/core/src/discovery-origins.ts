@@ -58,6 +58,10 @@ export class DiscoveryOrigins {
     }
   }
 
+  owns(path: string): boolean {
+    return this.statuses.get(path) === OriginStatus.OriginOwned;
+  }
+
   private static knownOf({
     path,
     originStatus,

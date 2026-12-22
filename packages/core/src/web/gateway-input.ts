@@ -21,6 +21,9 @@ import {
 } from './parse-json.js';
 import { isSitemapXml } from './sitemap-xml.js';
 
+// Constraint: RFC 9111 §5.2.2.1 — max-age=<delta-seconds>.
+const MAX_AGE = /\bmax-age=(\d+)/i;
+
 export function isLoopbackHost(hostname: string): boolean {
   return (
     SECURE_URL.loopbackHosts.has(hostname) ||
@@ -162,6 +165,12 @@ export function retryAtOf(headers: Headers, now: number): number {
 
   // Constraint: a far-off Retry-After waits at most retryAfterMaxMs, so telemetry is never parked for days.
   return now + Math.min(delayMs, DEFAULTS.retryAfterMaxMs);
+}
+
+export function maxAgeOf(headers: Headers | undefined): number | undefined {
+  const maxAge = MAX_AGE.exec(headers?.get(HEADER.cacheControl) ?? '')?.[1];
+
+  return maxAge === undefined ? undefined : Number(maxAge);
 }
 
 export function isRetryable(status: number | undefined): boolean {

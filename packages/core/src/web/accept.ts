@@ -39,6 +39,13 @@ function qualityOf(ranges: readonly MediaRange[], mediaType: string): number {
   return match?.quality ?? 0;
 }
 
+export function namesMarkdown(accept: string): boolean {
+  // Constraint: only an explicit text/markdown range asks for it; */* or text/* does not.
+  return parseAccept(accept).some(
+    ({ range, quality }) => range === MEDIA_TYPE.markdown && quality > 0,
+  );
+}
+
 export function prefersMarkdown(accept: string): boolean {
   const ranges = parseAccept(accept);
   const markdown = qualityOf(ranges, MEDIA_TYPE.markdown);

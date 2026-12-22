@@ -21,7 +21,7 @@ export interface NodeEdgeDeps {
 
 export interface ToOrigin {
   kind: NodeDecisionKind.Origin;
-  alternateLink: string | undefined;
+  coreHeaders: Headers | undefined;
   head: string | undefined;
 }
 
@@ -47,7 +47,7 @@ interface RoutedVisit {
 
 const PLAIN_ORIGIN: ToOrigin = {
   kind: NodeDecisionKind.Origin,
-  alternateLink: undefined,
+  coreHeaders: undefined,
   head: undefined,
 };
 
@@ -153,7 +153,7 @@ export class NodeEdge {
     return forwarded.length > 0
       ? {
           kind: NodeDecisionKind.Origin,
-          alternateLink: response.headers.get(HEADER.link) ?? undefined,
+          coreHeaders: response.headers,
           head: heads[0],
         }
       : { kind: NodeDecisionKind.Respond, ...(await coreAnswerOf(response)) };

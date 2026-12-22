@@ -22,6 +22,8 @@ final class Negotiation {
 	 * @param Agent_Level           $level       Classification level.
 	 * @param string|null           $operator    Directory operatorKey, when the directory names the agent.
 	 * @param string|null           $agent       Directory agent name.
+	 * @param string                $vary        Vary of both answers: Accept, plus User-Agent while the manifest opts a class in.
+	 * @param string                $content_type Markdown type: text/markdown when Accept names it or on a .md twin, else text/plain.
 	 */
 	public function __construct(
 		public readonly string $html_path,
@@ -31,6 +33,8 @@ final class Negotiation {
 		public readonly Agent_Level $level,
 		public readonly ?string $operator,
 		public readonly ?string $agent,
+		public readonly string $vary,
+		public readonly string $content_type,
 	) {}
 
 	/**
@@ -60,7 +64,13 @@ final class Negotiation {
 			? Representation_Format::Markdown
 			: Representation_Format::Html;
 
-		return new self( $html_path, $path_hash, $format, $agent_class, $level, $operator, $agent );
+		$opts_in = array() !== array_diff( $manifest->classified_agent_opt_in, array( Agent_Class::AgentBrowser->value ) );
+
+		$vary = $opts_in ? Contract::VARY_AGENT_VALUE : Contract::VARY_VALUE;
+
+		$content_type = $is_twin || names_markdown( $request->accept ) ? Contract::MARKDOWN_CONTENT_TYPE : Contract::PLAIN_TEXT_CONTENT_TYPE;
+
+		return new self( $html_path, $path_hash, $format, $agent_class, $level, $operator, $agent, $vary, $content_type );
 	}
 
 	/**

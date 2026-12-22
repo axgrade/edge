@@ -3,7 +3,6 @@ import { ADDED_LINK } from '../contract-checks.js';
 import {
   alternateLink,
   EDGE_HEADER_VALUE,
-  GATEWAY_PATH,
   HEADER,
   ISO_MINUTE,
   MARKDOWN_CONTENT_TYPE,
@@ -19,22 +18,23 @@ import {
   WARM_UP_PATH,
 } from '../defaults.js';
 import { GatewayFault } from '../enums/gateway-fault.enum.js';
+import { untilVisitsSent, visitBatches } from '../visit-batches.js';
 import {
   htmlRequest,
   markdownRequest,
   telemetryVisits,
 } from '../visitor-requests.js';
-import { telemetryBatchOf, type TelemetryBatch } from '../wire-shapes.js';
+import { type TelemetryBatch } from '../wire-shapes.js';
 import { describeAgentClassification } from './agent-classification.js';
 import { type ConformanceSuite } from './suite.js';
 
+const FAILING_PATH = `${PAGE.telemetry}-failing`;
 const POLL = { timeout: SLOW_TEST_TIMEOUT_MS, interval: 250 };
 
 export function describeTelemetry(suite: ConformanceSuite): void {
   const { gateway, gatewayServer, adapter, checks } = suite;
 
-  const batches = (): TelemetryBatch[] =>
-    gatewayServer.callsTo(GATEWAY_PATH.telemetry).map(telemetryBatchOf);
+  const batches = (): TelemetryBatch[] => visitBatches(gatewayServer);
 
   const loadLongLivedManifest = async (): Promise<void> => {
     // Order: a manifest that outlives the test, loaded before the burst, so every visit counts.
@@ -48,7 +48,7 @@ export function describeTelemetry(suite: ConformanceSuite): void {
     await adapter.sendAll(telemetryVisits());
 
     // Order: hosts may flush after answering the visitor (waitUntil, fastcgi_finish_request).
-    await gatewayServer.untilCalls(GATEWAY_PATH.telemetry, 1);
+    await untilVisitsSent(gatewayServer, PAGE.telemetry);
   };
 
   describe('telemetry batch', () => {
@@ -101,9 +101,9 @@ export function describeTelemetry(suite: ConformanceSuite): void {
         gateway.fail(GatewayFault.TelemetryError);
 
         // Order: the burst triggers a flush that the collector answers 500.
-        const exchanges = await adapter.sendAll(telemetryVisits());
+        const exchanges = await adapter.sendAll(telemetryVisits(FAILING_PATH));
 
-        await gatewayServer.untilCalls(GATEWAY_PATH.telemetry, 1);
+        await untilVisitsSent(gatewayServer, FAILING_PATH);
 
         expect(exchanges.filter(({ response }) => !response.ok)).toEqual([]);
 

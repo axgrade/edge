@@ -81,12 +81,16 @@ describe('sitemap.xml', () => {
     expect(await (await visitSitemap(index)).text()).toBe(index);
   });
 
-  it("lets the origin's own sitemap win", async () => {
+  it("lets the origin's own sitemap win, downloading ours at most once while it is valid", async () => {
     const gateway = sitemapGateway(URLSET);
     const harness = createHarness(gateway);
 
     await expectOriginAnswer(await harness.serve(siteRequest(SITEMAP_PATH)));
-    expect(gateway.calledPaths()).not.toContain(SITEMAP_ROUTE);
+    await expectOriginAnswer(await harness.serve(siteRequest(SITEMAP_PATH)));
+
+    expect(
+      gateway.calledPaths().filter((path) => path === SITEMAP_ROUTE),
+    ).toHaveLength(1);
   });
 
   it('accepts application/xml only at /sitemap.xml', () => {

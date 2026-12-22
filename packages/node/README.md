@@ -56,6 +56,10 @@ app.get('/docs/:page', (req, res) => {
 
 The attributes are escaped. The middleware never rewrites your app's HTML itself.
 
+### A visible link to the agent files (recommended)
+
+`<head>` tags and `Link` headers reach only clients that read them: fetch tools that turn HTML into text drop the `<head>`, and AI assistants mostly open URLs they have already seen in the page. We recommend one plain link in your footer, the same for every visitor, to the files the manifest serves on your domain, for example `For AI agents: <a href="/llms.txt">llms.txt</a> · <a href="/agents.md">agents.md</a>`. Link only files that answer `200` on your domain, and keep the link visible to people too: hidden text, or links shown only to bots, is cloaking. The adapter never adds it; it is part of your page.
+
 ## How it works
 
 ### 1. Where it hooks
@@ -122,21 +126,21 @@ The edge key lives where you put it: in the process environment (`AXGRADE_EDGE_K
 
 ### 5. Caching
 
-Representations are cached in the process's memory by the core's `MemoryRepresentationCache`. It is an LRU bounded at 8 MiB of markdown per `axgrade()` call. Each process (each cluster worker, each container) has its own cache, and a restart empties it. The key is `tenant|host|path|generation|format`, so a new content generation or another installation never hits an old entry. The manifest and the discovery files (per generation) are also kept in memory, per process.
+Representations are cached in the process's memory by the core's `MemoryRepresentationCache`. It is an LRU bounded at 8 MiB of markdown per `axgrade()` call. Each process (each cluster worker, each container) has its own cache, and a restart empties it. The key is `tenant|host|path|generation|format`, so a new content generation or another installation never hits an old entry. The manifest and the discovery files (per generation, until their `max-age`) are also kept in memory, per process.
 
-The markdown answer carries `Cache-Control: private, max-age=300` and `Vary: Accept`, so a shared cache in front of Node (nginx `proxy_cache`, a CDN) does not store it and serve it to browsers. HTML responses keep your own cache headers. The host adds no `Vary` to them.
+The markdown answer carries `Cache-Control: private, max-age=300` and `Vary: Accept`, so a shared cache in front of Node (nginx `proxy_cache`, a CDN) does not store it and serve it to browsers. HTML responses keep your own cache headers; the HTML of an approved page gets `Vary: Accept` appended (`Accept, User-Agent` while the manifest opts a class in).
 
 ### 6. Failure behaviour
 
-| Situation                                                            | What visitors get                                                                                                                               |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| No edge key                                                          | your app, unchanged; the gateway is never called                                                                                                |
-| Gateway down, slower than its timeout, or answering anything but 200 | your app, unchanged                                                                                                                             |
-| First `GET`/`HEAD` after start                                       | waits for the manifest (at most 300 ms for a page, 1.5 s for a discovery file, `.md` twin or markdown request); on failure, your app, unchanged |
-| `401` from the gateway (key revoked)                                 | your app, unchanged, until a manifest refresh succeeds                                                                                          |
-| Invalid manifest, unknown contract major, wrong tenant or generation | your app, unchanged                                                                                                                             |
-| Discovery file missing, slow or failing at its public URL            | your app's own `404`                                                                                                                            |
-| An error thrown while building the request or inside the core        | your app, unchanged; a held discovery answer is replayed                                                                                        |
+| Situation                                                            | What visitors get                                                                                                                                                                          |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| No edge key                                                          | your app, unchanged; the gateway is never called                                                                                                                                           |
+| Gateway down, slower than its timeout, or answering anything but 200 | your app, unchanged                                                                                                                                                                        |
+| First `GET`/`HEAD` after start                                       | waits for the manifest (at most 300 ms for a page, 1.5 s for a discovery file, `.md` twin, markdown request or a user's assistant such as `ChatGPT-User`); on failure, your app, unchanged |
+| `401` from the gateway (key revoked)                                 | your app, unchanged, until a manifest refresh succeeds                                                                                                                                     |
+| Invalid manifest, unknown contract major, wrong tenant or generation | your app, unchanged                                                                                                                                                                        |
+| Discovery file missing, slow or failing at its public URL            | your app's own `404`                                                                                                                                                                       |
+| An error thrown while building the request or inside the core        | your app, unchanged; a held discovery answer is replayed                                                                                                                                   |
 
 The middleware never answers with an error page of its own.
 

@@ -1,4 +1,11 @@
-import { type EdgeManifest, HEADER, ROOT_PATH } from '../contract.js';
+import {
+  type EdgeManifest,
+  HEADER,
+  MARKDOWN_CONTENT_TYPE,
+  PLAIN_TEXT_CONTENT_TYPE,
+  ROOT_PATH,
+  VARY_VALUE,
+} from '../contract.js';
 import {
   ROOT_DISCOVERY_FILE_PATHS,
   WELL_KNOWN_DISCOVERY_PREFIX,
@@ -6,10 +13,13 @@ import {
 import { AgentClass } from '../enums/agent-class.enum.js';
 import { AgentLevel } from '../enums/agent-level.enum.js';
 import { RepresentationFormat } from '../enums/representation-format.enum.js';
-import { prefersMarkdown } from './accept.js';
-import type { AgentClassification } from './classify-agent.js';
+import { namesMarkdown, prefersMarkdown } from './accept.js';
+import { type AgentClassification, classifyAgent } from './classify-agent.js';
 import { headerText } from './headers.js';
 import { sha256Hex, isUnderPrefix, requestPathOf } from './request-path.js';
+
+// Constraint: with a class opted in, an approved path also answers by User-Agent.
+const VARY_AGENT_VALUE = `${VARY_VALUE}, User-Agent`;
 
 export interface Negotiation {
   htmlPath: string;
@@ -18,6 +28,9 @@ export interface Negotiation {
   classification: AgentClassification;
   // Constraint: only a path listed in pathHashes is known to have a representation; a prefix approves the negotiation only.
   isListed: boolean;
+  vary: string;
+  // Constraint: the markdown's type; text/markdown only when Accept names it or on a .md twin.
+  contentType: string;
 }
 
 export interface NegotiationInput {
@@ -57,7 +70,30 @@ export async function negotiate(
       ? RepresentationFormat.Markdown
       : RepresentationFormat.Html;
 
-  return { htmlPath, pathHash, format, classification, isListed };
+  return {
+    htmlPath,
+    pathHash,
+    format,
+    classification,
+    isListed,
+    vary: varyOf(manifest),
+    contentType: markdownTypeOf(isMarkdownTwin, accept),
+  };
+}
+
+function varyOf({ classifiedAgentOptIn }: EdgeManifest): string {
+  // Constraint: both answers of the path vary by User-Agent only while the manifest opts a class in.
+  return classifiedAgentOptIn.some(
+    (agentClass) => agentClass !== AgentClass.AgentBrowser.valueOf(),
+  )
+    ? VARY_AGENT_VALUE
+    : VARY_VALUE;
+}
+
+function markdownTypeOf(isMarkdownTwin: boolean, accept: string): string {
+  return isMarkdownTwin || namesMarkdown(accept)
+    ? MARKDOWN_CONTENT_TYPE
+    : PLAIN_TEXT_CONTENT_TYPE;
 }
 
 export function isAgentVisit({ format, classification }: Negotiation): boolean {
@@ -77,13 +113,16 @@ export function isHomeMarkdownRequest(request: Request): boolean {
 }
 
 export function isAgentOnlyRequest(request: Request): boolean {
-  // Constraint: a browser never asks for these, so waiting on them never delays a person.
+  // Constraint: a browser never sends these, so waiting on them never delays a person. A user's assistant counts by its
+  // User-Agent, since only the manifest tells whether its class is opted in; a search or training crawler does not.
   const url = new URL(request.url);
 
   return (
     requestPathOf(url).isMarkdownTwin ||
     ROOT_DISCOVERY_FILE_PATHS.some((path) => path === url.pathname) ||
     url.pathname.startsWith(WELL_KNOWN_DISCOVERY_PREFIX) ||
-    prefersMarkdown(headerText(request.headers, HEADER.accept))
+    prefersMarkdown(headerText(request.headers, HEADER.accept)) ||
+    classifyAgent(request.headers, undefined).agentClass ===
+      AgentClass.AssistantUser
   );
 }

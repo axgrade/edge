@@ -4,9 +4,12 @@ import {
   type ServerResponse,
 } from 'node:http';
 import { pipeline, Readable } from 'node:stream';
-import { HEADER, HTML_MEDIA_TYPE, VARY_ACCEPT } from '../contract.js';
+import { HEADER, HTML_MEDIA_TYPE } from '../contract.js';
 
 type HeadPart = string | OutgoingHttpHeaders | OutgoingHttpHeader[] | undefined;
+
+// Constraint: what the core adds to the html it negotiated: the Link alternate and Vary (Accept, or Accept, User-Agent).
+const NEGOTIATED_HEADERS = [HEADER.link, HEADER.vary];
 
 export interface CoreAnswer {
   response: Response;
@@ -23,7 +26,7 @@ export function isHtmlSuccess(status: number, contentType: unknown): boolean {
   );
 }
 
-export function linkWhenHtml(native: ServerResponse, link: string): void {
+export function linkWhenHtml(native: ServerResponse, core: Headers): void {
   const writeHead = native.writeHead.bind(native);
 
   // Constraint: writeHead is Node's only hook before headers leave (as in on-headers); it runs once per response.
@@ -42,13 +45,22 @@ export function linkWhenHtml(native: ServerResponse, link: string): void {
       setHeaders(native, lines ?? {});
 
       if (isHtmlSuccess(status, native.getHeader(HEADER.contentType))) {
-        native.appendHeader(HEADER.link, link);
-        native.appendHeader(HEADER.vary, VARY_ACCEPT);
+        appendNegotiated(native, core);
       }
 
       return native.writeHead(status, message);
     },
   });
+}
+
+function appendNegotiated(native: ServerResponse, core: Headers): void {
+  for (const name of NEGOTIATED_HEADERS) {
+    const header = core.get(name);
+
+    if (header !== null) {
+      native.appendHeader(name, header);
+    }
+  }
 }
 
 export async function coreAnswerOf(response: Response): Promise<CoreAnswer> {

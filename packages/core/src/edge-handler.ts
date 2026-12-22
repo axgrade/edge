@@ -1,5 +1,5 @@
 import type { AgentClassifier } from './agent-classifier.js';
-import { ANSWERED_METHODS, ROOT_PATH } from './contract.js';
+import { ANSWERED_METHODS, ROOT_PATH, VARY_VALUE } from './contract.js';
 import {
   alternateFor,
   type EdgeDecision,
@@ -123,7 +123,12 @@ export class EdgeHandler {
 
     if (negotiation === undefined) {
       return homeLinks.length > 0
-        ? { kind: DecisionKind.Alternate, links: homeLinks, head }
+        ? {
+            kind: DecisionKind.Alternate,
+            links: homeLinks,
+            head,
+            vary: VARY_VALUE,
+          }
         : passThrough(PassThroughReason.NotApproved);
     }
 

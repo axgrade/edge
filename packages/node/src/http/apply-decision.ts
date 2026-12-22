@@ -1,4 +1,5 @@
 import { type ServerResponse } from 'node:http';
+import { HEADER } from '../contract.js';
 import { NodeDecisionKind } from '../enums/node-decision-kind.enum.js';
 import { type NodeDecision } from '../node-edge.js';
 import { rememberHead } from './head-tags.js';
@@ -20,8 +21,9 @@ export function continuesToOrigin(
 
       return false;
     case NodeDecisionKind.Origin:
-      if (decision.alternateLink !== undefined) {
-        linkWhenHtml(native, decision.alternateLink);
+      // Constraint: the core adds Vary to every html it negotiates, and a Link alternate only to a listed page.
+      if (decision.coreHeaders?.has(HEADER.vary) === true) {
+        linkWhenHtml(native, decision.coreHeaders);
       }
 
       if (decision.head !== undefined) {

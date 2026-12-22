@@ -383,7 +383,7 @@ final class Plugin {
 	}
 
 	/**
-	 * Appends the markdown alternate of an approved page, the home's discovery links and Vary: Accept to an HTML 2xx.
+	 * Appends the markdown alternate of an approved page, the home's discovery links and the negotiated Vary to an HTML 2xx.
 	 *
 	 * @param Decision $alternate Approved path and links.
 	 */
@@ -400,7 +400,7 @@ final class Plugin {
 			}
 		}
 
-		add_alternate_link( Contract::VARY_VALUE, Contract::HEADER_VARY );
+		add_alternate_link( $alternate->vary, Contract::HEADER_VARY );
 
 		if ( array() !== $alternate->head ) {
 			print_head_links_on_wp_head( $alternate->head );

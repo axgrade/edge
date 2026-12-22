@@ -41,7 +41,12 @@ export class GatewayClient {
     }
 
     try {
-      const response = await this.config.fetch(this.requestFor(call, url));
+      // Constraint: the timeout goes to fetch itself; Node's Request holds its signal weakly, so once garbage-collected
+      // a timeout set on the Request never fires and the visitor waits on a silent gateway.
+      const response = await this.config.fetch(this.requestFor(call, url), {
+        signal: AbortSignal.timeout(call.timeoutMs),
+      });
+
       const { status, headers } = response;
 
       // Constraint: ADR-287 §5 — a 401 means the credential was revoked.
@@ -89,7 +94,7 @@ export class GatewayClient {
   }
 
   private requestFor(call: GatewayCall, url: URL): Request {
-    const { timeoutMs, body } = call;
+    const { body } = call;
 
     const sent = body === undefined ? HTTP_METHOD.get : HTTP_METHOD.post;
 
@@ -98,7 +103,6 @@ export class GatewayClient {
       headers: this.headersFor(call),
       body: body ?? null,
       redirect: GATEWAY_REDIRECT,
-      signal: AbortSignal.timeout(timeoutMs),
     });
   }
 

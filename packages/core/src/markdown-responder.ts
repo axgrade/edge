@@ -28,7 +28,8 @@ export class MarkdownResponder {
     request: Request,
     { manifest, negotiation, context }: MarkdownTarget,
   ): Promise<EdgeDecision> {
-    const { htmlPath, pathHash, classification } = negotiation;
+    const { htmlPath, pathHash, classification, vary, contentType } =
+      negotiation;
 
     const fallback: VisitRecord = {
       htmlPath,
@@ -59,6 +60,8 @@ export class MarkdownResponder {
       markdown,
       generation: manifest.generationId,
       htmlPath,
+      vary,
+      contentType,
     });
 
     return {

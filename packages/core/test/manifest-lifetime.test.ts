@@ -3,6 +3,7 @@ import { GATEWAY_URL, MANIFEST_PATH } from './support/fake-gateway.js';
 import {
   createHarness,
   expectOriginAnswer,
+  manifestFixture,
   MARKDOWN,
   markdownRequest,
   SECOND_MS,
@@ -12,6 +13,13 @@ import {
   UNKNOWN_MAJOR_MANIFEST,
   ORIGIN_HTML,
 } from './support/fixtures.js';
+
+const ASSISTANT_AGENT = 'ChatGPT-User/1.0';
+
+const visitBy = (userAgent: string): Request =>
+  siteRequest('/docs/a', {
+    headers: { accept: '*/*', 'user-agent': userAgent },
+  });
 
 describe('manifest lifetime', () => {
   it('reuses the manifest while it is younger than ttlSeconds', async () => {
@@ -93,7 +101,11 @@ describe('manifest lifetime', () => {
       vi.useRealTimers();
     });
 
-    function slowManifest() {
+    function slowManifest(classifiedAgentOptIn: string[] = []) {
+      const answering = servingGateway(
+        manifestFixture({ classifiedAgentOptIn }),
+      );
+
       const gateway = servingGateway();
       let open = (): void => undefined;
 
@@ -102,7 +114,7 @@ describe('manifest lifetime', () => {
           open = resolve;
         });
 
-        return servingGateway().fetch(`${GATEWAY_URL}${MANIFEST_PATH}`);
+        return answering.fetch(`${GATEWAY_URL}${MANIFEST_PATH}`);
       });
 
       return {
@@ -142,6 +154,68 @@ describe('manifest lifetime', () => {
       release();
 
       expect(await (await serving).text()).toBe(MARKDOWN);
+    });
+
+    it.each([ASSISTANT_AGENT, 'Claude-User/1.0', 'Perplexity-User/1.0'])(
+      "waits up to discoveryTimeoutMs for a user's assistant, %s, and serves it markdown when its class is opted in",
+      async (userAgent) => {
+        vi.useFakeTimers({ toFake: ['setTimeout'] });
+
+        const { gateway, release } = slowManifest(['assistant_user']);
+        const harness = createHarness(gateway);
+        const serving = harness.serve(visitBy(userAgent));
+
+        await vi.advanceTimersByTimeAsync(1400);
+        release();
+
+        expect(await (await serving).text()).toBe(MARKDOWN);
+      },
+    );
+
+    it("serves the origin's html to an assistant once the manifest says its class is not opted in", async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+
+      const { gateway, release } = slowManifest();
+      const harness = createHarness(gateway);
+      const serving = harness.serve(visitBy(ASSISTANT_AGENT));
+
+      await vi.advanceTimersByTimeAsync(800);
+      release();
+
+      expect(await (await serving).text()).toBe(ORIGIN_HTML);
+    });
+
+    it("gives an assistant the origin's html at discoveryTimeoutMs when the manifest never comes", async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+
+      const { gateway } = slowManifest(['assistant_user']);
+      const harness = createHarness(gateway);
+      const serving = harness.serve(visitBy(ASSISTANT_AGENT));
+
+      await vi.advanceTimersByTimeAsync(1499);
+      expect(harness.origin.requests).toHaveLength(0);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(await (await serving).text()).toBe(ORIGIN_HTML);
+    });
+
+    it.each([
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/143.0 Safari/537.36',
+      'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+      'OAI-SearchBot/1.0',
+      'Claude-SearchBot/1.0',
+      'GPTBot/1.2',
+    ])('never waits past manifestWaitMs for %s', async (userAgent) => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+
+      const { gateway } = slowManifest(['assistant_user']);
+      const harness = createHarness(gateway);
+      const serving = harness.serve(visitBy(userAgent));
+
+      await vi.advanceTimersByTimeAsync(300);
+
+      expect(harness.origin.requests).toHaveLength(1);
+      expect(await (await serving).text()).toBe(ORIGIN_HTML);
     });
 
     it('clears the wait timer once the manifest arrives first', async () => {

@@ -93,7 +93,7 @@ The calls, their timeouts and the telemetry batch are the core's; they are liste
 
 - **Representations:** in the memory of the middleware instance (`MemoryRepresentationCache`, an LRU bounded at 8 MiB). The key is `tenant|host|path|generation|format`. The cache is not shared between instances or regions and is lost when an instance stops. A new generation or another tenant never hits an old entry.
 - **Manifest:** in the same instance's memory, for `ttlSeconds`, then stale for up to `staleWindowSeconds` while one refresh runs.
-- **Vercel's cache:** the middleware runs before it on every matched request. The markdown answer carries `Cache-Control: private, max-age=300` and `Vary: Accept`, so a shared cache does not store it and HTML visitors never get it. The package changes no cache header of your pages.
+- **Vercel's cache:** the middleware runs before it on every matched request. The markdown answer carries `Cache-Control: private, max-age=300` and `Vary: Accept` (`Accept, User-Agent` while the manifest opts a class in), so a shared cache does not store it and HTML visitors never get it. The package changes no cache header of your pages.
 
 ### 6. Failure behaviour
 
@@ -118,6 +118,7 @@ The calls, their timeouts and the telemetry batch are the core's; they are liste
 - **Unverified on the platform.** The conformance suite models Vercel's continuation from the `vercel dev` source; checking it on a real deployment is tracked in AXG-599.
 - **No WebMCP injection**: that is Cloudflare-only (ADR-134).
 - **No `<head>` links**: the middleware never rewrites your HTML, so it announces the markdown twin by `Link` header only. On Next.js add `AxgradeHead` from `@axgrade/edge-next` to your pages; on another framework print the `<link>` tags in your template (see `docs/architecture.md`).
+- **A visible link to the agent files (recommended)**: `<head>` tags and `Link` headers reach only clients that read them: fetch tools that turn HTML into text drop the `<head>`, and AI assistants mostly open URLs they have already seen in the page. We recommend one plain link in your footer, the same for every visitor, to the files the manifest serves on your domain, for example `For AI agents: <a href="/llms.txt">llms.txt</a> · <a href="/agents.md">agents.md</a>`. Link only files that answer `200` on your domain, and keep the link visible to people too: hidden text, or links shown only to bots, is cloaking. The adapter never adds it; it is part of your page.
 
 ## Deploy
 

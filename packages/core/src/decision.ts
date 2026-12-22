@@ -23,6 +23,7 @@ export interface Alternate {
   kind: DecisionKind.Alternate;
   links: readonly string[];
   head: readonly HeadLink[];
+  vary: string;
   visit?: VisitRecord | undefined;
 }
 
@@ -49,7 +50,7 @@ export function alternateFor(
   negotiation: Negotiation,
   { homeLinks, head }: PageAnnouncements,
 ): Alternate {
-  const { htmlPath, classification, isListed } = negotiation;
+  const { htmlPath, classification, isListed, vary } = negotiation;
 
   // Constraint: a person reading html is not an agent visit; a declared agent is.
   const visit = isAgentVisit(negotiation)
@@ -68,7 +69,7 @@ export function alternateFor(
   // Order: the home lists its markdown twin among its links, so the Set keeps one copy.
   const links = [...new Set([...alternate, ...homeLinks])];
 
-  return { kind: DecisionKind.Alternate, links, head, visit };
+  return { kind: DecisionKind.Alternate, links, head, vary, visit };
 }
 
 export async function responseFor(
@@ -81,7 +82,7 @@ export async function responseFor(
     case DecisionKind.Respond:
       return decision.response;
     case DecisionKind.Alternate:
-      return withHead(withLinks(await context.next(request), decision.links), {
+      return withHead(withLinks(await context.next(request), decision), {
         head: decision.head,
         injectHead: context.injectHead,
       });

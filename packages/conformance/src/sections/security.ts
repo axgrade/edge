@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ADDED_LINK } from '../contract-checks.js';
-import { GATEWAY_PATH, SITE_PROBE_PREFIX } from '../contract.js';
+import { SITE_PROBE_PREFIX } from '../contract.js';
 import {
   GENERATION,
   INSTALLATION,
@@ -14,6 +14,7 @@ import {
 } from '../defaults.js';
 import { GatewayFault } from '../enums/gateway-fault.enum.js';
 import { waitForManifestExpiry } from '../manifest-expiry.js';
+import { untilVisitsSent } from '../visit-batches.js';
 import {
   htmlRequest,
   markdownAndTwin,
@@ -22,6 +23,8 @@ import {
   telemetryVisits,
 } from '../visitor-requests.js';
 import { type ConformanceSuite } from './suite.js';
+
+const PRIVATE_PATH = `${PAGE.telemetry}-private`;
 
 export function describeSecurity({
   gateway,
@@ -87,10 +90,10 @@ export function describeSecurity({
 
         await adapter.prepareManifest();
         await checks.servesMarkdownAt(WARM_UP_PATH);
-        await adapter.sendAll(telemetryVisits());
+        await adapter.sendAll(telemetryVisits(PRIVATE_PATH));
 
         // Order: hosts may flush after answering the visitor (waitUntil, fastcgi_finish_request).
-        await gatewayServer.untilCalls(GATEWAY_PATH.telemetry, 1);
+        await untilVisitsSent(gatewayServer, PRIVATE_PATH);
 
         checks.gatewayCallsAreClean();
       },

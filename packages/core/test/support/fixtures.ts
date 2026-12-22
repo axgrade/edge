@@ -13,6 +13,8 @@ import { FakeGateway, GATEWAY_URL } from './fake-gateway.js';
 
 export interface MutableClock extends Clock {
   advance: (ms: number) => void;
+  // Order: wakes every pending sleep, as if its delay had passed; settle() calls it.
+  wake: () => void;
 }
 
 export interface Origin {
@@ -85,11 +87,21 @@ export function createClock(
   start = Date.UTC(2026, 11, 14, 12, 0, 0),
 ): MutableClock {
   let now = start;
+  const sleeping: (() => void)[] = [];
 
   return {
     now: () => now,
+    sleep: () =>
+      new Promise((resolve) => {
+        sleeping.push(resolve);
+      }),
     advance: (ms) => {
       now += ms;
+    },
+    wake: () => {
+      for (const resolve of sleeping.splice(0)) {
+        resolve();
+      }
     },
   };
 }
@@ -167,6 +179,7 @@ export function startRequest(init: RequestInit = {}): Request {
 }
 
 export async function settle(harness: Harness): Promise<void> {
+  harness.clock.wake();
   await Promise.all(harness.pending.splice(0));
 }
 

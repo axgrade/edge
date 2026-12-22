@@ -25,6 +25,8 @@ export const DEFAULTS = {
   // Constraint: AXG-590 — bounded telemetry, sent in batches, dropped under pressure.
   maxVisitAggregates: 1000,
   flushIntervalMs: 60_000,
+  // Constraint: a burst of visits is sent this long after its first one, within every host's waitUntil limit.
+  flushDelayMs: 5000,
   flushThreshold: 500,
   retryAfterMaxMs: 60 * 60 * 1000,
 };

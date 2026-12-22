@@ -59,7 +59,10 @@ export class VercelPlatform {
       }
     });
 
-    return new Response(origin.body, {
+    // Workaround: undici cancels an unlocked body when its Response is garbage-collected; piping locks it.
+    const body = origin.body?.pipeThrough(new TransformStream()) ?? null;
+
+    return new Response(body, {
       status: origin.status,
       statusText: origin.statusText,
       headers,

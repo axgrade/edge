@@ -25,6 +25,7 @@ final class Decision {
 	 * @param Manifest|null       $manifest   Manifest with the MCP URL, for Mcp.
 	 * @param bool                $is_home    Whether the file answers the home asked for markdown.
 	 * @param array               $head       <link> tags for the page's <head>, for Alternate.
+	 * @param string              $vary       Vary of the html, for Alternate.
 	 */
 	private function __construct(
 		public readonly Decision_Kind $kind,
@@ -37,6 +38,7 @@ final class Decision {
 		public readonly ?Manifest $manifest = null,
 		public readonly bool $is_home = false,
 		public readonly array $head = array(),
+		public readonly string $vary = Contract::VARY_VALUE,
 	) {}
 
 	/**
@@ -65,9 +67,10 @@ final class Decision {
 	 * @param Visit|null $visit     Agent visit to count, if any.
 	 * @param string[]   $links     The home's Link values to the discovery files the manifest serves.
 	 * @param array      $head      <link> tags announcing the agent version in the page's <head>.
+	 * @param string     $vary      Vary of the html: Accept, plus User-Agent while the manifest opts a class in.
 	 */
-	public static function alternate( string $html_path, ?Visit $visit = null, array $links = array(), array $head = array() ): self {
-		return new self( Decision_Kind::Alternate, $visit, null, $html_path, links: $links, head: $head );
+	public static function alternate( string $html_path, ?Visit $visit = null, array $links = array(), array $head = array(), string $vary = Contract::VARY_VALUE ): self {
+		return new self( Decision_Kind::Alternate, $visit, null, $html_path, links: $links, head: $head, vary: $vary );
 	}
 
 	/**

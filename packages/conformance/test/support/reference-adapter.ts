@@ -31,8 +31,10 @@ import {
   isAgentOnly,
   isApproved,
   isListed,
+  isOptedIn,
   markdownResponse,
   prefersMarkdown,
+  varyOf,
   withAlternateLink,
 } from './reference-http.js';
 import { isQuotaExhausted, parseManifest } from './reference-manifest.js';
@@ -146,7 +148,11 @@ export class ReferenceAdapter implements EdgeAdapter {
       return homeLinks.length > 0 ? withHomeLinks(origin, homeLinks) : origin;
     }
 
-    if (isTwin || prefersMarkdown(request.headers)) {
+    if (
+      isTwin ||
+      prefersMarkdown(request.headers) ||
+      isOptedIn(manifest, request.headers)
+    ) {
       return this.markdownPage(request, manifest);
     }
 
@@ -154,7 +160,7 @@ export class ReferenceAdapter implements EdgeAdapter {
 
     return this.cached === undefined || !isListed(manifest, path)
       ? origin
-      : withAlternateLink(origin, path);
+      : withAlternateLink(origin, { path, vary: varyOf(manifest) });
   }
 
   private async markdownPage(
@@ -182,6 +188,7 @@ export class ReferenceAdapter implements EdgeAdapter {
       : markdownResponse(request, {
           markdown,
           generationId: manifest.generationId,
+          vary: varyOf(manifest),
         });
   }
 

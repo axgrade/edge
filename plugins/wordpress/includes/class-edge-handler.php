@@ -112,7 +112,8 @@ final class Edge_Handler {
 			$is_listed ? $negotiation->html_path : '',
 			$visit,
 			$is_home ? self::home_links( $manifest, $is_listed ) : array(),
-			head_links_of( $manifest, $twin )
+			head_links_of( $manifest, $twin ),
+			$negotiation->vary
 		);
 	}
 

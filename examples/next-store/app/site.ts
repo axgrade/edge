@@ -26,6 +26,8 @@ export interface Site {
   address: PostalAddress;
   // A store with its own brand is a real store; the default one says it is fictional.
   isFictional: boolean;
+  // The agent files exist only while the edge serves them: without an edge key the middleware passes every request through.
+  hasAgentFiles: boolean;
 }
 
 const url = (env('NEXT_PUBLIC_SITE_URL') ?? DEFAULT_URL).replace(/\/+$/, '');
@@ -50,6 +52,7 @@ export const site: Site = {
     country: env('STORE_COUNTRY') ?? 'US',
   },
   isFictional: env('STORE_NAME') === undefined,
+  hasAgentFiles: env('AXGRADE_EDGE_KEY') !== undefined,
 };
 
 export function pageTitle(title: string): string {
