@@ -2,6 +2,10 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { site } from './site';
 
+// Constraint: a prerendered page reads the AxGrade manifest when it is built, so an option changed later (WebMCP) reaches it
+// only when the page is rendered again: once an hour, without a deploy.
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: site.name,
