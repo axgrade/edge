@@ -34,7 +34,7 @@ export function createVercelMiddleware(
       ...EDGE_BUILD,
     }),
     origin,
-    fetchOrigin: (request) => fetch(request),
+    fetchOrigin: (request, init) => fetch(request, init),
   });
 
   return (request, context) => middleware.handle(request, context);

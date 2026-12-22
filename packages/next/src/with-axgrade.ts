@@ -17,7 +17,7 @@ export function withAxgrade(
     edge: createEdgeHandler(config),
     middleware,
     hosts: hostsOf(options),
-    fetchOrigin: (request) => fetch(request),
+    fetchOrigin: (request, init) => fetch(request, init),
   });
 
   return (request, event) => host.handle(request, event);

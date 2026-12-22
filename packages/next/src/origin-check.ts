@@ -8,7 +8,10 @@ import {
   WELL_KNOWN_PREFIX,
 } from './contract.js';
 
-export type FetchOrigin = (request: Request) => Promise<Response>;
+export type FetchOrigin = (
+  request: Request,
+  init: RequestInit,
+) => Promise<Response>;
 
 export function isDiscoveryPath(url: string): boolean {
   const { pathname } = new URL(url);
@@ -34,8 +37,9 @@ export async function checkOrigin(
         method: ORIGIN_CHECK_METHOD,
         headers: { [ORIGIN_CHECK_HEADER]: ORIGIN_CHECK_VALUE },
         redirect: ORIGIN_CHECK_REDIRECT,
-        signal: AbortSignal.timeout(ORIGIN_CHECK_TIMEOUT_MS),
       }),
+      // Constraint: on fetch, not on the Request, which holds its signal weakly in Node: garbage-collected, the timeout never fires.
+      { signal: AbortSignal.timeout(ORIGIN_CHECK_TIMEOUT_MS) },
     );
 
     // Constraint: only the status reaches the core; the marker tells the host to let Next serve the route.

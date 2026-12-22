@@ -33,6 +33,7 @@ describe('discovery files without route handlers', () => {
 
       expect(fetchOrigin).toHaveBeenCalledWith(
         expect.objectContaining({ method: 'HEAD' }),
+        expect.objectContaining({}),
       );
     },
   );
@@ -48,6 +49,7 @@ describe('discovery files without route handlers', () => {
 
     expect(fetchOrigin).toHaveBeenCalledWith(
       expect.objectContaining({ method: 'HEAD' }),
+      expect.objectContaining({}),
     );
   });
 
