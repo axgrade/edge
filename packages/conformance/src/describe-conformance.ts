@@ -14,6 +14,7 @@ import { describePassThrough } from './sections/pass-through.js';
 import { describeSecurity } from './sections/security.js';
 import { describeTelemetrySplit } from './sections/telemetry-split.js';
 import { describeTelemetry } from './sections/telemetry.js';
+import { describeWebMcp } from './sections/web-mcp.js';
 
 export interface ConformanceOptions {
   profile?: ConformanceProfile;
@@ -109,6 +110,7 @@ export function defineConformance(run: ConformanceRun): void {
       describeGatewayFailures,
       describeDiscoveryFiles,
       describeDiscoveryReport,
+      describeWebMcp,
       describeTelemetry,
       describeTelemetrySplit,
       describeSecurity,

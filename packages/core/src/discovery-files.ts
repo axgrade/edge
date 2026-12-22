@@ -4,8 +4,11 @@ import { GatewayAccess } from './enums/gateway-access.enum.js';
 import { type GatewayClient } from './gateway-client.js';
 import { type EdgeConfig } from './options.js';
 import { compositeKey } from './web/cache-key.js';
-import { discoveryBodyOf, maxAgeOf } from './web/gateway-input.js';
+import { maxAgeOf } from './web/gateway-input.js';
+import { sha256Hex } from './web/request-path.js';
 import { type DiscoveryFile } from './web/responses.js';
+import { discoveryBodyOf } from './web/sitemap-xml.js';
+import { isWebMcpScript } from './web/web-mcp.js';
 
 export interface DiscoveryFilesDeps {
   config: EdgeConfig;
@@ -95,8 +98,13 @@ export class DiscoveryFiles {
       return this.keepCached(entry.url);
     }
 
+    // Constraint: only the script is loaded by browsers page after page, so only it is revalidated, by its own bytes.
+    const etag = isWebMcpScript(entry.path)
+      ? `"${await sha256Hex(body)}"`
+      : undefined;
+
     const cached = {
-      file: { body, contentType: entry.contentType },
+      file: { body, contentType: entry.contentType, etag },
       // Constraint: the gateway's max-age, else the manifest's ttlSeconds, bounds how long a file is served unchecked.
       expiresAt:
         config.clock.now() + (maxAgeOf(reply?.headers) ?? ttlSeconds) * 1000,

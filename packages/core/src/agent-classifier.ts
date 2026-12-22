@@ -14,7 +14,7 @@ import type { OperatorDirectory } from './web/operator-directory.js';
 import {
   rangedAgentOf,
   signerOf,
-  verifiedAgentOf,
+  agentOfSigner,
 } from './web/verified-agent.js';
 import {
   type WebBotSignature,
@@ -116,7 +116,7 @@ export class AgentClassifier {
     });
 
     return isAuthentic
-      ? verifiedAgentOf(signer.operator, userAgentOf(request.headers))
+      ? agentOfSigner(signer.operator, userAgentOf(request.headers))
       : undefined;
   }
 

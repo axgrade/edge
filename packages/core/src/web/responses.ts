@@ -13,6 +13,7 @@ import {
   VARY_VALUE,
 } from '../contract.js';
 import { HOME_LINKED_FILES } from '../discovery-paths.js';
+import { WebMcpScript } from '../enums/web-mcp-script.enum.js';
 import { headerText } from './headers.js';
 import { markdownTwinOf } from './request-path.js';
 
@@ -25,17 +26,20 @@ export interface MarkdownResponseInput {
   contentType: string;
 }
 
+function isUnchanged(request: Request, etag: string): boolean {
+  // Constraint: RFC 9110 §13.1.2 — If-None-Match uses weak comparison; `*` matches any current representation.
+  return headerText(request.headers, HEADER.ifNoneMatch)
+    .split(ETAG.separator)
+    .map((tag) => tag.trim().replace(ETAG.weak, NO_TEXT))
+    .some((tag) => tag === ETAG.any || tag === etag);
+}
+
 export function markdownResponse(input: MarkdownResponseInput): Response {
   const { request, markdown, generation, htmlPath, vary, contentType } = input;
 
   const canonical = new URL(htmlPath, request.url).toString();
   const etag = `"${generation}"`;
-
-  // Constraint: RFC 9110 §13.1.2 — If-None-Match uses weak comparison; `*` matches any current representation.
-  const unchanged = headerText(request.headers, HEADER.ifNoneMatch)
-    .split(ETAG.separator)
-    .map((tag) => tag.trim().replace(ETAG.weak, NO_TEXT))
-    .some((tag) => tag === ETAG.any || tag === etag);
+  const unchanged = isUnchanged(request, etag);
 
   // Constraint: ADR-133 — exact headers of a markdown representation.
   return new Response(
@@ -63,6 +67,8 @@ export function bodyBytesOf(request: Request, body: string): number {
 export interface DiscoveryFile {
   body: string;
   contentType: string;
+  // Constraint: set only for the WebMCP script, the one file a browser loads with every page.
+  etag?: string | undefined;
 }
 
 export interface ServedFile extends DiscoveryFile {
@@ -71,11 +77,14 @@ export interface ServedFile extends DiscoveryFile {
 
 export function discoveryResponse(
   request: Request,
-  { body, contentType, isHomeMarkdown }: ServedFile,
+  { body, contentType, etag, isHomeMarkdown }: ServedFile,
 ): Response {
+  const unchanged = etag !== undefined && isUnchanged(request, etag);
+
   const response = new Response(
-    request.method === HTTP_METHOD.head ? null : body,
+    unchanged || request.method === HTTP_METHOD.head ? null : body,
     {
+      status: unchanged ? 304 : 200,
       headers: {
         [HEADER.contentType]: contentType,
         [HEADER.contentTypeOptions]: NOSNIFF,
@@ -83,6 +92,11 @@ export function discoveryResponse(
       },
     },
   );
+
+  if (etag !== undefined) {
+    response.headers.set(HEADER.etag, etag);
+    response.headers.set(HEADER.cacheControl, WebMcpScript.CacheControl);
+  }
 
   // Constraint: the home answers html or markdown by Accept; like any markdown it stays out of shared caches
   // and varies on Accept, so a cache in front never hands it to a browser.

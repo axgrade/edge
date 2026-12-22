@@ -19,6 +19,7 @@ import { HeadDocument, HeadTag } from './enums/head-document.enum.js';
 import { HomeFile } from './enums/home-file.enum.js';
 import { HttpMethod } from './enums/http-method.enum.js';
 import { McpExchange } from './enums/mcp-exchange.enum.js';
+import { WebMcpScript } from './enums/web-mcp-script.enum.js';
 import { type ReceivedRequest } from './fixture-server.js';
 import { originDocument } from './fixture-text.js';
 
@@ -39,6 +40,7 @@ const STATUS_BY_PATH = new Map<string, number>([
     HomeFile.Path,
     SITEMAP_PATH,
     OFF_SITEMAP_XML_PATH,
+    WebMcpScript.Path,
   ].map((path): [string, number] => [path, 404]),
 ]);
 
@@ -48,13 +50,16 @@ const EXTRA_HEADERS_BY_PATH = new Map<string, Record<string, string>>([
   [HeadDocument.NoTransform, { [HEADER.cacheControl]: HeadTag.NoTransform }],
 ]);
 
+const ORIGIN_TAGS_BY_PATH = new Map<string, string>([
+  [HeadDocument.Tagged, HeadTag.OriginTags],
+  [HeadDocument.ScriptTagged, WebMcpScript.Tag],
+  [HeadDocument.TwoHeads, HeadTag.SecondHead],
+]);
+
 const DOCUMENTS = new Map<string, string>(
   Object.values(HeadDocument).map((path) => [
     path,
-    originDocument(
-      path,
-      path === HeadDocument.Tagged ? HeadTag.OriginTags : undefined,
-    ),
+    originDocument(path, ORIGIN_TAGS_BY_PATH.get(path)),
   ]),
 );
 

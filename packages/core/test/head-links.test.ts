@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HeadLinkRelation } from '../src/enums/head-link-relation.enum.js';
-import { headHtmlOf, type HeadLink } from '../src/index.js';
+import { headHtmlOf, type HeadLink, type HeadTag } from '../src/index.js';
 import { sha256Hex } from '../src/web/request-path.js';
 import {
   createHarness,
@@ -13,7 +13,7 @@ import {
 
 interface HeadCapture {
   serve: (request: Request) => Promise<Response>;
-  injected: (readonly HeadLink[])[];
+  injected: (readonly HeadTag[])[];
 }
 
 interface OriginPage {
@@ -59,7 +59,7 @@ async function headHarness(
   });
 
   const harness = createHarness(servingGateway(manifest));
-  const injected: (readonly HeadLink[])[] = [];
+  const injected: (readonly HeadTag[])[] = [];
 
   const headers = new Headers({
     'content-type': page.contentType ?? HTML_TYPE,

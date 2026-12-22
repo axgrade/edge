@@ -107,8 +107,9 @@ final class Contract {
 		'CONTENT_TYPE'              => 'Content-Type',
 		'HTTP_MCP_PROTOCOL_VERSION' => 'Mcp-Protocol-Version',
 		'HTTP_MCP_SESSION_ID'       => 'Mcp-Session-Id',
+		'HTTP_USER_AGENT'           => 'User-Agent',
 	);
-	const MCP_RESPONSE_HEADERS = array( 'cache-control', 'content-type', 'mcp-protocol-version', 'mcp-session-id', 'www-authenticate' );
+	const MCP_RESPONSE_HEADERS = array( 'allow', 'cache-control', 'content-type', 'mcp-protocol-version', 'mcp-session-id', 'www-authenticate' );
 
 	// Constraint: RFC 8288 — the home links each of these files the manifest serves; /index.md as the markdown alternate.
 	// Constraint: a page whose markdown twin is announced names these files in its <head> (llms.txt v2 describedby; proposed MCP `mcp`).
@@ -136,14 +137,20 @@ final class Contract {
 
 	// Constraint: User-Agent tokens published by each operator, matched case-insensitively.
 	const DECLARED_AGENT_TOKENS = array(
-		'gptbot'           => Agent_Class::TrainingCrawler,
-		'claudebot'        => Agent_Class::TrainingCrawler,
-		'ccbot'            => Agent_Class::TrainingCrawler,
-		'oai-searchbot'    => Agent_Class::SearchCrawler,
-		'claude-searchbot' => Agent_Class::SearchCrawler,
-		'perplexitybot'    => Agent_Class::SearchCrawler,
-		'chatgpt-user'     => Agent_Class::AssistantUser,
-		'claude-user'      => Agent_Class::AssistantUser,
-		'perplexity-user'  => Agent_Class::AssistantUser,
+		'gptbot'                => Agent_Class::TrainingCrawler,
+		'claudebot'             => Agent_Class::TrainingCrawler,
+		'ccbot'                 => Agent_Class::TrainingCrawler,
+		'oai-searchbot'         => Agent_Class::SearchCrawler,
+		'claude-searchbot'      => Agent_Class::SearchCrawler,
+		'perplexitybot'         => Agent_Class::SearchCrawler,
+		'chatgpt-user'          => Agent_Class::AssistantUser,
+		'claude-user'           => Agent_Class::AssistantUser,
+		'perplexity-user'       => Agent_Class::AssistantUser,
+		'google-agent'          => Agent_Class::AssistantUser,
+		'google-gemininotebook' => Agent_Class::AssistantUser,
+		'google-notebooklm'     => Agent_Class::AssistantUser,
+		'meta-externalfetcher'  => Agent_Class::AssistantUser,
+		'meta-webindexer'       => Agent_Class::SearchCrawler,
+		'meta-externalagent'    => Agent_Class::TrainingCrawler,
 	);
 }

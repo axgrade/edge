@@ -15,6 +15,13 @@ export interface HeadLink {
   href: string;
 }
 
+// Constraint: always external and same-origin, never inline, so `script-src 'self'` allows it.
+export interface HeadScript {
+  src: string;
+}
+
+export type HeadTag = HeadLink | HeadScript;
+
 export interface AnnouncedPage {
   htmlPath: string;
   isListed: boolean;
@@ -22,11 +29,11 @@ export interface AnnouncedPage {
 
 export type InjectHead = (
   response: Response,
-  head: readonly HeadLink[],
+  head: readonly HeadTag[],
 ) => Response;
 
 export interface HeadInjection {
-  head: readonly HeadLink[];
+  head: readonly HeadTag[];
   injectHead: InjectHead | undefined;
 }
 
@@ -75,13 +82,18 @@ export function withHead(
     : response;
 }
 
-export function headHtmlOf(head: readonly HeadLink[]): string {
-  return head
-    .map(
-      ({ rel, type, href }) =>
-        `<link rel="${rel}" type="${escapeAttribute(type)}" href="${escapeAttribute(href)}">`,
-    )
-    .join(NO_TEXT);
+export function headHtmlOf(head: readonly HeadTag[]): string {
+  return head.map(tagHtmlOf).join(NO_TEXT);
+}
+
+export function isHeadScript(tag: HeadTag): tag is HeadScript {
+  return 'src' in tag;
+}
+
+function tagHtmlOf(tag: HeadTag): string {
+  return isHeadScript(tag)
+    ? `<script src="${escapeAttribute(tag.src)}" defer></script>`
+    : `<link rel="${tag.rel}" type="${escapeAttribute(tag.type)}" href="${escapeAttribute(tag.href)}">`;
 }
 
 function escapeAttribute(text: string): string {

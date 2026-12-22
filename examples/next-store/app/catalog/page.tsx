@@ -1,3 +1,4 @@
+import { AxgradeHead } from '@axgrade/edge-next';
 import type { Metadata } from 'next';
 import { LoadMore } from '../_components/load-more';
 import { ProductItem } from '../_components/product-item';
@@ -20,6 +21,7 @@ export default async function Catalog({ searchParams }: CatalogProps) {
 
   return (
     <section>
+      <AxgradeHead path={'/catalog'} />
       <h1>Catalog</h1>
       <ul>
         {page.products.map((product) => (

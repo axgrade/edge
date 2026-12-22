@@ -1,3 +1,4 @@
+import { AxgradeHead } from '@axgrade/edge-next';
 import type { Metadata } from 'next';
 import { collections } from '../merchandising';
 import { pageTitle } from '../site';
@@ -14,6 +15,7 @@ export const metadata: Metadata = {
 export default function Collections() {
   return (
     <section>
+      <AxgradeHead path={'/collections'} />
       <h1>Collections</h1>
       <ul>
         {collections.map((collection) => (

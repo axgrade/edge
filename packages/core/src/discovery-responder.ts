@@ -10,6 +10,7 @@ import type { DiscoveryOrigins } from './discovery-origins.js';
 import { AgentVisitRepresentation } from './enums/agent-visit-representation.enum.js';
 import { DecisionKind } from './enums/decision-kind.enum.js';
 import type { EdgeContext } from './ports.js';
+import { type HeadScript } from './web/head-links.js';
 import { isHomeMarkdownRequest } from './web/negotiate.js';
 import {
   bodyBytesOf,
@@ -18,6 +19,7 @@ import {
   replacing,
 } from './web/responses.js';
 import { type VisitRecord } from './web/visit-event.js';
+import { isWebMcpScript } from './web/web-mcp.js';
 
 export interface DiscoveryResponderDeps {
   files: DiscoveryFiles;
@@ -28,6 +30,11 @@ export interface DiscoveryResponderDeps {
 export interface DiscoveryTarget {
   manifest: EdgeManifest;
   context: EdgeContext;
+}
+
+interface ServedDiscovery {
+  target: DiscoveryTarget;
+  file: DiscoveryFile;
 }
 
 export class DiscoveryResponder {
@@ -78,11 +85,17 @@ export class DiscoveryResponder {
       : {
           kind: DecisionKind.Respond,
           response: discoveryResponse(request, { ...file, isHomeMarkdown }),
-          visit: {
-            ...(await this.visitOf(request, target)),
-            bytes: bodyBytesOf(request, file.body),
-          },
+          visit: await this.visitOf(request, { target, file }),
         };
+  }
+
+  headScripts({ files }: EdgeManifest): HeadScript[] {
+    const script = files.find(({ path }) => isWebMcpScript(path));
+
+    // Constraint: a path the origin is known to answer itself would run the origin's file (an app's html fallback) as script.
+    return script === undefined || this.deps.origins.owns(script.path)
+      ? []
+      : [{ src: script.path }];
   }
 
   private earlyLoad(
@@ -98,13 +111,18 @@ export class DiscoveryResponder {
 
   private async visitOf(
     request: Request,
-    target: DiscoveryTarget,
-  ): Promise<VisitRecord> {
-    return {
-      htmlPath: new URL(request.url).pathname,
-      classification: await this.deps.classifier.classify(request, target),
-      representation: AgentVisitRepresentation.File,
-      bytes: 0,
-    };
+    { target, file }: ServedDiscovery,
+  ): Promise<VisitRecord | undefined> {
+    const { pathname } = new URL(request.url);
+
+    // Constraint: every browser loads the page's script; it is no agent visit, and counting it would bill people.
+    return isWebMcpScript(pathname)
+      ? undefined
+      : {
+          htmlPath: pathname,
+          classification: await this.deps.classifier.classify(request, target),
+          representation: AgentVisitRepresentation.File,
+          bytes: bodyBytesOf(request, file.body),
+        };
   }
 }

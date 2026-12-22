@@ -19,7 +19,7 @@ A store on Next.js (by default the fictional Northwind Outfitters; brand it with
 - `/sitemap.xml` is the store's own (`app/sitemap.ts`), so the origin's file wins over the AxGrade one the middleware would otherwise serve there.
 - Any unknown URL answers `404`, in markdown when `Accept` ranks `text/markdown` above `text/html` and as a short page otherwise (`app/[...missing]/route.ts`).
 - The footer of every page links `/llms.txt` and `/agents.md` ("For AI agents"), visible to everyone, while `AXGRADE_EDGE_KEY` is set; without the key the middleware serves no agent file, so the links are left out. Text-only fetchers drop `<head>`, and assistants mostly open URLs they have seen in the page.
-- `/`, `/products`, `/products/<slug>` and `/about` render `AxgradeHead` with their path, so a listed page names its `.md` twin, `/llms.txt` and the MCP server card in `<head>`.
+- Every page renders `AxgradeHead` with its path, so a listed page names its `.md` twin, `/llms.txt` and the MCP server card in `<head>`, and an approved page loads the WebMCP script while the manifest turns it on. The prerendered pages take a change of that option at the next deploy; the `force-dynamic` ones once the manifest is refreshed.
 - `middleware.ts` is the package README's, and the only AxGrade middleware file: the middleware serves `/llms.txt`, `/agents.md`, `/.well-known/*` and `/mcp` itself where the site has none.
 - `/.well-known/axgrade-domain-verification.txt` answers the value of `AXGRADE_DOMAIN_VERIFICATION` (404 while unset): the `https_file` proof of a domain claim, so a `*.vercel.app` host can be verified without DNS.
 

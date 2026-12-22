@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
+import { type EdgeManifest } from '@axgrade/edge-core';
 import {
   DISCOVERY_BODY,
   FILE_ROUTE,
@@ -19,9 +20,14 @@ export class StubGateway {
   private readonly received: Request[] = [];
   private isDown = false;
   private delayMs = 0;
+  private manifest = MANIFEST;
 
   goDown(): void {
     this.isDown = true;
+  }
+
+  serveManifest(manifest: EdgeManifest): void {
+    this.manifest = manifest;
   }
 
   goSlow(delayMs: number): void {
@@ -57,7 +63,7 @@ export class StubGateway {
     }
 
     if (pathname === MANIFEST_ROUTE) {
-      return Response.json(MANIFEST);
+      return Response.json(this.manifest);
     }
 
     if (pathname.startsWith(FILE_ROUTE)) {

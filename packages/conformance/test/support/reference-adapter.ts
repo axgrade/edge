@@ -17,6 +17,7 @@ import { HomeLink } from '../../src/enums/home-link.enum.js';
 import { HttpMethod } from '../../src/enums/http-method.enum.js';
 import { McpExchange } from '../../src/enums/mcp-exchange.enum.js';
 import { DiscoveryReport } from '../../src/enums/origin-report.enum.js';
+import { WebMcpScript } from '../../src/enums/web-mcp-script.enum.js';
 import {
   type DiscoveryFileEntry,
   type EdgeManifest,
@@ -25,7 +26,11 @@ import { type AdapterEnvironment, type EdgeAdapter } from '../../src/index.js';
 import { type ReportedFile } from '../../src/wire-shapes.js';
 import { forwardToOrigin, methodOf } from './origin-forward.js';
 import { isPublishedVersion, referenceAgentOf } from './reference-agents.js';
-import { discoveryFileAt, isServableBody } from './reference-discovery.js';
+import {
+  discoveryFileAt,
+  isServableBody,
+  scriptResponse,
+} from './reference-discovery.js';
 import {
   htmlPathOf,
   isAgentOnly,
@@ -267,13 +272,17 @@ export class ReferenceAdapter implements EdgeAdapter {
       ? contentType
       : `${contentType}; ${CHARSET_PARAMETER}`;
 
-    return new Response(body, {
+    const served = new Response(body, {
       headers: {
         [HEADER.contentType]: servedType,
         [HEADER.contentTypeOptions]: NOSNIFF,
         [HEADER.contentSecurityPolicy]: DISCOVERY_CSP,
       },
     });
+
+    return path === WebMcpScript.Path.valueOf()
+      ? scriptResponse(request, served)
+      : served;
   }
 
   private async reportDiscovery(

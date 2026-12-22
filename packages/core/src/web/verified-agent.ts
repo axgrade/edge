@@ -30,6 +30,22 @@ export function verifiedAgentOf(
   return { ...namedAgentOf(operator, userAgent), level: AgentLevel.Verified };
 }
 
+export function agentOfSigner(
+  operator: DirectoryOperator,
+  userAgent: string,
+): AgentClassification {
+  const verified = verifiedAgentOf(operator, userAgent);
+  const [only, ...others] = operator.agents;
+
+  // Constraint: the key of an operator with one agent proves that agent, even behind an ordinary browser User-Agent;
+  // with several agents only the User-Agent tells which, so an unnamed one stays the operator's.
+  return verified.agent === undefined &&
+    only !== undefined &&
+    others.length === 0
+    ? { ...verified, agentClass: only.agentClass, agent: only.name }
+    : verified;
+}
+
 export interface RangeClaim {
   address: IpAddress;
   userAgent: string;

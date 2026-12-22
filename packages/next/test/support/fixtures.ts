@@ -56,11 +56,27 @@ const MANIFEST: EdgeManifest = {
   stepAside: { quotaExhausted: false, renewsAt: null },
 };
 
-export const gatewayFetch: typeof fetch = (input, init) => {
-  return Promise.resolve(gatewayAnswer(new Request(input, init)));
+export const WEBMCP_PATH = '/.well-known/axgrade/webmcp.js';
+
+export const WEBMCP_MANIFEST = {
+  ...MANIFEST,
+  webMcp: { scriptPath: WEBMCP_PATH },
+  files: [
+    {
+      path: WEBMCP_PATH,
+      url: 'https://public.axgrade.test/webmcp.js',
+      contentType: 'text/javascript; charset=utf-8',
+    },
+  ],
 };
 
-function gatewayAnswer(request: Request): Response {
+export const gatewayFetch: typeof fetch = (input, init) =>
+  Promise.resolve(gatewayAnswer(new Request(input, init)));
+
+export const webMcpGatewayFetch: typeof fetch = (input, init) =>
+  Promise.resolve(gatewayAnswer(new Request(input, init), WEBMCP_MANIFEST));
+
+function gatewayAnswer(request: Request, manifest = MANIFEST): Response {
   const { pathname, searchParams } = new URL(request.url);
 
   // Constraint: the gateway binds the edge key to one site host and refuses any other.
@@ -69,7 +85,7 @@ function gatewayAnswer(request: Request): Response {
   }
 
   if (pathname === '/v1/edge/manifest') {
-    return Response.json(MANIFEST);
+    return Response.json(manifest);
   }
 
   if (pathname.startsWith('/v1/edge/representations/')) {
@@ -98,13 +114,16 @@ export function hostWith(input: HostInput = {}): AxgradeMiddleware {
   return new AxgradeMiddleware({ edge, middleware, hosts, fetchOrigin });
 }
 
-export function testEdge(clock: Clock = Date): EdgeHandler {
+export function testEdge(
+  clock: Clock = Date,
+  fetch = gatewayFetch,
+): EdgeHandler {
   return createEdgeHandler({
     key: KEY,
     runtime: 'nextjs',
     version: '0.0.0',
     build: '0'.repeat(64),
-    fetch: gatewayFetch,
+    fetch,
     clock,
   });
 }

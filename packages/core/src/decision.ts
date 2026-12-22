@@ -2,7 +2,7 @@ import { AgentVisitRepresentation } from './enums/agent-visit-representation.enu
 import { DecisionKind } from './enums/decision-kind.enum.js';
 import type { PassThroughReason } from './enums/pass-through-reason.enum.js';
 import type { EdgeContext } from './ports.js';
-import { type HeadLink, withHead } from './web/head-links.js';
+import { type HeadTag, withHead } from './web/head-links.js';
 import { isAgentVisit, type Negotiation } from './web/negotiate.js';
 import { alternateLinkOf, withLinks } from './web/responses.js';
 import type { VisitRecord } from './web/visit-event.js';
@@ -22,7 +22,7 @@ export interface Respond {
 export interface Alternate {
   kind: DecisionKind.Alternate;
   links: readonly string[];
-  head: readonly HeadLink[];
+  head: readonly HeadTag[];
   vary: string;
   visit?: VisitRecord | undefined;
 }
@@ -43,7 +43,7 @@ export function passThrough(
 
 export interface PageAnnouncements {
   homeLinks: readonly string[];
-  head: readonly HeadLink[];
+  head: readonly HeadTag[];
 }
 
 export function alternateFor(

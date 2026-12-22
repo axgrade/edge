@@ -52,6 +52,7 @@ final class McpTest extends Edge_Test_Case {
 				'CONTENT_TYPE'              => 'application/json',
 				'HTTP_MCP_SESSION_ID'       => 'session-1',
 				'HTTP_MCP_PROTOCOL_VERSION' => '2025-06-18',
+				'HTTP_USER_AGENT'           => 'Claude-User/1.0',
 				'HTTP_COOKIE'               => 'wordpress_logged_in=secret',
 				'HTTP_X_FORWARDED_FOR'      => '203.0.113.9',
 			),
@@ -91,6 +92,7 @@ final class McpTest extends Edge_Test_Case {
 				'Content-Type'         => 'application/json',
 				'Mcp-Protocol-Version' => '2025-06-18',
 				'Mcp-Session-Id'       => 'session-1',
+				'User-Agent'           => 'Claude-User/1.0',
 				'Authorization'        => self::AGENT_BEARER,
 			),
 			$args['headers']

@@ -1,4 +1,5 @@
-import { DECLARED_AGENT_TOKENS, HEADER } from '../contract.js';
+import { HEADER } from '../contract.js';
+import { DECLARED_AGENT_TOKENS } from '../declared-agent-tokens.js';
 import { AgentClass } from '../enums/agent-class.enum.js';
 import { AgentLevel } from '../enums/agent-level.enum.js';
 import { headerText } from './headers.js';

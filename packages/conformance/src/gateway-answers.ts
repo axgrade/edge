@@ -19,7 +19,6 @@ import { type ReceivedRequest } from './fixture-server.js';
 import {
   operatorDirectoryBody,
   PUBLISHED_DIRECTORY_VERSION,
-  publicFiles,
   representationBody,
 } from './fixture-text.js';
 import {
@@ -27,6 +26,7 @@ import {
   type RepresentationIdentity,
   type StepAsideSignal,
 } from './gateway-types.js';
+import { servedFiles } from './web-mcp-file.js';
 import { telemetryBatchOf } from './wire-shapes.js';
 
 export interface GatewayAnswer {
@@ -49,7 +49,7 @@ export interface RouteInput {
 }
 
 const DISCOVERY_ROUTES = new Map<string, GatewayAnswer>(
-  publicFiles().map(({ route, contentType, body }) => [
+  servedFiles().map(({ route, contentType, body }) => [
     route,
     { status: 200, contentType, body },
   ]),
