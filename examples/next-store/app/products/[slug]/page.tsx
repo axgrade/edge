@@ -2,7 +2,9 @@ import { AxgradeHead } from '@axgrade/edge-next';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ProductExtras } from '../../_components/product-extras';
+import { productDetails } from '../../merchandising';
 import { formatPrice } from '../../price';
+import { productStructuredData } from '../../product-structured-data';
 import { findProduct, products } from '../../products';
 import { pageTitle } from '../../site';
 
@@ -33,17 +35,31 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   if (!product) notFound();
 
+  const details = productDetails(product);
+
   return (
     <article>
       <AxgradeHead path={`/products/${product.slug}`} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: productStructuredData(product, details),
+        }}
+      />
       <h1>{product.name}</h1>
       <p>{product.description}</p>
       <p>
-        <strong>{formatPrice(product.price)}</strong>
+        <strong>{formatPrice(details.salePrice ?? product.price)}</strong>
+        {details.salePrice ? (
+          <>
+            {' '}
+            on sale, was <s>{formatPrice(product.price)}</s>
+          </>
+        ) : null}
         {product.inStock ? ' · In stock' : ' · Out of stock'}
       </p>
       <p>Category: {product.category}</p>
-      <ProductExtras slug={product.slug} />
+      <ProductExtras details={details} />
     </article>
   );
 }

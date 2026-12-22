@@ -1,5 +1,6 @@
 import { AxgradeHead } from '@axgrade/edge-next';
 import type { Metadata } from 'next';
+import { ContactDetails } from '../_components/contact-details';
 import { pageTitle, site } from '../site';
 
 export const metadata: Metadata = {
@@ -20,19 +21,7 @@ export default function About() {
         days of the return reaching us. Return shipping is free in the US.
       </p>
       <h2>Contact</h2>
-      <p>
-        Support: <a href={`mailto:${site.email}`}>{site.email}</a>, Monday to
-        Friday, 9:00 to 17:00.
-      </p>
-      <address>
-        {site.name}
-        <br />
-        {site.address.street}
-        <br />
-        {site.address.locality}, {site.address.region} {site.address.postalCode}
-        <br />
-        {site.address.country}
-      </address>
+      <ContactDetails />
     </section>
   );
 }

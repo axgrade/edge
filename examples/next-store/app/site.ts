@@ -59,32 +59,41 @@ export function pageTitle(title: string): string {
   return `${title} · ${site.name}`;
 }
 
-// Homepage JSON-LD: the Organization behind the store and the WebSite, linked by @id.
-export function structuredData(): string {
-  const organization = {
-    '@type': 'Organization',
-    '@id': `${site.url}/#organization`,
-    name: site.name,
-    description: site.description,
-    url: site.url,
-    logo: site.logo,
+// The Organization behind the store, linked by @id from the JSON-LD of every page that carries it.
+export const organization = {
+  '@type': 'Organization',
+  '@id': `${site.url}/#organization`,
+  name: site.name,
+  description: site.description,
+  url: site.url,
+  logo: site.logo,
+  email: site.email,
+  contactPoint: {
+    '@type': 'ContactPoint',
+    contactType: 'customer support',
     email: site.email,
-    contactPoint: {
-      '@type': 'ContactPoint',
-      contactType: 'customer support',
-      email: site.email,
-    },
-    address: {
-      '@type': 'PostalAddress',
-      streetAddress: site.address.street,
-      addressLocality: site.address.locality,
-      addressRegion: site.address.region,
-      postalCode: site.address.postalCode,
-      addressCountry: site.address.country,
-    },
-    ...(site.sameAs.length > 0 && { sameAs: site.sameAs }),
-  };
+  },
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: site.address.street,
+    addressLocality: site.address.locality,
+    addressRegion: site.address.region,
+    postalCode: site.address.postalCode,
+    addressCountry: site.address.country,
+  },
+  ...(site.sameAs.length > 0 && { sameAs: site.sameAs }),
+};
 
+// `<` is escaped so no value can close the script element.
+export function jsonLd(graph: object[]): string {
+  return JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': graph,
+  }).replace(/</g, '\\u003c');
+}
+
+// Homepage JSON-LD: the Organization and the WebSite.
+export function structuredData(): string {
   const website = {
     '@type': 'WebSite',
     '@id': `${site.url}/#website`,
@@ -93,9 +102,5 @@ export function structuredData(): string {
     publisher: { '@id': organization['@id'] },
   };
 
-  // `<` is escaped so no value can close the script element.
-  return JSON.stringify({
-    '@context': 'https://schema.org',
-    '@graph': [organization, website],
-  }).replace(/</g, '\\u003c');
+  return jsonLd([organization, website]);
 }

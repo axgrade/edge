@@ -66,6 +66,29 @@ const outsideScripts = (html) => {
 
 const visibleHtml = async (path) => outsideScripts(await rawHtml(path));
 
+// The text between the tags: what follows the `>` of each one, React's empty comments included.
+const visibleText = async (path) =>
+  (await visibleHtml(path))
+    .split('<')
+    .map((part) => part.slice(part.indexOf('>') + 1))
+    .join('');
+
+const structuredData = async (path) => {
+  const [, json] = (await rawHtml(path)).match(
+    /<script type="application\/ld\+json">(.*?)<\/script>/,
+  );
+
+  return JSON.parse(json)['@graph'];
+};
+
+const nodeOf = (graph, type) => graph.find((node) => node['@type'] === type);
+
+const productPaths = async () => {
+  const { products } = await (await get('/products.json')).json();
+
+  return products.map(({ url }) => url);
+};
+
 before(async () => {
   const port = await freePort();
   origin = `http://127.0.0.1:${String(port)}`;
@@ -183,14 +206,63 @@ describe('/catalog: six products in the HTML, the rest on "Load more"', () => {
   });
 });
 
-describe('/products/[slug]: reviews, sale price and sizes load in the browser', () => {
-  it('keeps the product in the HTML and the extras out of it', async () => {
-    const html = await rawHtml('/products/summit-down-jacket');
+describe('/products/[slug]: everything in the HTML, with matching JSON-LD', () => {
+  it('serves the sale price, sizes, rating and reviews without JavaScript', async () => {
+    const text = await visibleText('/products/summit-down-jacket');
 
-    assert.match(html, /Summit Down Jacket/);
-    assert.match(html, /\$249\.00/);
-    assert.match(html, /Loading reviews and sizes…/);
-    assert.doesNotMatch(html, /\$199\.00|Priya K\.|Warm at the summit/);
+    assert.match(text, /\$199\.00 on sale, was \$249\.00 · In stock/);
+    assert.match(text, /L: sold out/);
+    assert.match(text, /Rated 5\.0 out of 5 by 1 customer\./);
+    assert.match(text, /Warm at the summit at dawn \(5\/5\)/);
+    assert.match(text, /Priya K\./);
+    assert.doesNotMatch(text, /Loading/);
+  });
+
+  it('gives every product an Offer with the price and stock the page shows', async () => {
+    const paths = await productPaths();
+
+    assert.equal(paths.length, 10);
+    await Promise.all(
+      paths.map(async (path) => {
+        const { offers } = nodeOf(await structuredData(path), 'Product');
+        const text = await visibleText(path);
+        const stock = offers.availability.endsWith('/InStock')
+          ? 'In stock'
+          : 'Out of stock';
+
+        assert.equal(offers.priceCurrency, 'USD', path);
+        assert.ok(offers.url.endsWith(path), path);
+        assert.equal(text.match(/\$(\d+\.\d{2})/)[1], offers.price, path);
+        assert.ok(text.includes(` · ${stock}`), path);
+      }),
+    );
+  });
+
+  it('links the store by @id and names the way to the page', async () => {
+    const graph = await structuredData('/products/summit-down-jacket');
+    const product = nodeOf(graph, 'Product');
+    const store = { '@id': nodeOf(graph, 'Organization')['@id'] };
+
+    assert.deepEqual(product.brand, store);
+    assert.deepEqual(product.offers.seller, store);
+    assert.deepEqual(
+      nodeOf(graph, 'BreadcrumbList').itemListElement.map(({ name }) => name),
+      ['Northwind Outfitters', 'Products', 'Summit Down Jacket'],
+    );
+  });
+
+  it('shows the sample reviews on the page and never marks them up as real ones', async () => {
+    const tent = nodeOf(
+      await structuredData('/products/basecamp-tent-2p'),
+      'Product',
+    );
+
+    assert.equal(tent.aggregateRating, undefined);
+    assert.equal(tent.review, undefined);
+    assert.match(
+      await visibleText('/products/basecamp-tent-2p'),
+      /Rated 3\.5 out of 5 by 2 customers\./,
+    );
   });
 
   it('answers the extras as JSON, different for each product', async () => {
@@ -213,6 +285,61 @@ describe('/products/[slug]: reviews, sale price and sizes load in the browser', 
   });
 });
 
+describe('/api: every failure answers the same JSON error', () => {
+  for (const [path, status] of [
+    ['/api/products?page=0', 400],
+    ['/api/products?page=abc', 400],
+    ['/api/products?page=1.5', 400],
+    ['/api/products?page=', 400],
+    ['/api/products?page=99', 404],
+    ['/api/products/no-such-product/details', 404],
+    ['/api/products/summit-down-jacket', 404],
+    ['/api/no-such-route', 404],
+  ]) {
+    it(`${path} answers ${String(status)}`, async () => {
+      const response = await fetch(`${origin}${path}`);
+      const body = await response.json();
+
+      assert.equal(response.status, status);
+      assert.deepEqual(Object.keys(body), ['error']);
+      assert.equal(typeof body.error, 'string');
+    });
+  }
+});
+
+describe('/contact, /privacy and /developers', () => {
+  it('are linked from the footer, and /developers from the home page too', async () => {
+    const about = await visibleHtml('/about');
+    const home = await visibleHtml('/');
+
+    for (const path of ['/contact', '/privacy', '/developers']) {
+      assert.match(about, new RegExp(`href="${path}"`));
+    }
+    assert.equal(home.split('href="/developers"').length - 1, 2);
+  });
+
+  it('keep their text in the HTML', async () => {
+    assert.match(await visibleText('/contact'), /support@example\.com/);
+    assert.match(await visibleText('/privacy'), /no checkout and no forms/);
+  });
+
+  it('document only routes that answer, and no agent feature while the edge is off', async () => {
+    const html = await visibleHtml('/developers');
+    const documented = [
+      ...html.matchAll(/curl (?:&#x27;)?http:\/\/localhost:3000(\/[^\s&<]+)/g),
+    ].map(([, path]) => path);
+
+    assert.deepEqual(documented, [
+      '/api/products?page=2',
+      '/api/products/summit-down-jacket/details',
+      '/api/deals',
+    ]);
+    await Promise.all(documented.map(get));
+    assert.doesNotMatch(html, /\/mcp|openapi\.json|llms\.txt/);
+    assert.doesNotMatch(await visibleText('/privacy'), /AxGrade to serve/);
+  });
+});
+
 describe("/sitemap.xml: the store's own sitemap", () => {
   it('lists the shop pages next to the existing ones', async () => {
     const xml = await rawHtml('/sitemap.xml');
@@ -224,6 +351,9 @@ describe("/sitemap.xml: the store's own sitemap", () => {
       '/collections/day-hiking',
       '/deals',
       '/gift-guide',
+      '/contact',
+      '/privacy',
+      '/developers',
     ]) {
       assert.match(xml, new RegExp(`<loc>[^<]*${path}</loc>`));
     }

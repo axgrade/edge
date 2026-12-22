@@ -17,7 +17,7 @@ interface CatalogProps {
 
 // The server renders one page of products; "Load more" appends the next ones in the browser.
 export default async function Catalog({ searchParams }: CatalogProps) {
-  const page = productPage(pageNumber((await searchParams).page));
+  const page = productPage(pageNumber((await searchParams).page) ?? 1);
 
   return (
     <section>
