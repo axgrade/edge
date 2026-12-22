@@ -364,6 +364,29 @@ describe('/contact, /privacy and /developers', () => {
   });
 });
 
+describe('/pricing.md', () => {
+  it('lists every product once, with the sale price as the price', async () => {
+    const response = await get('/pricing.md');
+    const text = await response.text();
+    const { products } = await (await get('/products.json')).json();
+
+    assert.match(response.headers.get('content-type'), /^text\/markdown/);
+
+    for (const { slug } of products) {
+      assert.equal(text.split(`/products/${slug})`).length - 1, 1, slug);
+    }
+
+    assert.match(
+      text,
+      /Summit Down Jacket\]\(\S+\) \| apparel \| \$199\.00 \| \$249\.00 \| In stock/,
+    );
+    assert.match(
+      text,
+      /Alpine Wool Socks\]\(\S+\) \| apparel \| \$24\.00 \| {2}\| In stock/,
+    );
+  });
+});
+
 describe("/sitemap.xml: the store's own sitemap", () => {
   it('lists the shop pages next to the existing ones', async () => {
     const xml = await rawHtml('/sitemap.xml');
