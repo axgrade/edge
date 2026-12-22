@@ -66,6 +66,11 @@ interface ReferenceDirectory {
   text: string;
 }
 
+interface LoadedRepresentation {
+  markdown?: string | undefined;
+  isManifestOutdated?: boolean;
+}
+
 interface CachedManifest {
   manifest: EdgeManifest;
   fetchedAt: number;
@@ -76,6 +81,8 @@ interface CachedManifest {
 const GATEWAY_TIMEOUT_MS = 300;
 // Constraint: a request only agents make waits this long for a cold manifest.
 const AGENT_MANIFEST_WAIT_MS = 1500;
+// Constraint: a gateway that keeps answering another generation costs one manifest download per interval.
+const MANIFEST_REPLACE_INTERVAL_MS = 30_000;
 // Constraint: a telemetry batch may be held by the suite until it releases it.
 const TELEMETRY_TIMEOUT_MS = 10_000;
 const READ_METHODS = new Set<string>([HttpMethod.Get, HttpMethod.Head]);
@@ -84,6 +91,7 @@ const EDGE_BUILD = `conformance-reference/0.0.0+${'0'.repeat(64)}`;
 export class ReferenceAdapter implements EdgeAdapter {
   private cached: CachedManifest | undefined;
   private isExhausted = false;
+  private replaceAt = 0;
   private directory: ReferenceDirectory | undefined;
   private readonly representations = new Map<string, string>();
   private readonly discoveryStatuses = new Map<string, string>();
@@ -176,9 +184,18 @@ export class ReferenceAdapter implements EdgeAdapter {
     const path = htmlPathOf(url.pathname);
     const isStepAside = this.isExhausted || manifest.stepAside.quotaExhausted;
 
-    const markdown = isStepAside
-      ? undefined
+    const { markdown, isManifestOutdated }: LoadedRepresentation = isStepAside
+      ? {}
       : await this.representation(manifest, url);
+
+    const newer = isManifestOutdated
+      ? await this.replaceManifest(manifest)
+      : undefined;
+
+    // Order: decided again from the new manifest, which may no longer approve the path.
+    if (newer !== undefined) {
+      return this.page(request, newer);
+    }
 
     this.telemetry.record(path, {
       representation: markdown === undefined ? 'origin' : 'markdown',
@@ -371,6 +388,23 @@ export class ReferenceAdapter implements EdgeAdapter {
     return manifest;
   }
 
+  private async replaceManifest({
+    generationId,
+  }: EdgeManifest): Promise<EdgeManifest | undefined> {
+    if (Date.now() < this.replaceAt) {
+      return undefined;
+    }
+
+    this.replaceAt = Date.now() + MANIFEST_REPLACE_INTERVAL_MS;
+
+    const manifest = await this.refreshManifest(
+      this.cached,
+      AGENT_MANIFEST_WAIT_MS,
+    );
+
+    return manifest?.generationId === generationId ? undefined : manifest;
+  }
+
   private async directoryFor(
     manifest: EdgeManifest,
   ): Promise<string | undefined> {
@@ -394,7 +428,7 @@ export class ReferenceAdapter implements EdgeAdapter {
   private async representation(
     manifest: EdgeManifest,
     url: URL,
-  ): Promise<string | undefined> {
+  ): Promise<LoadedRepresentation> {
     const path = htmlPathOf(url.pathname);
 
     const key = [
@@ -415,16 +449,22 @@ export class ReferenceAdapter implements EdgeAdapter {
           `${GATEWAY_PATH.representations}${sha256Hex(path)}?${query.toString()}`,
         );
 
-    const isOwn =
+    const isSameInstallation =
       answer?.status === 200 &&
-      answer.headers.get(HEADER.installation) === manifest.installationId &&
+      answer.headers.get(HEADER.installation) === manifest.installationId;
+
+    const isOwn =
+      isSameInstallation &&
       answer.headers.get(HEADER.generation) === manifest.generationId;
 
     if (isOwn) {
       this.representations.set(key, await answer.text());
     }
 
-    return this.representations.get(key);
+    return {
+      markdown: this.representations.get(key),
+      isManifestOutdated: isSameInstallation && !isOwn,
+    };
   }
 
   private async callGateway(
