@@ -20,6 +20,12 @@ export interface RepresentationTarget {
   context: EdgeContext;
 }
 
+export interface LoadedRepresentation {
+  markdown?: string | undefined;
+  // Constraint: ADR-287 §6 — the gateway already serves another generation of this installation.
+  isManifestOutdated?: boolean;
+}
+
 export interface CacheWrite {
   key: string;
   markdown: string;
@@ -29,23 +35,24 @@ export interface CacheWrite {
 export class RepresentationLoader {
   constructor(private readonly deps: RepresentationLoaderDeps) {}
 
-  async load(target: RepresentationTarget): Promise<string | undefined> {
+  async load(target: RepresentationTarget): Promise<LoadedRepresentation> {
     const key = cacheKeyOf(target);
 
     // Constraint: a failing cache is a miss or a skipped write, never a failed answer.
     const cached = await this.deps.cache.get(key).catch(() => undefined);
 
     if (cached !== undefined) {
-      return cached;
+      return { markdown: cached };
     }
 
-    const markdown = await this.download(target);
+    const loaded = await this.download(target);
+    const { markdown } = loaded;
 
     if (markdown !== undefined) {
       await this.store({ key, markdown, context: target.context });
     }
 
-    return markdown;
+    return loaded;
   }
 
   private async store({ key, markdown, context }: CacheWrite): Promise<void> {
@@ -65,7 +72,7 @@ export class RepresentationLoader {
     manifest,
     host,
     pathHash,
-  }: RepresentationTarget): Promise<string | undefined> {
+  }: RepresentationTarget): Promise<LoadedRepresentation> {
     const { config, gateway } = this.deps;
 
     const reply = await gateway.call({
@@ -76,11 +83,15 @@ export class RepresentationLoader {
     });
 
     // Constraint: ADR-287 §6 — a representation of another tenant or generation is neither served nor cached.
-    const isOwn =
-      reply?.status === 200 &&
-      reply.headers.get(HEADER.installation) === manifest.installationId &&
-      reply.headers.get(HEADER.generation) === manifest.generationId;
+    if (
+      reply?.status !== 200 ||
+      reply.headers.get(HEADER.installation) !== manifest.installationId
+    ) {
+      return {};
+    }
 
-    return isOwn ? reply.text : undefined;
+    return reply.headers.get(HEADER.generation) === manifest.generationId
+      ? { markdown: reply.text }
+      : { isManifestOutdated: true };
   }
 }

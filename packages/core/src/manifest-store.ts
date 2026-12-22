@@ -20,6 +20,7 @@ export class ManifestStore {
   private etag: string | undefined;
   private fetchedAt = 0;
   private retryAt = 0;
+  private replaceAt = 0;
   private readonly refreshing = new SingleFlight();
 
   constructor(private readonly deps: ManifestStoreDeps) {}
@@ -53,6 +54,30 @@ export class ManifestStore {
     }
 
     return this.usable();
+  }
+
+  async replace(
+    { generationId }: EdgeManifest,
+    context: EdgeContext,
+  ): Promise<EdgeManifest | undefined> {
+    const { clock, manifestRetryMs, discoveryTimeoutMs } = this.deps.config;
+    const isRunning = this.refreshing.isRunning();
+    const isDue = isRunning || clock.now() >= this.replaceAt;
+
+    // Order: a manifest another request already replaced needs no download, and one being downloaded is shared.
+    if (this.manifest?.generationId === generationId && isDue) {
+      // Constraint: retryAt is 0 after a success, so replaceAt bounds a gateway that keeps answering another generation.
+      if (!isRunning) {
+        this.replaceAt = clock.now() + manifestRetryMs;
+      }
+
+      // Constraint: only a request about to get markdown comes here, so no person waits for this.
+      await this.waitForRefresh(context, discoveryTimeoutMs);
+    }
+
+    const manifest = this.usable();
+
+    return manifest?.generationId === generationId ? undefined : manifest;
   }
 
   private waitForRefresh(

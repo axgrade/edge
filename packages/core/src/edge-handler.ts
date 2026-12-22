@@ -94,7 +94,28 @@ export class EdgeHandler {
       context,
     });
 
-    return file ?? this.pageAnswer(request, { manifest, context });
+    return file ?? this.currentPageAnswer(request, { manifest, context });
+  }
+
+  private async currentPageAnswer(
+    request: Request,
+    { manifest, context }: DiscoveryTarget,
+  ): Promise<EdgeDecision> {
+    const answer = await this.pageAnswer(request, { manifest, context });
+
+    if (
+      answer.kind !== DecisionKind.PassThrough ||
+      answer.reason !== PassThroughReason.OutdatedManifest
+    ) {
+      return answer;
+    }
+
+    const newer = await this.deps.manifests.replace(manifest, context);
+
+    // Constraint: one retry per request, decided again from the new manifest, which may no longer approve the path.
+    return newer === undefined
+      ? answer
+      : this.pageAnswer(request, { manifest: newer, context });
   }
 
   private async pageAnswer(
