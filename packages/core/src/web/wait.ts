@@ -15,26 +15,6 @@ export function waitAtMost(
   });
 }
 
-export interface Deadline {
-  signal: AbortSignal;
-  clear: () => void;
-}
-
-export function deadlineIn(ms: number): Deadline {
-  const abort = new AbortController();
-
-  const timer = setTimeout(() => {
-    abort.abort();
-  }, ms);
-
-  return {
-    signal: abort.signal,
-    clear: () => {
-      clearTimeout(timer);
-    },
-  };
-}
-
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);

@@ -1,3 +1,7 @@
+/// <reference types="node" />
+
+import { Session } from 'node:inspector/promises';
+import { setImmediate } from 'node:timers/promises';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type FakeGateway } from './support/fake-gateway.js';
 import {
@@ -163,34 +167,53 @@ describe('MCP on the customer origin', () => {
     expect(received[0]?.request.headers.get('last-event-id')).toBe('7');
   });
 
-  it('streams an event stream without waiting for it to end', async () => {
+  it('keeps an event stream alive until a delayed reader can read and cancel it', async () => {
     const gateway = servingGateway(manifestFixture({ mcpUrl: MCP_URL }));
     const encoder = new TextEncoder();
+    const cancel = vi.fn();
+    let upstream: WeakRef<Response> | undefined;
 
-    gateway.answerWith(MCP_ROUTE, () =>
-      Promise.resolve(
-        new Response(
-          new ReadableStream<Uint8Array>({
-            start: (controller) => {
-              controller.enqueue(encoder.encode(EVENT));
-            },
-          }),
-          { headers: { 'content-type': SSE_TYPE } },
-        ),
-      ),
-    );
+    gateway.answerWith(MCP_ROUTE, () => {
+      const response = new Response(
+        new ReadableStream<Uint8Array>({
+          start: (controller) => {
+            controller.enqueue(encoder.encode(EVENT));
+          },
+          cancel,
+        }),
+        { headers: { 'content-type': SSE_TYPE } },
+      );
+
+      upstream = new WeakRef(response);
+
+      return Promise.resolve(response);
+    });
 
     const harness = createHarness(gateway);
+    const inspector = new Session();
 
     const response = await harness.handler.handle(siteRequest('/mcp'), {
       next: originAnswering(404),
     });
 
+    inspector.connect();
+
+    try {
+      await setImmediate();
+      await inspector.post('HeapProfiler.collectGarbage');
+    } finally {
+      inspector.disconnect();
+    }
+
+    expect(upstream?.deref()).toBeInstanceOf(Response);
+
     const reader = response.body?.getReader();
     const first = await reader?.read();
 
     expect(new TextDecoder().decode(first?.value)).toBe(EVENT);
+
     await reader?.cancel();
+    expect(cancel).toHaveBeenCalledOnce();
   });
 
   it('lets the origin keep /mcp when it serves it itself', async () => {

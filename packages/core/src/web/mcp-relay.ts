@@ -9,6 +9,7 @@ import { headerText } from './headers.js';
 const MCP_METHODS = new Set<string>(Object.values(McpMethod));
 // Constraint: RFC 6750 — a Bearer token, the only Authorization the MCP server gets.
 const MCP_BEARER = /^Bearer\s/i;
+const upstreamResponses = new WeakMap<ReadableStream, Response>();
 
 export function isMcpRequest(request: Request): boolean {
   return new URL(request.url).pathname === MCP_PATH;
@@ -49,15 +50,29 @@ export function mcpRequestHeaders(from: Headers): Headers {
   return headers;
 }
 
-export function mcpResponseHeaders(
-  from: Headers,
+export async function mcpResponse(
+  upstream: Response,
   installationId: string,
-): Headers {
-  const headers = copied(from, Object.values(McpResponseHeader));
+): Promise<Response | undefined> {
+  const { body, status } = upstream;
+
+  // Constraint: a 5xx from an unreachable or down MCP server leaves the origin's 404.
+  if (status >= 500) {
+    await body?.cancel();
+
+    return undefined;
+  }
+
+  const headers = copied(upstream.headers, Object.values(McpResponseHeader));
 
   headers.set(HEADER.contentTypeOptions, NOSNIFF);
   // Constraint: tells the backend this installation answers /mcp on the customer origin (same-origin MCP discovery).
   headers.set(HEADER.installation, installationId);
 
-  return headers;
+  // Workaround: Undici can cancel an unread body when its fetch Response is collected.
+  if (body !== null) {
+    upstreamResponses.set(body, upstream);
+  }
+
+  return new Response(body, { status, headers });
 }
