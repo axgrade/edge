@@ -248,24 +248,18 @@ describe('/products/[slug]: everything in the HTML, with matching JSON-LD', () =
     );
   });
 
-  it('claims a rating only for a product whose page shows reviews', async () => {
+  it('shows the sample reviews on the page and never marks them up as real ones', async () => {
     const tent = nodeOf(
       await structuredData('/products/basecamp-tent-2p'),
       'Product',
     );
-    const poles = nodeOf(
-      await structuredData('/products/ridge-trekking-poles'),
-      'Product',
-    );
 
-    assert.equal(tent.aggregateRating.ratingValue, '3.5');
-    assert.equal(tent.aggregateRating.reviewCount, tent.review.length);
+    assert.equal(tent.aggregateRating, undefined);
+    assert.equal(tent.review, undefined);
     assert.match(
       await visibleText('/products/basecamp-tent-2p'),
       /Rated 3\.5 out of 5 by 2 customers\./,
     );
-    assert.equal(poles.aggregateRating, undefined);
-    assert.equal(poles.review, undefined);
   });
 
   it('answers the extras as JSON, different for each product', async () => {

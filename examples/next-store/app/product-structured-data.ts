@@ -1,32 +1,8 @@
 // Product page JSON-LD, built from the same values the page shows, so the markup never claims more than the page.
+// The reviews are sample text, so they stay out: search engines treat Review markup as real customers.
 import type { ProductDetails } from './merchandising';
 import type { Product } from './products';
 import { jsonLd, organization, site } from './site';
-
-const BEST_RATING = 5;
-
-const reviewsOf = ({ rating, reviews }: ProductDetails) =>
-  rating === null
-    ? {}
-    : {
-        aggregateRating: {
-          '@type': 'AggregateRating',
-          ratingValue: rating.toFixed(1),
-          reviewCount: reviews.length,
-          bestRating: BEST_RATING,
-        },
-        review: reviews.map((review) => ({
-          '@type': 'Review',
-          name: review.title,
-          reviewBody: review.body,
-          author: { '@type': 'Person', name: review.author },
-          reviewRating: {
-            '@type': 'Rating',
-            ratingValue: review.rating,
-            bestRating: BEST_RATING,
-          },
-        })),
-      };
 
 export function productStructuredData(
   product: Product,
@@ -59,7 +35,6 @@ export function productStructuredData(
         availability: `https://schema.org/${product.inStock ? 'InStock' : 'OutOfStock'}`,
         seller: store,
       },
-      ...reviewsOf(details),
     },
     {
       '@type': 'BreadcrumbList',

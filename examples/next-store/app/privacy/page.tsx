@@ -45,9 +45,9 @@ export default function Privacy() {
           <h2>Messages to the MCP server</h2>
           <p>
             What an agent sends to <code>/mcp</code> is relayed to AxGrade,
-            which answers it: the message itself, the headers the protocol needs
-            and, if the agent sends one, its Bearer token. Cookies are not
-            relayed.
+            which answers it: the message itself, the headers the protocol
+            needs, the User-Agent that names the agent and, if the agent sends
+            one, its Bearer token. Cookies are not relayed.
           </p>
         </>
       ) : null}
