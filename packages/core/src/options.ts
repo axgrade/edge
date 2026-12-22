@@ -13,6 +13,8 @@ export interface EdgeHandlerOptions {
   cache?: RepresentationCache;
   clock?: Clock;
   fetch?: typeof fetch;
+  // Constraint: only a host whose answer is kept, such as a prerendered page, raises it; a visitor waits this long at a cold start.
+  manifestWaitMs?: number;
 }
 
 export interface EdgeConfig extends Readonly<typeof DEFAULTS> {
@@ -37,5 +39,6 @@ export function resolveConfig(options: EdgeHandlerOptions): EdgeConfig {
     edgeHeader: `${runtime}/${version}+${build}`,
     clock: options.clock ?? Date,
     fetch: options.fetch ?? ((input, init) => fetch(input, init)),
+    manifestWaitMs: options.manifestWaitMs ?? DEFAULTS.manifestWaitMs,
   };
 }

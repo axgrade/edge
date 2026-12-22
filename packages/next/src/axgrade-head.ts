@@ -1,6 +1,10 @@
 import { createEdgeHandler, isHeadScript } from '@axgrade/edge-core';
 import { createElement, type ReactElement } from 'react';
-import { HEAD_LINK_ELEMENT, HEAD_SCRIPT_ELEMENT } from './contract.js';
+import {
+  HEAD_LINK_ELEMENT,
+  HEAD_MANIFEST_WAIT_MS,
+  HEAD_SCRIPT_ELEMENT,
+} from './contract.js';
 import { HeadReader } from './head-reader.js';
 import { resolveConfig } from './options.js';
 
@@ -17,7 +21,13 @@ function readerOnce(): HeadReader {
   const config = resolveConfig({});
 
   reader ??= new HeadReader({
-    edge: config === undefined ? undefined : createEdgeHandler(config),
+    edge:
+      config === undefined
+        ? undefined
+        : createEdgeHandler({
+            ...config,
+            manifestWaitMs: HEAD_MANIFEST_WAIT_MS,
+          }),
   });
 
   return reader;

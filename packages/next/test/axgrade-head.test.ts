@@ -90,6 +90,44 @@ describe('head links read by AxgradeHead', () => {
   );
 });
 
+describe('first render of a process', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    vi.resetModules();
+  });
+
+  it.each([
+    { delayMs: 1000, tags: [{ ...TWIN_LINK }] },
+    { delayMs: 1800, tags: [] },
+  ])(
+    'reads $tags.length tags when the manifest takes $delayMs ms',
+    async ({ delayMs, tags }) => {
+      vi.useFakeTimers();
+      vi.stubEnv('AXGRADE_EDGE_KEY', KEY);
+
+      vi.stubGlobal('fetch', (async (input, init) => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, delayMs);
+        });
+
+        return gatewayFetch(input, init);
+      }) satisfies typeof fetch);
+
+      // Order: the component keeps one reader per process, so a fresh module starts without a manifest.
+      vi.resetModules();
+
+      const fresh = await import('../src/index.js');
+      const rendering = fresh.AxgradeHead({ path: APPROVED_PATH });
+
+      await vi.advanceTimersByTimeAsync(delayMs);
+
+      expect((await rendering).map(({ props }) => props)).toEqual(tags);
+    },
+  );
+});
+
 describe('WebMCP script rendered by AxgradeHead', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
