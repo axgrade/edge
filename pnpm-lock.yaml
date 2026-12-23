@@ -160,6 +160,12 @@ importers:
         specifier: 1.4.0
         version: 1.4.0
 
+  examples/cloudflare-worker:
+    dependencies:
+      '@axgrade/edge-cloudflare':
+        specifier: workspace:^
+        version: link:../../packages/cloudflare
+
   examples/next-store:
     dependencies:
       '@axgrade/edge-next':
