@@ -8,8 +8,8 @@
   "devDependencies": {
     "@axgrade/edge-conformance": "workspace:^",
     "@axgrade/edge-vercel": "workspace:^",
-    "@vercel/functions": "4.0.0",
+    "@vercel/functions": "4.0.5",
     "edge-runtime": "4.0.1",
-    "rolldown": "1.4.0"
+    "rolldown": "1.5.1"
   }
 }
