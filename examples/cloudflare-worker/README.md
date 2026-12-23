@@ -26,7 +26,7 @@ Do not give the AxGrade Worker a Custom Domain: there it would be the origin its
 
 ## Run it locally
 
-From the repository root, once: `pnpm install` and `pnpm --filter '@axgrade/example-cloudflare-worker^...' build`. Then, in this folder, in two terminals (the scripts fetch a pinned Wrangler with `pnpm dlx`; it is not a dependency because it needs an install script, which this workspace does not run):
+From the repository root, once: `pnpm install` and `pnpm --filter '@axgrade/example-cloudflare-worker^...' build`. Then, in this folder, in two terminals (the scripts fetch a pinned Wrangler with `pnpm dlx`; it is not a dependency because its packages have install scripts, which this workspace does not run; `strict-dep-builds=false` skips them instead of failing):
 
 ```sh
 pnpm dev:site   # the site alone, http://127.0.0.1:8788
