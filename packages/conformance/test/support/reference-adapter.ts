@@ -28,6 +28,8 @@ import { forwardToOrigin, methodOf } from './origin-forward.js';
 import { isPublishedVersion, referenceAgentOf } from './reference-agents.js';
 import {
   discoveryFileAt,
+  isLlmsTxt,
+  isScanner,
   isServableBody,
   scriptResponse,
 } from './reference-discovery.js';
@@ -259,24 +261,45 @@ export class ReferenceAdapter implements EdgeAdapter {
 
   private async discoveryFile(
     request: Request,
-    { path, url, contentType }: DiscoveryFileEntry,
+    entry: DiscoveryFileEntry,
   ): Promise<Response> {
-    const origin = await this.passThrough(request);
+    const isOurs = isLlmsTxt(entry.path);
 
-    if (origin.status !== 404) {
-      await this.reportDiscovery(request, {
-        path,
-        status: DiscoveryReport.OriginOwned,
-      });
+    // Constraint: /llms.txt is ours even when the site has one; AxGrade's scan still reads the site's own.
+    const early =
+      isOurs && !isScanner(request.headers)
+        ? await this.ownFile(request, entry)
+        : undefined;
 
-      return origin;
+    if (early !== undefined) {
+      return early;
     }
 
+    const origin = await this.passThrough(request);
+
+    if (origin.status === 404) {
+      return (await this.ownFile(request, entry)) ?? origin;
+    }
+
+    if (!isOurs) {
+      await this.reportDiscovery(request, {
+        path: entry.path,
+        status: DiscoveryReport.OriginOwned,
+      });
+    }
+
+    return origin;
+  }
+
+  private async ownFile(
+    request: Request,
+    { path, url, contentType }: DiscoveryFileEntry,
+  ): Promise<Response | undefined> {
     const answer = await this.callGateway(url, { isPublic: true });
     const body = answer?.status === 200 ? await answer.text() : undefined;
 
     if (body === undefined || !isServableBody(path, body)) {
-      return origin;
+      return undefined;
     }
 
     await this.reportDiscovery(request, {
@@ -289,7 +312,9 @@ export class ReferenceAdapter implements EdgeAdapter {
       ? contentType
       : `${contentType}; ${CHARSET_PARAMETER}`;
 
-    const served = new Response(body, {
+    const isHead = request.method === HttpMethod.Head.valueOf();
+
+    const served = new Response(isHead ? null : body, {
       headers: {
         [HEADER.contentType]: servedType,
         [HEADER.contentTypeOptions]: NOSNIFF,

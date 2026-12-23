@@ -1,6 +1,5 @@
 import { AgentVisitRepresentation } from './enums/agent-visit-representation.enum.js';
 import { DecisionKind } from './enums/decision-kind.enum.js';
-import type { PassThroughReason } from './enums/pass-through-reason.enum.js';
 import type { EdgeContext } from './ports.js';
 import { type HeadTag, withHead } from './web/head-links.js';
 import { isAgentVisit, type Negotiation } from './web/negotiate.js';
@@ -9,7 +8,7 @@ import type { VisitRecord } from './web/visit-event.js';
 
 export interface PassThrough {
   kind: DecisionKind.PassThrough;
-  reason: PassThroughReason;
+  isManifestOutdated: boolean;
   visit?: VisitRecord | undefined;
 }
 
@@ -35,10 +34,10 @@ export interface Exchange {
 }
 
 export function passThrough(
-  reason: PassThroughReason,
   visit?: VisitRecord,
+  isManifestOutdated = false,
 ): PassThrough {
-  return { kind: DecisionKind.PassThrough, reason, visit };
+  return { kind: DecisionKind.PassThrough, visit, isManifestOutdated };
 }
 
 export interface PageAnnouncements {

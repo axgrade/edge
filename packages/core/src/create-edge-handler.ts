@@ -37,6 +37,7 @@ export function createEdgeHandler(options: EdgeHandlerOptions): EdgeHandler {
     manifests: new ManifestStore({ config, gateway, stepAside }),
     probe: new ProbeResponder({ config, gateway }),
     discovery: new DiscoveryResponder({
+      config,
       files: new DiscoveryFiles({ config, gateway }),
       classifier,
       origins: new DiscoveryOrigins(

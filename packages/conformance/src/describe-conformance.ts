@@ -10,6 +10,7 @@ import { describeDiscoveryFiles } from './sections/discovery-files.js';
 import { describeDiscoveryReport } from './sections/discovery-report.js';
 import { describeGatewayFailures } from './sections/gateway-failures.js';
 import { describeGenerationChange } from './sections/generation-change.js';
+import { describeLlmsTxt } from './sections/llms-txt.js';
 import { describeMarkdown } from './sections/markdown.js';
 import { describePassThrough } from './sections/pass-through.js';
 import { describeSecurity } from './sections/security.js';
@@ -111,6 +112,7 @@ export function defineConformance(run: ConformanceRun): void {
       describeGatewayFailures,
       describeGenerationChange,
       describeDiscoveryFiles,
+      describeLlmsTxt,
       describeDiscoveryReport,
       describeWebMcp,
       describeTelemetry,

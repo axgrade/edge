@@ -1,5 +1,5 @@
 export function waitAtMost(
-  work: Promise<unknown>,
+  work: Promise<unknown> | undefined,
   ms: number,
 ): Promise<unknown> {
   let timer: ReturnType<typeof setTimeout> | undefined;

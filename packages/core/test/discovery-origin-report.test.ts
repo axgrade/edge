@@ -140,12 +140,12 @@ describe('reporting which discovery files the edge serves to the backend', () =>
     const harness = createHarness(gateway);
 
     await visit(harness, { path: CARD, originStatus: 404 });
-    await visit(harness, { path: LLMS, originStatus: 302 });
+    await visit(harness, { path: AGENTS, originStatus: 302 });
 
     const reports = await reportsTo(gateway);
 
     expect(reports.at(-1)?.body).toEqual(
-      reportOf([LLMS, OriginStatus.OriginOwned], [CARD, OriginStatus.Served]),
+      reportOf([AGENTS, OriginStatus.OriginOwned], [CARD, OriginStatus.Served]),
     );
   });
 
@@ -167,15 +167,15 @@ describe('reporting which discovery files the edge serves to the backend', () =>
     const gateway = reportingGateway();
     const harness = createHarness(gateway);
 
-    await visit(harness, { path: LLMS, originStatus: 404 });
-    await visit(harness, { path: LLMS, originStatus: 404 });
-    await visit(harness, { path: LLMS, originStatus: 200 });
+    await visit(harness, { path: CARD, originStatus: 404 });
+    await visit(harness, { path: CARD, originStatus: 404 });
+    await visit(harness, { path: CARD, originStatus: 200 });
 
     const reports = await reportsTo(gateway);
 
     expect(reports.map(({ body }) => body)).toEqual([
-      reportOf([LLMS, OriginStatus.Served]),
-      reportOf([LLMS, OriginStatus.OriginOwned]),
+      reportOf([CARD, OriginStatus.Served]),
+      reportOf([CARD, OriginStatus.OriginOwned]),
     ]);
   });
 
@@ -254,7 +254,7 @@ describe('reporting which discovery files the edge serves to the backend', () =>
       Promise.resolve(new Response(null, { status: 204 })),
     );
 
-    const owned = await harness.handler.handle(siteRequest(LLMS), {
+    const owned = await harness.handler.handle(siteRequest(AGENTS), {
       ...harness.context,
       next: () => Promise.resolve(new Response(ORIGIN_HTML, { status: 200 })),
     });
@@ -267,7 +267,7 @@ describe('reporting which discovery files the edge serves to the backend', () =>
 
     expect(reports.map(({ body }) => body)).toEqual([
       reportOf([CARD, OriginStatus.Served]),
-      reportOf([LLMS, OriginStatus.OriginOwned], [CARD, OriginStatus.Served]),
+      reportOf([AGENTS, OriginStatus.OriginOwned], [CARD, OriginStatus.Served]),
     ]);
   });
 

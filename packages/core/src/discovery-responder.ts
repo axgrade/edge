@@ -9,9 +9,10 @@ import type { DiscoveryFiles } from './discovery-files.js';
 import type { DiscoveryOrigins } from './discovery-origins.js';
 import { AgentVisitRepresentation } from './enums/agent-visit-representation.enum.js';
 import { DecisionKind } from './enums/decision-kind.enum.js';
+import { type EdgeConfig } from './options.js';
 import type { EdgeContext } from './ports.js';
 import { type HeadScript } from './web/head-links.js';
-import { isHomeMarkdownRequest } from './web/negotiate.js';
+import { isHomeMarkdownRequest, isOurLlmsTxtRequest } from './web/negotiate.js';
 import {
   bodyBytesOf,
   type DiscoveryFile,
@@ -19,9 +20,11 @@ import {
   replacing,
 } from './web/responses.js';
 import { type VisitRecord } from './web/visit-event.js';
+import { waitAtMost } from './web/wait.js';
 import { isWebMcpScript } from './web/web-mcp.js';
 
 export interface DiscoveryResponderDeps {
+  config: EdgeConfig;
   files: DiscoveryFiles;
   classifier: AgentClassifier;
   origins: DiscoveryOrigins;
@@ -56,11 +59,10 @@ export class DiscoveryResponder {
 
     const early = entry && this.earlyLoad(entry, target);
 
-    // Constraint: the home asked for markdown is never sent to the origin, whose home is html.
+    const isOurs = await this.isOurs(request, early);
+
     const origin =
-      entry === undefined || isHomeMarkdown
-        ? undefined
-        : await context.next(request);
+      entry === undefined || isOurs ? undefined : await context.next(request);
 
     const file =
       entry &&
@@ -72,12 +74,13 @@ export class DiscoveryResponder {
     // Constraint: any request may carry a new manifest or a due interval to the report.
     this.deps.origins.observe(
       { host: hostname, files: manifest.files, context },
-      entry &&
-        origin && {
-          path: entry.path,
-          originStatus: origin.status,
-          isServed: file !== undefined,
-        },
+      entry === undefined || isHomeMarkdown
+        ? undefined
+        : {
+            path: entry.path,
+            originStatus: origin?.status,
+            isServed: file !== undefined,
+          },
     );
 
     return file === undefined
@@ -96,6 +99,20 @@ export class DiscoveryResponder {
     return script === undefined || this.deps.origins.owns(script.path)
       ? []
       : [{ src: script.path }];
+  }
+
+  private async isOurs(
+    request: Request,
+    early: Promise<DiscoveryFile | undefined> | undefined,
+  ): Promise<boolean> {
+    // Constraint: the home asked for markdown is never sent to the origin, whose home is html. Neither is
+    // /llms.txt once ours is here; late or failed, it goes on like any other file and the download continues.
+    return (
+      isHomeMarkdownRequest(request) ||
+      (isOurLlmsTxtRequest(request) &&
+        (await waitAtMost(early, this.deps.config.manifestWaitMs)) !==
+          undefined)
+    );
   }
 
   private earlyLoad(

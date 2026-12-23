@@ -2,7 +2,6 @@ import type { EdgeManifest } from './contract.js';
 import { type EdgeDecision, passThrough } from './decision.js';
 import { AgentVisitRepresentation } from './enums/agent-visit-representation.enum.js';
 import { DecisionKind } from './enums/decision-kind.enum.js';
-import { PassThroughReason } from './enums/pass-through-reason.enum.js';
 import type { EdgeContext } from './ports.js';
 import type { RepresentationLoader } from './representation-loader.js';
 import type { StepAside } from './step-aside.js';
@@ -40,7 +39,7 @@ export class MarkdownResponder {
 
     // Constraint: ADR-380 — while the quota is used up, agents get the origin and the visit still counts.
     if (this.deps.stepAside.isActive()) {
-      return passThrough(PassThroughReason.QuotaExhausted, fallback);
+      return passThrough(fallback);
     }
 
     const loaded = await this.deps.representations.load({
@@ -54,12 +53,7 @@ export class MarkdownResponder {
     const { markdown, isManifestOutdated } = loaded;
 
     if (markdown === undefined) {
-      return passThrough(
-        isManifestOutdated
-          ? PassThroughReason.OutdatedManifest
-          : PassThroughReason.NoRepresentation,
-        fallback,
-      );
+      return passThrough(fallback, isManifestOutdated);
     }
 
     const response = markdownResponse({

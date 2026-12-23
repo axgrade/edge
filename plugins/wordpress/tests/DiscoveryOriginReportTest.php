@@ -125,9 +125,15 @@ final class DiscoveryOriginReportTest extends Edge_Test_Case {
 	}
 
 	public function test_reports_origin_owned_when_wordpress_answers_the_path_itself(): void {
-		$this->visit_discovery_path( '/llms.txt', 'HTTP/1.1 200 OK' );
+		$this->visit_discovery_path( '/.well-known/ucp', 'HTTP/1.1 200 OK' );
 
 		$this->assertSame( array( 'origin_owned' ), array_column( $this->sent_files()[0], 'status' ) );
+	}
+
+	public function test_reports_served_when_our_llms_txt_replaces_the_site_own(): void {
+		$this->visit_discovery_path( '/llms.txt', 'HTTP/1.1 200 OK', Fake_Gateway::file_of( self::LLMS_URL ) );
+
+		$this->assertSame( array( 'served' ), array_column( $this->sent_files()[0], 'status' ) );
 	}
 
 	public function test_serves_the_file_even_when_the_report_state_cannot_be_read(): void {

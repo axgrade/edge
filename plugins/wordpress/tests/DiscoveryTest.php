@@ -220,8 +220,48 @@ final class DiscoveryTest extends Edge_Test_Case {
 		$this->assertSame( 404, http_response_code() );
 	}
 
-	public function test_lets_the_site_own_file_win(): void {
+	public function test_serves_our_llms_txt_in_place_of_the_site_own(): void {
 		$this->route_origin_request( '/llms.txt' );
+		add_filter( Plugin::ORIGIN_404, static fn (): bool => false );
+		\AxGrade\Edge\header( 'HTTP/1.1 200 OK' );
+
+		$this->expectOutputString( Fake_Gateway::file_of( self::LLMS_URL ) );
+		$this->assertTrue( apply_filters( Plugin::ORIGIN_RESPONSE, false ) );
+		$this->assertSame( array( 'text/plain; charset=utf-8' ), \WP_Fake::$headers['content-type'] );
+	}
+
+	public function test_keeps_the_site_own_llms_txt_when_ours_fails_and_waits_before_asking_again(): void {
+		$this->route_origin_request( '/llms.txt' );
+		add_filter( Plugin::ORIGIN_404, static fn (): bool => false );
+		http_response_code( 200 );
+		$this->gateway->fail( Gateway_Fault::Down );
+
+		$this->expectOutputString( '' );
+		$this->assertFalse( apply_filters( Plugin::ORIGIN_RESPONSE, false ) );
+		$this->assertFalse( apply_filters( Plugin::ORIGIN_RESPONSE, false ) );
+		$this->assertSame( 200, http_response_code() );
+		$this->assertCount( 1, \WP_Fake::$requests );
+	}
+
+	public static function scanner_user_agents(): array {
+		return array(
+			array( 'AxGradeBot/1.0 (+https://axgrade.example/bot)' ),
+			array( 'axgrade/1.0 (site audit requested by a visitor)' ),
+		);
+	}
+
+	#[DataProvider( 'scanner_user_agents' )]
+	public function test_lets_the_axgrade_scan_read_the_site_own_llms_txt( string $user_agent ): void {
+		$this->route_origin_request( '/llms.txt', 'GET', self::HTML, $user_agent );
+		add_filter( Plugin::ORIGIN_404, static fn (): bool => false );
+		http_response_code( 200 );
+
+		$this->assertFalse( apply_filters( Plugin::ORIGIN_RESPONSE, false ) );
+		$this->assertSame( array(), \WP_Fake::$requests );
+	}
+
+	public function test_lets_any_other_file_of_the_site_win(): void {
+		$this->route_origin_request( '/.well-known/ucp' );
 		add_filter( Plugin::ORIGIN_404, static fn (): bool => true );
 
 		\WP_Fake::$is_404 = true;
@@ -394,7 +434,7 @@ final class DiscoveryTest extends Edge_Test_Case {
 		$this->assertNull( discovery_url_of( 'https://[2606:4700::1111]/v1/agent-surface/shop/llms.txt' ) );
 	}
 
-	private function route_origin_request( string $path, string $method = 'GET', string $accept = self::MARKDOWN ): void {
+	private function route_origin_request( string $path, string $method = 'GET', string $accept = self::MARKDOWN, string $user_agent = self::VISITOR_AGENT ): void {
 		$vault = new Key_Vault();
 		$this->assertTrue( $vault->save( Fake_Gateway::KEY, Fake_Gateway::URL ) );
 		Plugin::boot( 'axgrade-edge.php' );
@@ -404,10 +444,11 @@ final class DiscoveryTest extends Edge_Test_Case {
 
 		$server  = $_SERVER;
 		$_SERVER = array(
-			'REQUEST_METHOD' => $method,
-			'HTTP_HOST'      => self::HOST,
-			'REQUEST_URI'    => $path,
-			'HTTP_ACCEPT'    => $accept,
+			'REQUEST_METHOD'  => $method,
+			'HTTP_HOST'       => self::HOST,
+			'REQUEST_URI'     => $path,
+			'HTTP_ACCEPT'     => $accept,
+			'HTTP_USER_AGENT' => $user_agent,
 		);
 
 		try {

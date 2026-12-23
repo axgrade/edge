@@ -16,6 +16,7 @@ const LLMS_TXT = '# Acme\n> agent-ready shop\n';
 const UCP_PROFILE = '{"ucp":{"version":"2026-01-11"}}';
 const LLMS_ROUTE = '/v1/agent-surface/acme-shop/llms.txt';
 const CARD_ROUTE = '/v1/agent-surface/acme-shop/mcp-server-card.json';
+const UCP_PATH = '/.well-known/ucp';
 const UCP_ROUTE = '/v1/ucp/acme-shop/.well-known/ucp';
 
 const PUBLIC_BASE = 'https://public.axgrade.test';
@@ -35,7 +36,7 @@ const DISCOVERY_MANIFEST = manifestFixture({
       contentType: JSON_TYPE,
     },
     {
-      path: '/.well-known/ucp',
+      path: UCP_PATH,
       url: `${PUBLIC_BASE}${UCP_ROUTE}`,
       contentType: JSON_TYPE,
     },
@@ -124,10 +125,9 @@ describe('discovery files', () => {
   it('serves /.well-known/ucp when the manifest lists it', async () => {
     const harness = createHarness(discoveryGateway());
 
-    const response = await harness.handler.handle(
-      siteRequest('/.well-known/ucp'),
-      { next: () => Promise.resolve(originAnswering(404)) },
-    );
+    const response = await harness.handler.handle(siteRequest(UCP_PATH), {
+      next: () => Promise.resolve(originAnswering(404)),
+    });
 
     expect(await response.text()).toBe(UCP_PROFILE);
   });
@@ -136,14 +136,14 @@ describe('discovery files', () => {
     const gateway = discoveryGateway();
     const harness = createHarness(gateway);
 
-    await expectOriginAnswer(await harness.serve(siteRequest('/llms.txt')));
-    await expectOriginAnswer(await harness.serve(siteRequest('/llms.txt')));
-    await expectOriginAnswer(await harness.serve(siteRequest('/llms.txt')));
+    await expectOriginAnswer(await harness.serve(siteRequest(UCP_PATH)));
+    await expectOriginAnswer(await harness.serve(siteRequest(UCP_PATH)));
+    await expectOriginAnswer(await harness.serve(siteRequest(UCP_PATH)));
 
     await settle(harness);
 
     expect(
-      gateway.calledPaths().filter((path) => path === LLMS_ROUTE),
+      gateway.calledPaths().filter((path) => path === UCP_ROUTE),
     ).toHaveLength(1);
   });
 
@@ -151,16 +151,16 @@ describe('discovery files', () => {
     const gateway = discoveryGateway();
     const harness = createHarness(gateway);
 
-    await harness.serve(siteRequest('/llms.txt'));
+    await harness.serve(siteRequest(UCP_PATH));
     await settle(harness);
     harness.clock.advance(DISCOVERY_MANIFEST.ttlSeconds * 1000);
 
     const before = gateway.calledPaths().length;
 
-    await expectOriginAnswer(await harness.serve(siteRequest('/llms.txt')));
+    await expectOriginAnswer(await harness.serve(siteRequest(UCP_PATH)));
     await settle(harness);
 
-    expect(gateway.calledPaths().slice(before)).not.toContain(LLMS_ROUTE);
+    expect(gateway.calledPaths().slice(before)).not.toContain(UCP_ROUTE);
   });
 
   it('loads the file while the origin answers, so a cold start waits for the slower one, not both', async () => {
@@ -168,7 +168,7 @@ describe('discovery files', () => {
     const harness = createHarness(gateway);
     const asked: string[] = [];
 
-    await harness.handler.handle(siteRequest('/llms.txt'), {
+    await harness.handler.handle(siteRequest(UCP_PATH), {
       next: () => {
         asked.push(...gateway.calledPaths());
 
@@ -176,7 +176,7 @@ describe('discovery files', () => {
       },
     });
 
-    expect(asked).toContain(LLMS_ROUTE);
+    expect(asked).toContain(UCP_ROUTE);
   });
 
   it('serves a new file at the same URL and generation once its max-age is over, and the old one while the gateway fails', async () => {

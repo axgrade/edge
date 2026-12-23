@@ -111,6 +111,10 @@ describe('HTML of an approved path', () => {
 describe('discovery files', () => {
   const LLMS_URL = `${SITE}${LLMS_PATH}`;
 
+  // Constraint: AxGrade's scan asks the origin first, as every request for another discovery file does.
+  const scanRequest = (): Request =>
+    new Request(LLMS_URL, { headers: { 'user-agent': 'AxGradeBot/1.0' } });
+
   function discoveryWith(fetchOrigin: FetchOrigin): VercelMiddleware {
     return new VercelMiddleware({
       handler: handlerWith(new FakeGateway(true)),
@@ -143,15 +147,24 @@ describe('discovery files', () => {
     expect(fetchOrigin).not.toHaveBeenCalled();
   });
 
+  it('serves our /llms.txt without an origin check', async () => {
+    const response = await discoveryWith(NO_ORIGIN_CHECK).handle(
+      new Request(LLMS_URL),
+      { waitUntil: vi.fn() },
+    );
+
+    expect(await response.text()).toBe(LLMS_TEXT);
+    expect(response.headers.has(CONTINUE_HEADER)).toBe(false);
+  });
+
   it('serves the file when the origin check answers 404', async () => {
     const fetchOrigin = vi.fn<FetchOrigin>(() =>
       Promise.resolve(new Response(null, { status: 404 })),
     );
 
-    const response = await discoveryWith(fetchOrigin).handle(
-      new Request(LLMS_URL),
-      { waitUntil: vi.fn() },
-    );
+    const response = await discoveryWith(fetchOrigin).handle(scanRequest(), {
+      waitUntil: vi.fn(),
+    });
 
     const [check] = fetchOrigin.mock.calls.map(([request]) => request);
 
@@ -169,7 +182,7 @@ describe('discovery files', () => {
   it('lets Vercel serve the origin when the origin check answers 200', async () => {
     const response = await discoveryWith(() =>
       Promise.resolve(new Response(null, { status: 200 })),
-    ).handle(new Request(LLMS_URL), { waitUntil: vi.fn() });
+    ).handle(scanRequest(), { waitUntil: vi.fn() });
 
     expect([...response.headers]).toEqual([[CONTINUE_HEADER, '1']]);
   });
@@ -177,7 +190,7 @@ describe('discovery files', () => {
   it('lets Vercel serve the origin when the origin check times out', async () => {
     const response = await discoveryWith(() =>
       Promise.reject(new DOMException('timed out', 'TimeoutError')),
-    ).handle(new Request(LLMS_URL), { waitUntil: vi.fn() });
+    ).handle(scanRequest(), { waitUntil: vi.fn() });
 
     expect([...response.headers]).toEqual([[CONTINUE_HEADER, '1']]);
   });

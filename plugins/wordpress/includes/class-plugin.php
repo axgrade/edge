@@ -305,7 +305,7 @@ final class Plugin {
 	}
 
 	/**
-	 * Loads a listed file only when the origin confirms its final 404.
+	 * Loads a listed file only when the origin confirms its final 404, and /llms.txt also in place of the site's own.
 	 *
 	 * @param Edge_Request $request Visitor request.
 	 * @param Decision     $file    Manifest entry and generation.
@@ -317,16 +317,21 @@ final class Plugin {
 				return $this->discovery->answer( $request, $file->file, $file->generation, true );
 			}
 
-			$is_404 = 404 === http_response_code() && true === apply_filters( self::ORIGIN_404, false, $request->path );
-			$answer = $is_404 ? $this->discovery->answer( $request, $file->file, $file->generation ) : null;
+			$is_404      = 404 === http_response_code() && true === apply_filters( self::ORIGIN_404, false, $request->path );
+			$is_llms_txt = Contract::LLMS_TXT_PATH === $file->file->path;
+
+			// Constraint: /llms.txt is ours even when WordPress has one; AxGrade's scan still reads the site's own.
+			$is_ours = $is_llms_txt && 200 === http_response_code() && 1 !== preg_match( Contract::AXGRADE_SCANNER, $request->user_agent );
+			$answer  = $is_404 || $is_ours ? $this->discovery->answer( $request, $file->file, $file->generation ) : null;
 		} catch ( \Throwable $error ) {
-			// Constraint: keep the origin's 404 when the integration or the gateway fails.
+			// Constraint: keep the origin's answer when the integration or the gateway fails.
 			return null;
 		}
 
-		// Constraint: the origin's non-404 owns the path, our file replacing its 404 is served; a failed download tells nothing.
-		if ( ! $is_404 || null !== $answer ) {
-			$this->observe_discovery( $request, $file, $is_404 ? Origin_Reporter::SERVED : Origin_Reporter::OWNED );
+		// Constraint: the origin's non-404 owns the path, except /llms.txt, which is never the origin's; our file is served;
+		// a failed download tells nothing.
+		if ( null !== $answer || ( ! $is_404 && ! $is_llms_txt ) ) {
+			$this->observe_discovery( $request, $file, null === $answer ? Origin_Reporter::OWNED : Origin_Reporter::SERVED );
 		}
 
 		return $answer;

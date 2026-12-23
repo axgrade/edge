@@ -11,11 +11,11 @@ import {
   XML_UTF8,
 } from '../contract.js';
 import {
-  ORIGIN_PATH,
   SLOW_TEST_TIMEOUT_MS,
   UCP_PROFILE,
   WARM_UP_PATH,
 } from '../defaults.js';
+import { AgentsFile } from '../enums/agents-file.enum.js';
 import { ConformanceProfile } from '../enums/conformance-profile.enum.js';
 import { GatewayFault } from '../enums/gateway-fault.enum.js';
 import { discoveryFileBody, SITEMAP_BODY } from '../fixture-text.js';
@@ -68,7 +68,7 @@ export function describeDiscoveryFiles(suite: ConformanceSuite): void {
     });
 
     it('lets the origin win when it serves the file itself', async () => {
-      await checks.passesThrough([htmlRequest(ORIGIN_PATH.ownDiscoveryFile)]);
+      await checks.passesThrough([htmlRequest(AgentsFile.Path)]);
     });
 
     describeSitemap(suite);

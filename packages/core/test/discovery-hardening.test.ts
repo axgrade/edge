@@ -270,6 +270,7 @@ describe('discovery generations', () => {
     const client = new GatewayClient(config);
 
     const responder = new DiscoveryResponder({
+      config,
       files: new DiscoveryFiles({ config, gateway: client }),
       classifier: new AgentClassifier({
         config,

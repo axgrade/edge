@@ -101,7 +101,7 @@ There is no path matcher: every request that reaches the hook goes to the core, 
 
 5. **Core answer.** For markdown and for the installation probe (`/_axgrade/probe/<nonce>`), the core returns a complete response. The host reads that body into memory (the markdown text, or the gateway's probe answer), then writes status, headers and body with `res.writeHead` and `res.end`. Fastify's reply is hijacked first, so Fastify sends nothing of its own. Koa sees the response already ended and writes nothing after it. A `HEAD` answer has the markdown headers and no body.
 
-6. **Discovery files.** The core serves a file listed in the manifest only when your app answers that path with `404`, so on `/llms.txt`, `/agents.md` and `/.well-known/*` the host runs your app first and holds its answer:
+6. **Discovery files.** [`/llms.txt` is ours](../core/README.md#llmstxt-is-ours) even when your app has one, and your app is asked only when ours is missing or late. The core serves any other file listed in the manifest only when your app answers that path with `404`, so on `/llms.txt`, `/agents.md` and `/.well-known/*` the host runs your app first and holds its answer:
    - Express calls `next()`; Fastify returns from the hook so the route runs; Koa awaits `next()`.
    - The host wraps `res.writeHead`, `write`, `end` and `flushHeaders`. The first of these calls gives the core your app's status; nothing is sent yet. On Koa, a `ctx.body` answer is written after the middleware chain returns, so its status is `ctx.status` once `next()` resolves.
    - When the core keeps your answer (anything but a `404`, a path the manifest does not list, or a failed file download), the held calls are replayed in order, unchanged.

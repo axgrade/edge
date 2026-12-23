@@ -24,6 +24,7 @@ import {
   SITE_URL,
 } from './defaults.js';
 import { AgentClass } from './enums/agent-class.enum.js';
+import { AgentsFile } from './enums/agents-file.enum.js';
 import { DirectoryAgent } from './enums/directory-agent.enum.js';
 import { DirectoryOperator } from './enums/directory-operator.enum.js';
 import { HeadDocument } from './enums/head-document.enum.js';
@@ -62,12 +63,12 @@ export const MCP_ROUTE = `${McpExchange.Path}/${BUSINESS_SLUG}`;
 
 export function publicFiles(): PublicFile[] {
   return [
-    {
-      path: HomeFile.Path,
-      route: `${GATEWAY_PATH.agentSurface}${BUSINESS_SLUG}/${HomeFile.FileName}`,
-      contentType: HomeFile.ContentType,
-      body: discoveryFileBody(HomeFile.FileName),
-    },
+    ...[HomeFile, AgentsFile].map(({ FileName, Path, ContentType }) => ({
+      path: Path,
+      route: `${GATEWAY_PATH.agentSurface}${BUSINESS_SLUG}/${FileName}`,
+      contentType: ContentType,
+      body: discoveryFileBody(FileName),
+    })),
     ...Object.values(DISCOVERY_FILE).map(({ fileName, path, contentType }) => ({
       path,
       route: `${GATEWAY_PATH.agentSurface}${BUSINESS_SLUG}/${fileName}`,

@@ -3,12 +3,8 @@ import { LLMS_PATH, LLMS_TEXT, ORIGIN_HTML } from './support/fixtures.js';
 import { createWorkerHarness, siteRequest } from './support/worker-harness.js';
 
 describe('discovery files', () => {
-  it('serves a manifest file when the origin answers 404', async () => {
+  it('serves our /llms.txt without asking the origin, even when the site has its own', async () => {
     const harness = createWorkerHarness();
-
-    harness.network.answerFromOrigin(() =>
-      Promise.resolve(new Response('not found', { status: 404 })),
-    );
 
     const response = await harness.serve(siteRequest(LLMS_PATH));
 
@@ -20,13 +16,15 @@ describe('discovery files', () => {
 
     expect(response.headers.get('x-content-type-options')).toBe('nosniff');
     expect(await response.text()).toBe(LLMS_TEXT);
-    expect(harness.network.receivedByOrigin()).toHaveLength(1);
+    expect(harness.network.receivedByOrigin()).toEqual([]);
   });
 
-  it('lets the origin win when it has its own file', async () => {
+  it("lets AxGrade's scan read the site's own /llms.txt", async () => {
     const harness = createWorkerHarness();
 
-    const response = await harness.serve(siteRequest(LLMS_PATH));
+    const response = await harness.serve(
+      siteRequest(LLMS_PATH, { headers: { 'user-agent': 'AxGradeBot/1.0' } }),
+    );
 
     expect(await response.text()).toBe(ORIGIN_HTML);
   });
