@@ -1,5 +1,88 @@
 # @axgrade/edge-node
 
+## 0.2.0
+
+### Minor Changes
+
+- serve MCP, home markdown and discovery links on the site's own domain
+  
+  When the manifest names an MCP server, every adapter now answers exactly /mcp
+  on the site's domain with MCP Streamable HTTP, relayed to that fixed server.
+  The site is asked first: a site with its own /mcp keeps it. Only the body (at
+  most 1 MiB), the MCP headers and a Bearer Authorization are relayed; cookies,
+  the site's own credentials and every other header stay on the site, and no
+  Set-Cookie comes back. Answers stream unbuffered and carry
+  X-AxGrade-Installation. The WordPress plugin relays POST and DELETE and
+  answers GET /mcp with 405 and Allow, as the transport allows for a server
+  without an event stream. Netlify's function config now also takes POST and
+  DELETE, which the core passes straight to the site on any other path.
+  
+  After the response, every adapter reports to the gateway who answers /mcp
+  (PUT /v1/edge/mcp-origin with the edge key and only { host, status }:
+  served or origin_owned) when it changes and at most every 6 hours, retrying
+  after Retry-After or a minute; WordPress sends it from WP-Cron. A HEAD /mcp
+  reports without being relayed. Nothing is reported without an MCP server in
+  the manifest, and no visitor ever waits for the report.
+  
+  The home page now answers an Accept that prefers markdown with the manifest's
+  /index.md file and Vary: Accept, and its HTML gets Vary: Accept and one RFC
+  8288 Link per discovery file the manifest serves (/index.md, /sitemap.xml,
+  /openapi.json, /.well-known/api-catalog, /.well-known/ard.json). Every HTML
+  page the adapter negotiates now carries Vary: Accept.
+  
+  The Next.js recommended matcher adds '/mcp'.
+- vary on User-Agent and answer text/plain to opted-in assistants
+  
+  When the manifest opts a classified agent class in (for example
+  assistant_user), the User-Agent decides between markdown and HTML on an
+  approved path. Both answers of that path now carry
+  `Vary: Accept, User-Agent`, so a cache in front of the site keys them
+  correctly. Without an opt-in, or with only agent_browser listed, nothing
+  changes: `Vary: Accept` as before. Pages outside the approved paths get no
+  new Vary.
+  
+  The markdown keeps `Content-Type: text/markdown; charset=utf-8` when Accept
+  names text/markdown and on `.md` URLs. Otherwise (an opted-in assistant that
+  asked for HTML) the same markdown body is sent as `text/plain; charset=utf-8`,
+  since some assistant fetchers accept only text/plain and text/html.
+  
+  Node: the HTML of an approved page now gets the Vary the core chose, also on
+  pages approved only by a prefix.
+- expose the agent version links for page templates
+  
+  axgradeHead(req) returns the <link> tags (the .md twin, /llms.txt and the MCP
+  server card) of a page with an announced markdown twin, and an empty string
+  otherwise, so a template can print them in its <head>: axgradeHead(req) in
+  Express, axgradeHead(request.raw) in Fastify, axgradeHead(ctx.req) in Koa. The
+  middleware still never rewrites the app's HTML.
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @axgrade/edge-core@0.2.0
+
 ## 0.1.1
 
 ### Patch Changes

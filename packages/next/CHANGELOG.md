@@ -1,5 +1,95 @@
 # @axgrade/edge-next
 
+## 0.2.0
+
+### Minor Changes
+
+- serve MCP, home markdown and discovery links on the site's own domain
+  
+  When the manifest names an MCP server, every adapter now answers exactly /mcp
+  on the site's domain with MCP Streamable HTTP, relayed to that fixed server.
+  The site is asked first: a site with its own /mcp keeps it. Only the body (at
+  most 1 MiB), the MCP headers and a Bearer Authorization are relayed; cookies,
+  the site's own credentials and every other header stay on the site, and no
+  Set-Cookie comes back. Answers stream unbuffered and carry
+  X-AxGrade-Installation. The WordPress plugin relays POST and DELETE and
+  answers GET /mcp with 405 and Allow, as the transport allows for a server
+  without an event stream. Netlify's function config now also takes POST and
+  DELETE, which the core passes straight to the site on any other path.
+  
+  After the response, every adapter reports to the gateway who answers /mcp
+  (PUT /v1/edge/mcp-origin with the edge key and only { host, status }:
+  served or origin_owned) when it changes and at most every 6 hours, retrying
+  after Retry-After or a minute; WordPress sends it from WP-Cron. A HEAD /mcp
+  reports without being relayed. Nothing is reported without an MCP server in
+  the manifest, and no visitor ever waits for the report.
+  
+  The home page now answers an Accept that prefers markdown with the manifest's
+  /index.md file and Vary: Accept, and its HTML gets Vary: Accept and one RFC
+  8288 Link per discovery file the manifest serves (/index.md, /sitemap.xml,
+  /openapi.json, /.well-known/api-catalog, /.well-known/ard.json). Every HTML
+  page the adapter negotiates now carries Vary: Accept.
+  
+  The Next.js recommended matcher adds '/mcp'.
+- serve the WebMCP script and load it on approved pages
+  
+  When WebMCP is turned on for your installation, your domain serves
+  /.well-known/axgrade/webmcp.js, and your approved pages load it with one
+  deferred, same-origin script tag, so agents that drive a browser can call your
+  site's tools. It is off by default, and while it is off nothing changes.
+  
+  Cloudflare adds the tag itself. In Next.js, AxgradeHead renders it, with an
+  optional nonce for a strict Content Security Policy. In Node, axgradeHead(req)
+  returns it. On Vercel and Netlify without Next.js, add the tag to your template.
+  Pages outside your approved paths are never changed.
+- add AxgradeHead for the agent version links in <head>
+  
+  <AxgradeHead path="/page" /> is an async server component that renders the
+  <link> tags (the .md twin, /llms.txt and the MCP server card) of a page with an
+  announced markdown twin, and nothing otherwise. It reads the manifest with
+  AXGRADE_EDGE_KEY in the rendering process; React 19 hoists the tags into
+  <head>. react is now a peer dependency (already required by Next.js).
+
+### Patch Changes
+
+- wait for the manifest on the first render so prerendered pages keep their tags
+- always end a gateway call at its timeout
+  
+  On Node.js up to at least 26.13, a call to a gateway that accepted the
+  connection and then went silent could wait far past its timeout: the timeout
+  was set on the Request, which holds it weakly, so a garbage collection during
+  the call lost it and the visitor kept waiting. This affected every gateway
+  call (manifest, markdown, discovery files, telemetry) and, on Next.js and
+  Vercel, the check of the site's own discovery files. The timeout now goes to
+  fetch itself, which keeps it, so the site's own answer is served on time also
+  when the gateway stalls in the middle of a body.
+  
+  Update if you run the adapter on Node.js, Next.js or Vercel.
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @axgrade/edge-core@0.2.0
+
 ## 0.1.1
 
 ### Patch Changes
