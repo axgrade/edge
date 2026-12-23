@@ -102,8 +102,15 @@ export function defineConformance(run: ConformanceRun): void {
       gateway.reset();
       gatewayServer.reset();
       await adapter.restart();
-      // Constraint: a background report the previous case sent just before the restart is not this case's call.
-      gatewayServer.reset();
+
+      // Constraint: a background report of the previous case is not this case's call, and it may still be on its way
+      // after a reset. An adapter over HTTP keeps its fixed gateway and dropped its state above; any other gets a new
+      // gateway address, which the previous case's adapter does not know.
+      if (resetUrl === undefined) {
+        await gatewayServer.moveToNewPort();
+      } else {
+        gatewayServer.reset();
+      }
     });
 
     for (const describeSection of [
