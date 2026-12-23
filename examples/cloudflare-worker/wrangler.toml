@@ -1,0 +1,17 @@
+# The AxGrade Worker: a route in front of the site. Replace shop.example.com and example.com with your host and zone.
+name = "axgrade-edge"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+# The whole host: /llms.txt, /.well-known/* and the installation probe are answered only on paths the route covers.
+routes = [{ pattern = "shop.example.com/*", zone_name = "example.com" }]
+
+# The key is a secret, never a [vars] entry: wrangler secret put AXGRADE_EDGE_KEY
+# Only for another AxGrade environment (staging: https://api.staging.axgrade.info):
+# [vars]
+# AXGRADE_EDGE_GATEWAY_URL = "https://api.staging.axgrade.info"
+
+# wrangler dev only: the site is the other local Worker (pnpm dev:site).
+[dev]
+host = "127.0.0.1:8788"
+upstream_protocol = "http"

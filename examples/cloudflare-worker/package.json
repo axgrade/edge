@@ -1,0 +1,19 @@
+{
+  "name": "@axgrade/example-cloudflare-worker",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A static store on Cloudflare with @axgrade/edge-cloudflare on a route in front of it, runnable locally and deployable to a zone. Never published.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "wrangler": "pnpm dlx wrangler@4.176.0",
+    "dev:site": "pnpm dlx wrangler@4.176.0 dev --config site/wrangler.toml --port 8788 --inspector-port 9230",
+    "dev": "pnpm dlx wrangler@4.176.0 dev --port 8787 --inspector-port 9229",
+    "deploy:site": "pnpm dlx wrangler@4.176.0 deploy --config site/wrangler.toml",
+    "deploy": "pnpm dlx wrangler@4.176.0 deploy",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@axgrade/edge-cloudflare": "workspace:^"
+  }
+}

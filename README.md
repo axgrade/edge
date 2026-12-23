@@ -90,6 +90,7 @@ Installation instructions arrive with each adapter's first release. You will nee
 | ------------------- | ------------------------------------------------------------------------------------- |
 | `packages/core`     | runtime-neutral core: every decision, on the Fetch API only                           |
 | `packages/*`        | one thin host per runtime and the conformance suite every adapter must pass (planned) |
+| `examples/*`        | runnable sites with an adapter installed: a Next.js store and a Cloudflare Worker     |
 | `plugins/wordpress` | WordPress plugin in PHP, GPL-2.0-or-later                                             |
 | `contracts/`        | the manifest JSON Schema published by Axgrade, pinned by SHA-256                      |
 | `docs/`             | architecture, decision records, maintainer settings and brand assets                  |
