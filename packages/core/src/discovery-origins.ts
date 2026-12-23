@@ -1,4 +1,5 @@
 import { type DiscoveryFileEntry } from './contract.js';
+import { DiscoveryFilePath } from './enums/discovery-file-path.enum.js';
 import { OriginStatus } from './enums/origin-report.enum.js';
 import { type OriginReporter } from './origin-reporter.js';
 import { type EdgeContext } from './ports.js';
@@ -14,7 +15,8 @@ export interface DiscoverySite {
 
 export interface DiscoveryOutcome {
   path: string;
-  originStatus: number;
+  // Constraint: absent when our file was sent without asking the origin.
+  originStatus: number | undefined;
   isServed: boolean;
 }
 
@@ -67,12 +69,15 @@ export class DiscoveryOrigins {
     originStatus,
     isServed,
   }: DiscoveryOutcome): ReportedFile | undefined {
-    // Constraint: the origin's non-404 owns the path; our file replacing its 404 is served; a failed download tells nothing.
-    if (originStatus !== 404) {
-      return { path, status: OriginStatus.OriginOwned };
+    if (isServed) {
+      return { path, status: OriginStatus.Served };
     }
 
-    return isServed ? { path, status: OriginStatus.Served } : undefined;
+    // Constraint: the origin's non-404 owns the path, except /llms.txt, where it is only the fallback of a late or
+    // failed download; a failed download on its 404 tells nothing.
+    return originStatus === 404 || path === DiscoveryFilePath.LlmsTxt.valueOf()
+      ? undefined
+      : { path, status: OriginStatus.OriginOwned };
   }
 
   private snapshot(): string {

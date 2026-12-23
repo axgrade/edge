@@ -7,7 +7,6 @@ import {
 import { type EdgeDecision, passThrough } from './decision.js';
 import { DecisionKind } from './enums/decision-kind.enum.js';
 import { GatewayAccess } from './enums/gateway-access.enum.js';
-import { PassThroughReason } from './enums/pass-through-reason.enum.js';
 import type { GatewayClient } from './gateway-client.js';
 import type { EdgeConfig } from './options.js';
 
@@ -30,7 +29,7 @@ export class ProbeResponder {
     const reply = await this.forward(url.host, nonce);
 
     if (reply === undefined) {
-      return passThrough(PassThroughReason.ProbeRefused);
+      return passThrough();
     }
 
     return {

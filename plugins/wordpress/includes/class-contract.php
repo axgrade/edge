@@ -52,6 +52,7 @@ final class Contract {
 	const CACHE_KEY_SEPARATOR  = '|';
 	const MARKDOWN_SUFFIX      = '.md';
 	const ROOT_TWIN            = '/index.md';
+	const LLMS_TXT_PATH        = '/llms.txt';
 	const ROOT_PATH            = '/';
 	const SUPPORTED_MAJOR      = '1';
 	const VARY_VALUE           = 'Accept';
@@ -127,6 +128,9 @@ final class Contract {
 
 	// Constraint: AXG-588 and contract.md — the install probe path.
 	const PROBE_PATH = '#^/_axgrade/probe/(?<nonce>[\w-]{1,128})$#';
+
+	// Constraint: the exact product tokens of AxGrade's own scanners, which read the site's own /llms.txt.
+	const AXGRADE_SCANNER = '#(?:^|\s)axgrade(?:bot)?/#i';
 
 	// Constraint: ADR-287 §2 — an unknown major contract version means pass everything through.
 	const CONTRACT_VERSION = '#^edge-manifest/(?<major>\d+)$#';

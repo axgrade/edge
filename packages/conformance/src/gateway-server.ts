@@ -32,16 +32,23 @@ export class GatewayServer {
   private readonly requests: ReceivedRequest[] = [];
   private readonly held = new Set<HeldExchange>();
   private readonly waiters = new Set<CallWaiter>();
-  private readonly server = new FixtureServer({
-    handle: (request, response) => {
-      this.serve(request, response);
-    },
-  });
+  private server = this.createServer();
 
   constructor(private readonly deps: GatewayServerDeps) {}
 
   start(port: number): Promise<void> {
     return this.server.listen(port);
+  }
+
+  async moveToNewPort(): Promise<void> {
+    const previous = this.server;
+
+    // Order: the new server listens before the old one closes, so the system never gives it the same port.
+    this.server = this.createServer();
+    await this.server.listen(0);
+    this.reset();
+    await previous.close();
+    this.reset();
   }
 
   url(): string {
@@ -88,6 +95,14 @@ export class GatewayServer {
   async close(): Promise<void> {
     this.reset();
     await this.server.close();
+  }
+
+  private createServer(): FixtureServer {
+    return new FixtureServer({
+      handle: (request, response) => {
+        this.serve(request, response);
+      },
+    });
   }
 
   private serve(request: ReceivedRequest, response: ServerResponse): void {

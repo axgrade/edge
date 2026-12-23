@@ -114,6 +114,7 @@ The calls, their timeouts and the telemetry batch are the core's; they are liste
 ### 7. Known limits on Netlify
 
 - **Paths are static.** Approved prefixes added in the dashboard are not covered until you add them to `edgeFunctionConfig` and redeploy. Pages approved by exact path (hash) are covered only if a listed prefix includes them; `['/']` covers everything.
+- **[`/llms.txt` is ours](../core/README.md#llmstxt-is-ours)**, even when your site has one: your site is asked only when ours is missing or late.
 - **Discovery files at other paths.** The config routes `/llms.txt`, `/agents.md` and `/.well-known/*`. A file the manifest lists at any other path is served only if a listed prefix covers it.
 - **Unverified on the platform.** The tests call the function with a stand-in `Context`; checking it with `netlify dev` and a real deployment is tracked in AXG-599.
 - **The WebMCP tag is yours to add**: while your installation has WebMCP on (off by default), your domain serves `/.well-known/axgrade/webmcp.js`, but your HTML is never rewritten. On Next.js `AxgradeHead` from `@axgrade/edge-next` adds the tag. On another framework, write `<script src="/.well-known/axgrade/webmcp.js" defer></script>` in the template of your approved pages, and remove it before turning WebMCP off, or the browser console shows a `404`. `script-src 'self'` allows it; with a nonce or `'strict-dynamic'`, add your nonce to the tag. Details: [WebMCP script](../../docs/architecture.md#webmcp-script).

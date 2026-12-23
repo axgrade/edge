@@ -99,7 +99,7 @@ The same component renders the WebMCP tag, `<script src="/.well-known/axgrade/we
 
 ### Discovery files
 
-A middleware runs before your routes and never sees their answer, and the core serves a discovery file only where your site answers `404`. So for `/llms.txt`, `/agents.md` and `/.well-known/*` the middleware first sends a `HEAD` request for the same URL to your site, with only the header `x-axgrade-origin-check: 1` (the middleware lets that request straight through). If your site answers `404`, the middleware serves the file the manifest lists (for example `/llms.txt`, `/.well-known/mcp/server-card.json`, `/.well-known/agent-card.json`, `/.well-known/ucp`); any other answer, or a check that fails or takes longer than 1.5 s, leaves your site's answer untouched. A file of your own always wins, and there is no route to add.
+A middleware runs before your routes and never sees their answer, and the core serves a discovery file only where your site answers `404`. The exception: [`/llms.txt` is ours](../core/README.md#llmstxt-is-ours) even when your site has one, and your site is asked only when ours is missing or late. So for `/llms.txt`, `/agents.md` and `/.well-known/*` the middleware first sends a `HEAD` request for the same URL to your site, with only the header `x-axgrade-origin-check: 1` (the middleware lets that request straight through). If your site answers `404`, the middleware serves the file the manifest lists (for example `/llms.txt`, `/.well-known/mcp/server-card.json`, `/.well-known/agent-card.json`, `/.well-known/ucp`); any other answer, or a check that fails or takes longer than 1.5 s, leaves your site's answer untouched. A file of your own always wins, and there is no route to add.
 
 ### MCP on your domain
 

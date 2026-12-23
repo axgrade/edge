@@ -5,7 +5,7 @@ Cloudflare Worker host of [`@axgrade/edge-core`](../core). It runs on a proxied 
 What it does, in one line each:
 
 - `GET`/`HEAD` of an approved path that asks for markdown (or its `.md` twin) gets the representation from Axgrade; any other request goes to your origin byte for byte, through `fetch(request)`.
-- Discovery files listed in the manifest (for example `/llms.txt`, `/agents.md`, `/.well-known/mcp/server-card.json`, `/.well-known/ucp`) are served when your origin answers `404` for them; your own file always wins.
+- Discovery files listed in the manifest (for example `/llms.txt`, `/agents.md`, `/.well-known/mcp/server-card.json`, `/.well-known/ucp`) are served when your origin answers `404` for them; your own file wins, except `/llms.txt`: [`/llms.txt` is ours](../core/README.md#llmstxt-is-ours) even when your site has one.
 - While your agent-answer quota is used up (step-aside), no markdown is served: agent requests go to your origin and are still counted.
 - Any failure (gateway down or slow, invalid manifest, revoked or missing key, thrown error) passes the request to your origin. The Worker never answers with an error of its own; if your origin itself fails, the visitor gets the origin's error, as without the Worker.
 - Representations are cached in the Worker's own named Cache API cache (`caches.open('axgrade-representations')`), never in the zone cache that serves your HTML, keyed `tenant|host|path|generation|format`; a representation of another installation or generation is neither served nor stored.
@@ -156,7 +156,7 @@ Deploy to staging first and check it:
 wrangler deploy --env staging
 curl -sI https://staging.example.com/pricing                               # your site, unchanged
 curl -s -H 'Accept: text/markdown' https://staging.example.com/pricing     # markdown, once approved
-curl -s https://staging.example.com/llms.txt                               # your file, or the one from Axgrade
+curl -s https://staging.example.com/llms.txt                               # always the one from AxGrade
 curl -s -X POST https://staging.example.com/contact -d 'x=1' -o /dev/null -w '%{http_code}\n'  # your origin's answer
 ```
 

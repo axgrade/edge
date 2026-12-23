@@ -1,5 +1,6 @@
-import { HEADER, SITEMAP_PATH } from '../../src/contract.js';
+import { DISCOVERY_FILE, HEADER, SITEMAP_PATH } from '../../src/contract.js';
 import { sha256Hex } from '../../src/defaults.js';
+import { ScannerUserAgent } from '../../src/enums/scanner-user-agent.enum.js';
 import { WebMcpScript } from '../../src/enums/web-mcp-script.enum.js';
 import {
   type DiscoveryFileEntry,
@@ -33,6 +34,18 @@ function isListable(
 ): boolean {
   // Constraint: the script is served only while webMcp names exactly its path.
   return path !== WebMcpScript.Path.valueOf() || webMcp?.scriptPath === path;
+}
+
+export function isLlmsTxt(path: string): boolean {
+  return path === DISCOVERY_FILE.llmsTxt.path;
+}
+
+export function isScanner(headers: Headers): boolean {
+  const userAgent = headers.get(HEADER.userAgent);
+
+  return Object.values(ScannerUserAgent).some(
+    (scanner) => scanner.valueOf() === userAgent,
+  );
 }
 
 export function scriptResponse(request: Request, served: Response): Response {

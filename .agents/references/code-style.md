@@ -43,7 +43,7 @@ A reader finds anything by its kind. A package's `src/` is flat with these files
 | `options.ts` | the public options type a host passes, and `resolveConfig(options)` that applies defaults and normalises once (gateway URL, identity header) into the internal `EdgeConfig` |
 | `defaults.ts` | every tunable value in one place (timeouts, retry delay, cache bytes, telemetry buffer size, flush interval), each with a `// Constraint:` when a spec fixes it |
 | `contract.ts` | protocol values fixed by ADR-287/ADR-133: header names, media types, gateway paths, cache-control, contract version; nothing tunable |
-| `enums/<name>.enum.ts` | one string `enum` per file for every closed set of values (`DecisionKind`, `PassThroughReason`, `ManifestFreshness`, `VisitOutcome`, `RepresentationFormat`, `AgentLevel`); members PascalCase, values the wire string |
+| `enums/<name>.enum.ts` | one string `enum` per file for every closed set of values (`DecisionKind`, `ManifestFreshness`, `VisitOutcome`, `RepresentationFormat`, `AgentLevel`); members PascalCase, values the wire string |
 | `ports.ts` | the interfaces a runtime implements (cache, clock, fetch, `waitUntil`) |
 | `<component>.ts` | one class each (`edge-handler.ts`, `gateway-client.ts`, `manifest-store.ts`, `representation-loader.ts`, `visit-telemetry.ts`, `memory-cache.ts`) |
 | `create-edge-handler.ts` | wiring only: `resolveConfig` + `new` of each component |
@@ -65,7 +65,7 @@ Check column: **lint** = ESLint · **review** = not machine-checked, you own it.
 | **More than 2 parameters → one named input object** (`interface CacheKeyInput`) | lint `max-params` 2 |
 | **No inline object types**: name every input and return shape, tests included | lint `edge/named-object-contracts` |
 | **Validate unknown input once, at the boundary** (manifest, gateway responses, request headers) and pass typed values inward; never re-validate between internal calls | review |
-| **Failure is a value, not an exception, inside the core**: a step that can fail returns a discriminated union (`{ kind: DecisionKind.PassThrough, reason: PassThroughReason.NoManifest }`), and the caller decides; one `try/catch` in `EdgeHandler.handle` turns an unexpected error into pass-through; no `String(error)` or error text in decisions | review |
+| **Failure is a value, not an exception, inside the core**: a step that can fail returns a discriminated union (`{ kind: DecisionKind.PassThrough, isManifestOutdated }`), and the caller decides; one `try/catch` in `EdgeHandler.handle` turns an unexpected error into pass-through; no `String(error)` or error text in decisions | review |
 | **Guard clauses first**, happy path unindented, no `else` after `return` | lint `no-else-return`, `max-depth` 3 |
 | **Guards read a name**: assign a `??` default to a named const before the guard; a predicate is named for the condition the guard checks (`isPassThrough`, not `!isServed`) | lint `edge/no-fallback-in-guard`, `edge/no-negated-own-predicate` |
 | **Bindings name the concept** (`manifest`, `decision`), never `data`, `result`, `value`, `item`, `tmp` | lint `edge/domain-binding-names` |

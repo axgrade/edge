@@ -8,11 +8,13 @@
 namespace AxGrade\Edge;
 
 /**
- * Called only once WordPress has answered 404 for the path, so the site's own file always wins; nothing is written to disk.
+ * Called once WordPress has answered: a 404 for any listed path, or its own /llms.txt, which ours replaces. Nothing is written to disk.
  */
 final class Discovery_Responder {
 
 	const TRANSIENT_PREFIX = 'axgrade_edge_file_';
+	// Constraint: never a string, so a failed download is never served as a file.
+	const FAILED = array();
 
 	/**
 	 * Dependencies.
@@ -28,7 +30,7 @@ final class Discovery_Responder {
 	) {}
 
 	/**
-	 * The file, or null to keep WordPress's 404 on any failure.
+	 * The file, or null to keep WordPress's answer on any failure.
 	 *
 	 * @param Edge_Request   $request    Visitor request.
 	 * @param Discovery_File $file       Manifest entry for the request path.
@@ -83,11 +85,20 @@ final class Discovery_Responder {
 			return $this->config->is_current() ? $cached : null;
 		}
 
+		if ( self::FAILED === $cached ) {
+			return null;
+		}
+
 		$reply = $this->gateway->call( $file->url, $this->config->discovery_timeout, Gateway_Access::Public );
 
 		$body = null !== $reply && 200 === $reply->status ? discovery_body_of( $file->path, $reply->body ) : null;
 
 		if ( null === $body ) {
+			// Constraint: PHP cannot download after the response, so a down gateway delays the site's own /llms.txt once per retry time.
+			if ( Contract::LLMS_TXT_PATH === $file->path ) {
+				$this->config->cache( $key, self::FAILED, $this->config->manifest_retry );
+			}
+
 			return null;
 		}
 

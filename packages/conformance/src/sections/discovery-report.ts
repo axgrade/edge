@@ -3,10 +3,10 @@ import { authorizationFor, DISCOVERY_FILE } from '../contract.js';
 import {
   EMPTY_TEXT,
   KEY,
-  ORIGIN_PATH,
   SLOW_TEST_TIMEOUT_MS,
   WARM_UP_PATH,
 } from '../defaults.js';
+import { AgentsFile } from '../enums/agents-file.enum.js';
 import { GatewayFault } from '../enums/gateway-fault.enum.js';
 import { DiscoveryReport } from '../enums/origin-report.enum.js';
 import { discoveryFileBody } from '../fixture-text.js';
@@ -24,7 +24,7 @@ const SERVED_FILE: ReportedFile = {
 };
 
 const OWNED_FILE: ReportedFile = {
-  path: ORIGIN_PATH.ownDiscoveryFile,
+  path: AgentsFile.Path,
   status: DiscoveryReport.OriginOwned,
 };
 
@@ -83,6 +83,22 @@ export function describeDiscoveryReport(suite: ConformanceSuite): void {
         await gatewayServer.untilCalls(DiscoveryReport.Route, 1);
 
         expect(reportAt(0)).toEqual(reportOf(OWNED_FILE));
+      },
+      SLOW_TEST_TIMEOUT_MS,
+    );
+
+    it(
+      'reports served for our /llms.txt, although the origin has its own',
+      async () => {
+        await visit(DISCOVERY_FILE.llmsTxt.path);
+        await gatewayServer.untilCalls(DiscoveryReport.Route, 1);
+
+        expect(reportAt(0)).toEqual(
+          reportOf({
+            path: DISCOVERY_FILE.llmsTxt.path,
+            status: DiscoveryReport.Served,
+          }),
+        );
       },
       SLOW_TEST_TIMEOUT_MS,
     );

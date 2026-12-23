@@ -3,7 +3,6 @@ import { type EdgeDecision, passThrough } from './decision.js';
 import { type DiscoveryTarget } from './discovery-responder.js';
 import { DecisionKind } from './enums/decision-kind.enum.js';
 import { OriginStatus } from './enums/origin-report.enum.js';
-import { PassThroughReason } from './enums/pass-through-reason.enum.js';
 import { type EdgeConfig } from './options.js';
 import { type OriginReporter } from './origin-reporter.js';
 import { type EdgeContext } from './ports.js';
@@ -36,7 +35,7 @@ export class McpProxy {
     const { mcpUrl, installationId } = manifest;
 
     if (mcpUrl === undefined || isOutsideMcp(request.method)) {
-      return passThrough(PassThroughReason.NoMcp);
+      return passThrough();
     }
 
     // Order: copy the body before the origin may read it, so the relay still has it.

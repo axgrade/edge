@@ -106,8 +106,6 @@ export const ORIGIN_PATH = {
   asset: '/assets/logo.png',
   redirectTarget: '/',
   linked: '/docs/linked',
-  // Constraint: the origin serves this discovery file itself, so it must win.
-  ownDiscoveryFile: DISCOVERY_FILE.llmsTxt.path,
 } as const;
 // Constraint: the origin answers 404 on these, so the adapter serves the backend's file.
 export const MISSING_DISCOVERY_PATHS = [

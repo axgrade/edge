@@ -12,14 +12,22 @@ import {
 } from '../discovery-paths.js';
 import { AgentClass } from '../enums/agent-class.enum.js';
 import { AgentLevel } from '../enums/agent-level.enum.js';
+import { DiscoveryFilePath } from '../enums/discovery-file-path.enum.js';
 import { RepresentationFormat } from '../enums/representation-format.enum.js';
 import { namesMarkdown, prefersMarkdown } from './accept.js';
-import { type AgentClassification, classifyAgent } from './classify-agent.js';
+import {
+  type AgentClassification,
+  classifyAgent,
+  userAgentOf,
+} from './classify-agent.js';
 import { headerText } from './headers.js';
 import { sha256Hex, isUnderPrefix, requestPathOf } from './request-path.js';
 
 // Constraint: with a class opted in, an approved path also answers by User-Agent.
 const VARY_AGENT_VALUE = `${VARY_VALUE}, User-Agent`;
+
+// Constraint: the exact product tokens of AxGrade's own scanners, at the start of a User-Agent product.
+const AXGRADE_SCANNER = /(?:^|\s)axgrade(?:bot)?\//;
 
 export interface Negotiation {
   htmlPath: string;
@@ -109,6 +117,14 @@ export function isHomeMarkdownRequest(request: Request): boolean {
   return (
     new URL(request.url).pathname === ROOT_PATH &&
     prefersMarkdown(headerText(request.headers, HEADER.accept))
+  );
+}
+
+export function isOurLlmsTxtRequest({ url, headers }: Request): boolean {
+  // Constraint: /llms.txt is ours even when the site has one; AxGrade's scan still reads the site's own.
+  return (
+    new URL(url).pathname === DiscoveryFilePath.LlmsTxt.valueOf() &&
+    !AXGRADE_SCANNER.test(userAgentOf(headers))
   );
 }
 
