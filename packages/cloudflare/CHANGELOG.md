@@ -1,5 +1,68 @@
 # @axgrade/edge-cloudflare
 
+## 0.2.0
+
+### Minor Changes
+
+- add the agent version links to the page's <head>
+  
+  On a page with an announced markdown twin, the Worker now streams the origin's
+  2xx text/html answer through HTMLRewriter and appends <link> tags before
+  </head>: the .md twin, /llms.txt (rel="describedby") and the MCP server card
+  (rel="mcp") when the manifest serves them. It writes them once, skips any href
+  the <head> already links, and leaves an answer with Cache-Control: no-transform
+  byte for byte. Nothing to configure.
+- serve the WebMCP script and load it on approved pages
+  
+  When WebMCP is turned on for your installation, your domain serves
+  /.well-known/axgrade/webmcp.js, and your approved pages load it with one
+  deferred, same-origin script tag, so agents that drive a browser can call your
+  site's tools. It is off by default, and while it is off nothing changes.
+  
+  Cloudflare adds the tag itself. In Next.js, AxgradeHead renders it, with an
+  optional nonce for a strict Content Security Policy. In Node, axgradeHead(req)
+  returns it. On Vercel and Netlify without Next.js, add the tag to your template.
+  Pages outside your approved paths are never changed.
+
+### Patch Changes
+
+- send agent visits from serverless instances that get no later request
+  
+  Agent visits were only sent by a later request reaching the same instance at
+  least a minute after them. On serverless hosts (Vercel, Netlify, Cloudflare,
+  Next.js middleware) with sparse agent traffic, an instance often gets no such
+  request before it is recycled, so its visits were lost and never reached
+  AxGrade. Now a request that finds visits buffered, with no flush scheduled
+  after it, hands the runtime a flush 5 seconds later (waitUntil): at most one
+  per 5 seconds and instance, on top of the existing flush once a minute or at
+  500 aggregates. Without waitUntil (Node) the flush runs in the process.
+  
+  Also fixed: on a host without waitUntil, a due flush was never started.
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @axgrade/edge-core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes

@@ -1,5 +1,46 @@
 # @axgrade/edge-vercel
 
+## 0.1.2
+
+### Patch Changes
+
+- always end a gateway call at its timeout
+  
+  On Node.js up to at least 26.13, a call to a gateway that accepted the
+  connection and then went silent could wait far past its timeout: the timeout
+  was set on the Request, which holds it weakly, so a garbage collection during
+  the call lost it and the visitor kept waiting. This affected every gateway
+  call (manifest, markdown, discovery files, telemetry) and, on Next.js and
+  Vercel, the check of the site's own discovery files. The timeout now goes to
+  fetch itself, which keeps it, so the site's own answer is served on time also
+  when the gateway stalls in the middle of a body.
+  
+  Update if you run the adapter on Node.js, Next.js or Vercel.
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @axgrade/edge-core@0.2.0
+
 ## 0.1.1
 
 ### Patch Changes
