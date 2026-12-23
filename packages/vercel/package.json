@@ -35,7 +35,7 @@
   },
   "devDependencies": {
     "@axgrade/edge-conformance": "workspace:^",
-    "@vercel/functions": "4.0.0"
+    "@vercel/functions": "4.0.5"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node ../../tools/build/stamp-package.mjs",
