@@ -12,6 +12,13 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SCOPE = '@axgrade/edge-';
 const LICENSE = 'Apache-2.0';
 const REPOSITORY = 'git+https://github.com/axgrade/edge.git';
+// Constraint: @axgrade/setup runs in a terminal or the backend, never inside a site (docs/decisions/0003-setup-package-dependencies.md).
+const EXCEPTIONS = {
+  setup: {
+    name: '@axgrade/setup',
+    dependencies: ['@babel/parser', '@babel/types', 'semver'],
+  },
+};
 
 function packageProblems(directory, manifest) {
   const problems = [];
@@ -20,9 +27,17 @@ function packageProblems(directory, manifest) {
       problems.push(`packages/${directory}: ${message}`);
     }
   };
-  const ownDependencies = Object.entries(manifest.dependencies ?? {});
+  const exception = EXCEPTIONS[directory];
+  const ownDependencies = Object.entries(manifest.dependencies ?? {}).filter(
+    ([name]) => !exception?.dependencies.includes(name),
+  );
 
-  expect(manifest.name?.startsWith(SCOPE), `name must start with ${SCOPE}`);
+  expect(
+    exception
+      ? manifest.name === exception.name
+      : manifest.name?.startsWith(SCOPE),
+    `name must ${exception ? `be ${exception.name}` : `start with ${SCOPE}`}`,
+  );
   expect(manifest.license === LICENSE, `license must be ${LICENSE}`);
   expect(manifest.type === 'module', 'type must be "module" (ESM only)');
   expect(manifest.sideEffects === false, 'sideEffects must be false');
