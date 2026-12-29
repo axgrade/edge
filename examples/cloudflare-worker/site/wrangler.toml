@@ -1,9 +1,6 @@
-# The site the AxGrade Worker stands in front of: static files on a Custom Domain, which Cloudflare treats as an origin.
-# You do not need this Worker when your site already runs behind Cloudflare.
-name = "example-store"
+# The site is the origin. Manage its Custom Domain in the Cloudflare dashboard.
 compatibility_date = "2026-12-01"
-workers_dev = false
-routes = [{ pattern = "shop.example.com", custom_domain = true }]
+preview_urls = false
 
 [assets]
 directory = "./public"

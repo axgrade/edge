@@ -9,7 +9,7 @@
     "wrangler": "pnpm --config.strict-dep-builds=false dlx wrangler@4.176.0",
     "dev:site": "pnpm --config.strict-dep-builds=false dlx wrangler@4.176.0 dev --config site/wrangler.toml --port 8788 --inspector-port 9230",
     "dev": "pnpm --config.strict-dep-builds=false dlx wrangler@4.176.0 dev --port 8787 --inspector-port 9229",
-    "deploy:site": "pnpm --config.strict-dep-builds=false dlx wrangler@4.176.0 deploy --config site/wrangler.toml",
+    "deploy:site": "pnpm --config.strict-dep-builds=false dlx wrangler@4.176.0 deploy --config site/wrangler.toml --name \"${WRANGLER_CI_OVERRIDE_NAME:-${SITE_WORKER_NAME:?Set SITE_WORKER_NAME}}\"",
     "deploy": "pnpm --config.strict-dep-builds=false dlx wrangler@4.176.0 deploy",
     "test": "node --test"
   },
