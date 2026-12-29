@@ -31,6 +31,7 @@ final class Plugin {
 	 * @param Discovery_Origin_Reporter $discovery_origin Reports to the backend which discovery files the plugin serves.
 	 * @param Visit_Telemetry           $telemetry Persists visits on shutdown.
 	 * @param Cache_Compatibility       $cache     Keeps agent responses out of page caches.
+	 * @param bool                      $is_automatic Whether the plugin attests the response itself, without site code.
 	 */
 	public function __construct(
 		private readonly Config $config,
@@ -41,6 +42,7 @@ final class Plugin {
 		private readonly Discovery_Origin_Reporter $discovery_origin,
 		private readonly Visit_Telemetry $telemetry,
 		private readonly Cache_Compatibility $cache,
+		private readonly bool $is_automatic,
 	) {}
 
 	/**
@@ -95,7 +97,7 @@ final class Plugin {
 				}//end if
 
 				if ( 1 === preg_match( Contract::PROBE_PATH, $request->path ) ) {
-					if ( self::create( $installation, $cache )->serve( $request ) ) {
+					if ( self::create( $installation, $cache, false )->serve( $request ) ) {
 						exit;
 					}
 
@@ -105,21 +107,15 @@ final class Plugin {
 				add_filter(
 					self::ORIGIN_RESPONSE,
 					static function ( bool $replaced ) use ( $installation, $cache, $request ): bool {
-						if ( $replaced || headers_sent() ) {
-							return $replaced;
+						if ( $replaced ) {
+							return true;
 						}
 
-						if ( ! in_array( http_response_code(), array( 200, 404 ), true ) ) {
-							return false;
-						}
-
-						if ( ! has_filter( self::PUBLIC_PATH ) && ! has_filter( self::ORIGIN_404 ) ) {
-							return false;
-						}
-
-						return self::create( $installation, $cache )->serve( $request );
+						return Automatic_Mode::is_replaced_by_site_code() && self::replaces_origin( $installation, $cache, $request, false );
 					}
 				);
+
+				self::answer_automatically( $installation, $cache, $request );
 			},
 			1
 		);
@@ -171,6 +167,78 @@ final class Plugin {
 	}
 
 	/**
+	 * Without site code, answers at WordPress's own last steps: after every redirect and just before the template.
+	 *
+	 * @param array{key:string,url:string,revision:string} $installation Installation snapshot.
+	 * @param Cache_Compatibility                          $cache        Page cache check.
+	 * @param Edge_Request                                 $request      Visitor request.
+	 */
+	private static function answer_automatically( array $installation, Cache_Compatibility $cache, Edge_Request $request ): void {
+		$answers = static function () use ( $installation, $cache, $request ): bool {
+			try {
+				// Order: read at the response, once the theme and every plugin had the chance to register.
+				return ! Automatic_Mode::is_replaced_by_site_code() && Automatic_Mode::OFF !== Automatic_Mode::current()
+					&& self::replaces_origin( $installation, $cache, $request, true );
+			} catch ( \Throwable $error ) {
+				// Constraint: never break the customer's site; an unexpected error leaves the response to WordPress.
+				return false;
+			}
+		};
+
+		// Constraint: /llms.txt is ours even when a plugin of the site prints its own at template_redirect; AxGrade's scan reads that one.
+		if ( Contract::LLMS_TXT_PATH === $request->path && ! $request->is_axgrade_scan() ) {
+			add_action(
+				'template_redirect',
+				static function () use ( $answers ): void {
+					if ( $answers() ) {
+						exit;
+					}
+				},
+				PHP_INT_MIN
+			);
+		}
+
+		// Constraint: WordPress ends HEAD here, before the template; with false the site renders HEAD and template_include follows.
+		add_filter(
+			'exit_on_http_head',
+			static function ( $exits ) use ( $answers ) {
+				if ( $exits ) {
+					$answers();
+				}
+
+				return $exits;
+			},
+			PHP_INT_MAX
+		);
+
+		add_filter(
+			'template_include',
+			static function ( $template ) use ( $answers ) {
+				if ( $answers() ) {
+					exit;
+				}
+
+				return $template;
+			},
+			PHP_INT_MAX
+		);
+	}
+
+	/**
+	 * Decides an unsent 200 or 404 of the origin.
+	 *
+	 * @param array{key:string,url:string,revision:string} $installation Installation snapshot.
+	 * @param Cache_Compatibility                          $cache        Page cache check.
+	 * @param Edge_Request                                 $request      Visitor request.
+	 * @param bool                                         $is_automatic Whether the plugin attests the response itself.
+	 * @return bool Whether the plugin emitted a replacement.
+	 */
+	private static function replaces_origin( array $installation, Cache_Compatibility $cache, Edge_Request $request, bool $is_automatic ): bool {
+		return ! headers_sent() && in_array( http_response_code(), array( 200, 404 ), true )
+			&& self::create( $installation, $cache, $is_automatic )->serve( $request );
+	}
+
+	/**
 	 * Downloads the manifest of an installation.
 	 *
 	 * @param array{key:string,url:string,revision:string} $installation Installation snapshot.
@@ -190,7 +258,7 @@ final class Plugin {
 		if ( current_user_can( 'manage_options' ) ) {
 			printf(
 				'<div class="notice notice-error"><p>%s</p></div>',
-				esc_html( 'AxGrade Edge is off: it needs the PHP Sodium extension to store the edge key.' )
+				esc_html__( 'AxGrade Edge is off: it needs the PHP Sodium extension to store the edge key.', 'axgrade-edge' )
 			);
 		}
 	}
@@ -200,9 +268,11 @@ final class Plugin {
 	 *
 	 * @param array{key:string,url:string,revision:string} $installation Installation snapshot.
 	 * @param Cache_Compatibility                          $cache Page cache check.
+	 * @param bool                                         $is_automatic Whether the plugin attests the response itself.
 	 */
-	private static function create( array $installation, Cache_Compatibility $cache ): self {
-		$config     = self::config_for( $installation, has_filter( self::PUBLIC_PATH ) && $cache->allows_negotiation() );
+	private static function create( array $installation, Cache_Compatibility $cache, bool $is_automatic ): self {
+		$has_pages  = $is_automatic ? Automatic_Mode::PAGES === Automatic_Mode::current() : has_filter( self::PUBLIC_PATH );
+		$config     = self::config_for( $installation, $has_pages && $cache->allows_negotiation() );
 		$gateway    = new Gateway_Client( $config );
 		$step_aside = new Step_Aside( $config );
 		$buffer     = new Visit_Buffer( $config->revision );
@@ -226,7 +296,8 @@ final class Plugin {
 			new Mcp_Origin_Reporter( $config, $gateway ),
 			new Discovery_Origin_Reporter( $config, $gateway ),
 			new Visit_Telemetry( $config, $gateway, $buffer, $step_aside ),
-			$cache
+			$cache,
+			$is_automatic
 		);
 	}
 
@@ -238,7 +309,7 @@ final class Plugin {
 	 */
 	private function serve( Edge_Request $request ): bool {
 		$status   = http_response_code();
-		$decision = $this->handler->handle( $request, self::allows_public_path( ... ) );
+		$decision = $this->handler->handle( $request, $this->allows_public_path( ... ) );
 
 		if ( Decision_Kind::File === $decision->kind ) {
 			$decision = $this->discovery_decision( $request, $decision );
@@ -277,7 +348,7 @@ final class Plugin {
 
 		if ( null !== $decision->visit ) {
 			$this->telemetry->record( $decision->visit );
-			add_action( 'shutdown', array( $this->telemetry, 'persist' ), PHP_INT_MAX - 1 );
+			add_action( 'shutdown', $this->persist_visits( ... ), PHP_INT_MAX - 1 );
 		}
 
 		if ( Decision_Kind::Alternate === $decision->kind ) {
@@ -288,20 +359,43 @@ final class Plugin {
 	}
 
 	/**
-	 * WordPress must answer the page publicly, the origin integration must attest it, and the site may veto.
+	 * Stores the visits; a failure never reaches the visitor's finished response.
+	 */
+	private function persist_visits(): void {
+		try {
+			$this->telemetry->persist();
+		} catch ( \Throwable $error ) {
+			return;
+		}
+	}
+
+	/**
+	 * WordPress must answer the page publicly, the origin integration or automatic mode must attest it, and the site may veto.
 	 *
 	 * @param string       $path    Canonical HTML path.
 	 * @param Edge_Request $request Request being negotiated.
 	 */
-	private static function allows_public_path( string $path, Edge_Request $request ): bool {
+	private function allows_public_path( string $path, Edge_Request $request ): bool {
 		$status        = http_response_code();
 		[ , $is_twin ] = request_path_of( $request->path );
 		$can_serve     = $is_twin ? 404 === $status : 200 === $status && has_html_content_type();
 		$query         = $GLOBALS['wp_the_query'] ?? null;
 
 		return $can_serve && $query instanceof \WP_Query && is_public_view( $path, $is_twin )
-			&& true === apply_filters( self::PUBLIC_PATH, false, $path, $request->path )
+			&& ( $this->is_automatic
+				? ( ! $is_twin || is_404() ) && Automatic_Mode::allows_page( $path, $is_twin )
+				: true === apply_filters( self::PUBLIC_PATH, false, $path, $request->path ) )
 			&& true === apply_filters( self::IS_PUBLIC, true, $query );
+	}
+
+	/**
+	 * Whether the origin's final answer is a 404 that no route or handler of the site owns.
+	 *
+	 * @param Edge_Request $request Visitor request.
+	 */
+	private function is_final_404( Edge_Request $request ): bool {
+		return 404 === http_response_code()
+			&& ( $this->is_automatic ? is_404() : true === apply_filters( self::ORIGIN_404, false, $request->path ) );
 	}
 
 	/**
@@ -317,11 +411,11 @@ final class Plugin {
 				return $this->discovery->answer( $request, $file->file, $file->generation, true );
 			}
 
-			$is_404      = 404 === http_response_code() && true === apply_filters( self::ORIGIN_404, false, $request->path );
+			$is_404      = $this->is_final_404( $request );
 			$is_llms_txt = Contract::LLMS_TXT_PATH === $file->file->path;
 
 			// Constraint: /llms.txt is ours even when WordPress has one; AxGrade's scan still reads the site's own.
-			$is_ours = $is_llms_txt && 200 === http_response_code() && 1 !== preg_match( Contract::AXGRADE_SCANNER, $request->user_agent );
+			$is_ours = $is_llms_txt && 200 === http_response_code() && ! $request->is_axgrade_scan();
 			$answer  = $is_404 || $is_ours ? $this->discovery->answer( $request, $file->file, $file->generation ) : null;
 		} catch ( \Throwable $error ) {
 			// Constraint: keep the origin's answer when the integration or the gateway fails.
@@ -365,7 +459,7 @@ final class Plugin {
 	 */
 	private function mcp_decision( Edge_Request $request, Decision $mcp ): ?Decision {
 		try {
-			$is_served = 404 === http_response_code() && true === apply_filters( self::ORIGIN_404, false, $request->path );
+			$is_served = $this->is_final_404( $request );
 			$host      = strtolower( (string) wp_parse_url( 'http://' . $request->host, PHP_URL_HOST ) );
 
 			// Constraint: the backend advertises https://<host>/mcp only while the plugin reports it serves /mcp.

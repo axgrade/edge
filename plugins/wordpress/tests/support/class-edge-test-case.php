@@ -13,9 +13,11 @@ use AxGrade\Edge\Discovery_Responder;
 use AxGrade\Edge\Edge_Handler;
 use AxGrade\Edge\Edge_Request;
 use AxGrade\Edge\Gateway_Client;
+use AxGrade\Edge\Key_Vault;
 use AxGrade\Edge\Manifest_Store;
 use AxGrade\Edge\Operator_Directory;
 use AxGrade\Edge\Markdown_Responder;
+use AxGrade\Edge\Plugin;
 use AxGrade\Edge\Probe_Responder;
 use AxGrade\Edge\Representation_Loader;
 use AxGrade\Edge\Step_Aside;
@@ -135,6 +137,31 @@ abstract class Edge_Test_Case extends TestCase {
 		if ( ( \WP_Fake::$scheduled[ Visit_Telemetry::CRON_HOOK ] ?? INF ) <= $this->now ) {
 			unset( \WP_Fake::$scheduled[ Visit_Telemetry::CRON_HOOK ] );
 			$telemetry->flush();
+		}
+	}
+
+	protected function route_origin_request( string $path, string $method = 'GET', string $accept = self::MARKDOWN, string $user_agent = self::VISITOR_AGENT ): void {
+		$vault = new Key_Vault();
+		$this->assertTrue( $vault->save( Fake_Gateway::KEY, Fake_Gateway::URL ) );
+		Plugin::boot( 'axgrade-edge.php' );
+		[ $refresh ] = \WP_Fake::$actions[ Manifest_Store::CRON_HOOK ][0];
+		$refresh( $vault->installation()['revision'] );
+		\WP_Fake::$requests = array();
+
+		$server  = $_SERVER;
+		$_SERVER = array(
+			'REQUEST_METHOD'  => $method,
+			'HTTP_HOST'       => self::HOST,
+			'REQUEST_URI'     => $path,
+			'HTTP_ACCEPT'     => $accept,
+			'HTTP_USER_AGENT' => $user_agent,
+		);
+
+		try {
+			[ $parse ] = \WP_Fake::$actions['parse_request'][0];
+			$parse();
+		} finally {
+			$_SERVER = $server;
 		}
 	}
 }

@@ -13,7 +13,6 @@ use AxGrade\Edge\Discovery_File;
 use AxGrade\Edge\Discovery_Responder;
 use AxGrade\Edge\Edge_Request;
 use AxGrade\Edge\Key_Vault;
-use AxGrade\Edge\Manifest_Store;
 use AxGrade\Edge\Plugin;
 use AxGrade\Edge\Representation_Loader;
 use AxGrade\Edge\State_Cleaner;
@@ -434,30 +433,6 @@ final class DiscoveryTest extends Edge_Test_Case {
 		$this->assertNull( discovery_url_of( 'https://[2606:4700::1111]/v1/agent-surface/shop/llms.txt' ) );
 	}
 
-	private function route_origin_request( string $path, string $method = 'GET', string $accept = self::MARKDOWN, string $user_agent = self::VISITOR_AGENT ): void {
-		$vault = new Key_Vault();
-		$this->assertTrue( $vault->save( Fake_Gateway::KEY, Fake_Gateway::URL ) );
-		Plugin::boot( 'axgrade-edge.php' );
-		[ $refresh ] = \WP_Fake::$actions[ Manifest_Store::CRON_HOOK ][0];
-		$refresh( $vault->installation()['revision'] );
-		\WP_Fake::$requests = array();
-
-		$server  = $_SERVER;
-		$_SERVER = array(
-			'REQUEST_METHOD'  => $method,
-			'HTTP_HOST'       => self::HOST,
-			'REQUEST_URI'     => $path,
-			'HTTP_ACCEPT'     => $accept,
-			'HTTP_USER_AGENT' => $user_agent,
-		);
-
-		try {
-			[ $parse ] = \WP_Fake::$actions['parse_request'][0];
-			$parse();
-		} finally {
-			$_SERVER = $server;
-		}
-	}
 
 	public function test_drops_a_listed_file_whose_url_is_neither_https_nor_loopback(): void {
 		$this->serve_manifest(

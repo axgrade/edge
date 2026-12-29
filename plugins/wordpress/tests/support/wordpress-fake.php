@@ -38,6 +38,12 @@ final class WP_Fake {
 	public static ?object $queried  = null;
 	public static array $posts      = array();
 	public static array $unsafe_urls = array();
+	public static bool $singular    = false;
+	public static bool $home        = false;
+	public static bool $logged_in   = false;
+	public static ?string $woocommerce_view = null;
+	public static array $woocommerce_pages  = array();
+	public static string $home_url  = 'https://site.test';
 
 	public static function reset(): void {
 		self::$options    = array();
@@ -70,6 +76,12 @@ final class WP_Fake {
 		self::$queried    = null;
 		self::$posts      = array();
 		self::$unsafe_urls = array();
+		self::$singular   = false;
+		self::$home       = false;
+		self::$logged_in  = false;
+		self::$woocommerce_view  = null;
+		self::$woocommerce_pages = array();
+		self::$home_url   = 'https://site.test';
 		$_COOKIE          = array();
 		$GLOBALS['wp_the_query'] = new WP_Query();
 		\http_response_code( 200 );
@@ -94,7 +106,7 @@ class WP {
 }
 
 class WP_Post {
-	public function __construct( public int $ID = 1, public string $post_status = 'publish', public string $post_password = '' ) {}
+	public function __construct( public int $ID = 1, public string $post_status = 'publish', public string $post_password = '', public string $post_content = '' ) {}
 }
 
 class WP_Query {}
@@ -402,7 +414,7 @@ function wp_http_validate_url( $url ) {
 }
 
 function home_url( $path = '' ) {
-	return 'https://site.test' . $path;
+	return WP_Fake::$home_url . $path;
 }
 
 function url_to_postid( $url ) {
@@ -437,4 +449,60 @@ function apply_filters( $hook, $value, ...$args ) {
 	}
 
 	return $value;
+}
+
+function __( $text, $domain = 'default' ) {
+	return $text;
+}
+
+function esc_html_e( $text, $domain = 'default' ) {
+	echo esc_html( $text );
+}
+
+function checked( $value, $current ) {
+	echo $value === $current ? " checked='checked'" : '';
+}
+
+function is_user_logged_in() {
+	return WP_Fake::$logged_in;
+}
+
+function is_singular() {
+	return WP_Fake::$singular;
+}
+
+function is_home() {
+	return WP_Fake::$home;
+}
+
+function is_post_publicly_viewable( $post ) {
+	return 'publish' === $post->post_status;
+}
+
+function get_permalink( $post ) {
+	return array_search( $post, WP_Fake::$posts, true );
+}
+
+function has_shortcode( $content, $tag ) {
+	return str_contains( $content, '[' . $tag . ']' );
+}
+
+function has_block( $name, $post ) {
+	return str_contains( $post->post_content, '<!-- wp:' . $name . ' ' );
+}
+
+function wc_get_page_id( $page ) {
+	return WP_Fake::$woocommerce_pages[ $page ] ?? -1;
+}
+
+function is_cart() {
+	return 'cart' === WP_Fake::$woocommerce_view;
+}
+
+function is_checkout() {
+	return 'checkout' === WP_Fake::$woocommerce_view;
+}
+
+function is_account_page() {
+	return 'myaccount' === WP_Fake::$woocommerce_view;
 }
