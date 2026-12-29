@@ -1,0 +1,16 @@
+export enum CommandText {
+  Usage = 'Usage: npx @axgrade/setup <host> [<host> ...] [--site <directory>]\nExample: npx @axgrade/setup shop.example www.shop.example --site apps/shop',
+  NotGit = 'This directory is not in a git repository, so your changes could not be told apart from ours. Nothing was changed.',
+  Unsaved = 'These files have changes that are not committed. Commit or set them aside first; nothing was changed:',
+  Refused = 'Nothing was changed.',
+  Candidates = 'Sites found, for --site:',
+  ManualSteps = 'To install by hand:',
+  AlreadyInstalled = 'AxGrade is already installed in this site. Nothing was changed.',
+  Warnings = 'Before you accept:',
+  WillRun = 'After writing these files, your own package manager updates the lockfile:',
+  Confirm = 'Write these changes? (y/N) ',
+  InstallFailed = 'The files were written, but the package manager failed. Fix the error above and run it again:',
+  Written = 'Done. Review the changes with git diff and commit them, the lockfile included.',
+  Variables = 'Set these variables in the settings of your hosting platform (on Vercel: Project Settings > Environment Variables), never in a file of the repository:',
+  SecretVariable = '(secret; the value is in the AxGrade dashboard)',
+}

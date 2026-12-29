@@ -26,6 +26,9 @@
       "default": "./dist/lockfile.js"
     }
   },
+  "bin": {
+    "setup": "./dist/cli.js"
+  },
   "files": [
     "dist"
   ],
