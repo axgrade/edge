@@ -1,6 +1,6 @@
 {
   "name": "@axgrade/edge-core",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Runtime-neutral core of the AxGrade edge adapters, written against the Fetch API only.",
   "license": "Apache-2.0",
   "type": "module",
