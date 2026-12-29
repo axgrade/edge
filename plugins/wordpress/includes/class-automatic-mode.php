@@ -97,7 +97,7 @@ final class Automatic_Mode {
 		}
 
 		if ( $is_twin ) {
-			$post = self::post_at( $path );
+			$post = self::post_addressed_by( $path );
 		} else {
 			$post = is_singular() ? get_queried_object() : null;
 		}
@@ -142,21 +142,9 @@ final class Automatic_Mode {
 	 *
 	 * @param string $path Canonical HTML path.
 	 */
-	private static function post_at( string $path ): ?\WP_Post {
-		$home_path = rtrim( (string) wp_parse_url( home_url(), PHP_URL_PATH ), '/' );
-
-		if ( ! str_starts_with( $path, $home_path . '/' ) ) {
-			return null;
-		}
-
-		$id   = url_to_postid( home_url( substr( $path, strlen( $home_path ) ) ) );
-		$post = $id > 0 ? get_post( $id ) : null;
-
-		if ( ! $post instanceof \WP_Post ) {
-			return null;
-		}
-
-		$permalink = (string) wp_parse_url( (string) get_permalink( $post ), PHP_URL_PATH );
+	private static function post_addressed_by( string $path ): ?\WP_Post {
+		$post      = post_at( $path );
+		$permalink = null === $post ? '' : (string) wp_parse_url( (string) get_permalink( $post ), PHP_URL_PATH );
 
 		return rawurldecode( rtrim( $permalink, '/' ) ) === rawurldecode( rtrim( $path, '/' ) ) ? $post : null;
 	}

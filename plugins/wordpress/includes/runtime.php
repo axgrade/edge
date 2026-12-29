@@ -44,8 +44,12 @@ function is_public_view( string $path, bool $is_twin ): bool {
 	}
 
 	if ( $is_twin ) {
-		$id   = url_to_postid( home_url( $path ) );
-		$post = $id > 0 ? get_post( $id ) : null;
+		$post = post_at( $path );
+
+		// Constraint: below a subdirectory a path without a post may be another application's or a draft's, so it is refused.
+		if ( null === $post && '' !== home_path() ) {
+			return false;
+		}
 	} elseif ( is_404() ) {
 		return false;
 	} else {
@@ -53,6 +57,32 @@ function is_public_view( string $path, bool $is_twin ): bool {
 	}
 
 	return ! $post instanceof \WP_Post || ( 'publish' === get_post_status( $post ) && '' === $post->post_password );
+}
+
+/**
+ * Path of the subdirectory WordPress answers in, without a trailing slash; empty at the root of the host.
+ */
+function home_path(): string {
+	return rtrim( (string) wp_parse_url( home_url(), PHP_URL_PATH ), '/' );
+}
+
+/**
+ * The post WordPress resolves a path of the host to, whatever its status; null when there is none.
+ *
+ * @param string $path Canonical HTML path, with the subdirectory.
+ */
+function post_at( string $path ): ?\WP_Post {
+	$home_path = home_path();
+
+	if ( ! str_starts_with( $path . '/', $home_path . '/' ) ) {
+		return null;
+	}
+
+	// Constraint: home_url() adds the subdirectory again.
+	$id   = url_to_postid( home_url( substr( $path, strlen( $home_path ) ) ) );
+	$post = $id > 0 ? get_post( $id ) : null;
+
+	return $post instanceof \WP_Post ? $post : null;
 }
 
 /**

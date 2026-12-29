@@ -57,7 +57,7 @@ Install the integration in the theme, MU-plugin or controller that owns the site
 | `axgrade_edge_public_path` | Canonical HTML path, requested path | An anonymous visitor is allowed the canonical HTML and the final access decision permits this request. For a `.md` request, the selected response is a 404 and the site's own router confirms the twin URL is unclaimed. |
 | `axgrade_edge_origin_404`  | Requested discovery path or `/mcp`  | The site has decided on its final 404, with no route or handler that owns the URL.                                                                                                                                       |
 
-Before asking `axgrade_edge_public_path`, the plugin applies WordPress's own checks to the main query and refuses Markdown and the alternate link for a preview, for a request carrying the logged-in cookie, for a query 404 on a canonical page, and for a post that is not `publish` or has a password. For a `.md` twin, which WordPress answers with a 404, it checks the post at the canonical URL (`url_to_postid`). The site then has a last veto:
+Before asking `axgrade_edge_public_path`, the plugin applies WordPress's own checks to the main query and refuses Markdown and the alternate link for a preview, for a request carrying the logged-in cookie, for a query 404 on a canonical page, and for a post that is not `publish` or has a password. For a `.md` twin, which WordPress answers with a 404, it checks the post at the canonical URL (`url_to_postid`). When WordPress lives in a subdirectory, a twin whose canonical URL resolves to no post is refused. The site then has a last veto:
 
 ```php
 // Return false to keep the origin response for this request. $is_public is true when this filter runs.
