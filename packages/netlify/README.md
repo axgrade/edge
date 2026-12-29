@@ -43,7 +43,7 @@ This section describes what this package does on Netlify. The shared behaviour o
 ### 1. Where it hooks
 
 - **Entry point:** the default export of `netlify/edge-functions/axgrade.ts`, a Netlify Edge Function (Deno). Netlify calls it with the visitor's `Request` and a `Context`. The package uses `context.next()` and `context.waitUntil()` from it.
-- **Order:** edge functions run before Netlify serves your static files and before redirect rules. For a path, Netlify runs functions declared in `netlify.toml` before inline ones like this one, framework-generated functions before yours, and your inline functions in alphabetical order of file name. To control the order, declare the function in `netlify.toml` instead.
+- **Order:** edge functions run before Netlify serves your static files and before redirect rules. For a path, Netlify runs functions declared in `netlify.toml` before inline ones like this one, framework-generated functions before yours, and your inline functions in alphabetical order of file name. To control the order, declare the function in `netlify.toml` instead. A function with your access rules runs before this one ([Access rules](#access-rules)).
 - **Which requests reach it:** `edgeFunctionConfig(prefixes)` returns this inline config:
 
 | Field     | Value                                                                                                                                          | Why                                                                                                                                                                 |
@@ -54,6 +54,26 @@ This section describes what this package does on Netlify. The shared behaviour o
 | `onError` | `bypass`                                                                                                                                       | if the function fails, Netlify skips it and continues the request to your site                                                                                      |
 
 A prefix may hold only letters, digits, `-`, `.`, `_`, `~`, `%` and `/`. Anything else, including URLPattern syntax (`*`, `:`, `(`, `)`, `{`, `}`, `?`, `+`), makes `edgeFunctionConfig` throw a `TypeError`. Netlify reads `config` by importing the file during the build, so the build fails with that message instead of matching the wrong paths.
+
+#### Access rules
+
+Every approved page also answers at its address with `.md`: `/account` at `/account.md`, and the home at `/index.md`. Let your access rule cover the prefix, or both addresses. For an edge function of yours that checks the login, list them in `netlify.toml`, where it runs before this one:
+
+```toml
+[[edge_functions]]
+function = "require-login"
+path = "/account"
+
+[[edge_functions]]
+function = "require-login"
+path = "/account.md"
+
+[[edge_functions]]
+function = "require-login"
+path = "/account/*"
+```
+
+Approve only public pages in AxGrade.
 
 ### 2. Request flow on Netlify
 
