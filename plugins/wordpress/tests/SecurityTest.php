@@ -278,6 +278,30 @@ final class SecurityTest extends Edge_Test_Case {
 		$this->assertTrue( \AxGrade\Edge\is_public_view( '/docs/guide', true ) );
 	}
 
+	public static function twins_to_refuse_in_a_subdirectory(): array {
+		return array(
+			'draft'            => array( '/blog/guide', new \WP_Post( 7, 'draft' ) ),
+			'password'         => array( '/blog/guide', new \WP_Post( 7, 'publish', 'secret' ) ),
+			'no post found'    => array( '/blog/other', new \WP_Post( 7 ) ),
+			'outside the blog' => array( '/guide', new \WP_Post( 7 ) ),
+		);
+	}
+
+	#[DataProvider( 'twins_to_refuse_in_a_subdirectory' )]
+	public function test_refuses_a_twin_in_doubt_when_wordpress_lives_in_a_subdirectory( string $path, \WP_Post $post ): void {
+		\WP_Fake::$home_url = 'https://site.test/blog';
+		\WP_Fake::$posts    = array( 'https://site.test/blog/guide' => $post );
+
+		$this->assertFalse( \AxGrade\Edge\is_public_view( $path, true ) );
+	}
+
+	public function test_accepts_the_twin_of_a_published_post_when_wordpress_lives_in_a_subdirectory(): void {
+		\WP_Fake::$home_url = 'https://site.test/blog';
+		\WP_Fake::$posts    = array( 'https://site.test/blog/guide' => new \WP_Post( 7 ) );
+
+		$this->assertTrue( \AxGrade\Edge\is_public_view( '/blog/guide', true ) );
+	}
+
 	public function test_contacts_nothing_before_a_key_is_saved(): void {
 		Plugin::boot( 'axgrade-edge.php' );
 

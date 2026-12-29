@@ -60,6 +60,7 @@ require_once __DIR__ . '/includes/class-mcp-origin-reporter.php';
 require_once __DIR__ . '/includes/class-discovery-origin-reporter.php';
 require_once __DIR__ . '/includes/class-edge-handler.php';
 require_once __DIR__ . '/includes/class-cache-compatibility.php';
+require_once __DIR__ . '/includes/class-automatic-mode.php';
 require_once __DIR__ . '/includes/class-key-vault.php';
 require_once __DIR__ . '/includes/class-state-cleaner.php';
 require_once __DIR__ . '/includes/class-settings-page.php';

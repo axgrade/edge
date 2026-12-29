@@ -10,9 +10,7 @@ namespace AxGrade\Edge\Tests;
 use AxGrade\Edge\Decision_Kind;
 use AxGrade\Edge\Edge_Request;
 use AxGrade\Edge\Gateway_Client;
-use AxGrade\Edge\Key_Vault;
 use AxGrade\Edge\Manifest;
-use AxGrade\Edge\Manifest_Store;
 use AxGrade\Edge\Mcp_Origin_Reporter;
 use AxGrade\Edge\Mcp_Relay;
 use AxGrade\Edge\Plugin;
@@ -148,7 +146,7 @@ final class McpTest extends Edge_Test_Case {
 	}
 
 	public function test_relays_only_once_wordpress_confirms_its_final_404(): void {
-		$this->route_origin_request();
+		$this->route_origin_request( '/mcp', 'POST', 'application/json, text/event-stream' );
 		add_filter( Plugin::ORIGIN_404, static fn (): bool => true );
 		\AxGrade\Edge\header( 'HTTP/1.1 404 Not Found' );
 
@@ -160,36 +158,12 @@ final class McpTest extends Edge_Test_Case {
 	}
 
 	public function test_lets_wordpress_keep_its_own_mcp(): void {
-		$this->route_origin_request();
+		$this->route_origin_request( '/mcp', 'POST', 'application/json, text/event-stream' );
 		add_filter( Plugin::ORIGIN_404, static fn (): bool => true );
 		\AxGrade\Edge\header( 'HTTP/1.1 200 OK' );
 
 		$this->expectOutputString( '' );
 		$this->assertFalse( apply_filters( Plugin::ORIGIN_RESPONSE, false ) );
 		$this->assertSame( array(), \WP_Fake::$requests );
-	}
-
-	private function route_origin_request(): void {
-		$vault = new Key_Vault();
-		$this->assertTrue( $vault->save( Fake_Gateway::KEY, Fake_Gateway::URL ) );
-		Plugin::boot( 'axgrade-edge.php' );
-		[ $refresh ] = \WP_Fake::$actions[ Manifest_Store::CRON_HOOK ][0];
-		$refresh( $vault->installation()['revision'] );
-		\WP_Fake::$requests = array();
-
-		$server  = $_SERVER;
-		$_SERVER = array(
-			'REQUEST_METHOD' => 'POST',
-			'HTTP_HOST'      => self::HOST,
-			'REQUEST_URI'    => '/mcp',
-			'HTTP_ACCEPT'    => 'application/json, text/event-stream',
-		);
-
-		try {
-			[ $parse ] = \WP_Fake::$actions['parse_request'][0];
-			$parse();
-		} finally {
-			$_SERVER = $server;
-		}
 	}
 }

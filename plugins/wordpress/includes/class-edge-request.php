@@ -53,4 +53,11 @@ final class Edge_Request {
 			$field( 'HTTP_IF_NONE_MATCH' ),
 		);
 	}
+
+	/**
+	 * Whether AxGrade's own scan sent the request, which reads the site's own /llms.txt.
+	 */
+	public function is_axgrade_scan(): bool {
+		return 1 === preg_match( Contract::AXGRADE_SCANNER, $this->user_agent );
+	}
 }

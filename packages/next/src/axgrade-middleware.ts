@@ -12,16 +12,29 @@ import {
   isDiscoveryPath,
   isOriginCheck,
 } from './origin-check.js';
+import { isPageText, pageRequestOf } from './page-request.js';
 import {
   isContinuation,
   markRouteAsHtml,
   unmarkRoute,
 } from './route-marker.js';
+import { letsThrough } from './same-page.js';
 import { siteRequest } from './site-request.js';
+
+// Constraint: next-auth types its answer as a promise of a promise.
+export type CustomerAnswer =
+  ReturnType<NextMiddleware> | Promise<ReturnType<NextMiddleware>>;
+
+interface CustomerSite {
+  // Constraint: a method, because TypeScript compares its parameters loosely, so the type of any library fits without an assertion.
+  answer(request: NextRequest, event: NextFetchEvent): CustomerAnswer;
+}
+
+export type CustomerMiddleware = CustomerSite['answer'];
 
 export interface AxgradeMiddlewareDeps {
   edge: EdgeHandler;
-  middleware: NextMiddleware | undefined;
+  middleware: CustomerMiddleware | undefined;
   hosts: readonly string[];
   fetchOrigin: FetchOrigin;
 }
@@ -31,6 +44,12 @@ interface CoreCall {
   event: NextFetchEvent;
   site: Request;
   customer: Response;
+}
+
+interface TextAnswer {
+  request: NextRequest;
+  event: NextFetchEvent;
+  response: Response;
 }
 
 export class AxgradeMiddleware {
@@ -47,7 +66,7 @@ export class AxgradeMiddleware {
     }
 
     // Constraint: a host outside the verified hosts, or a malformed one, passes through like any other answer.
-    const site = isContinuation(customer)
+    const site = letsThrough(request, customer)
       ? siteRequest(request, this.deps.hosts)
       : undefined;
 
@@ -84,7 +103,32 @@ export class AxgradeMiddleware {
       return customer;
     }
 
-    return route.marked ? unmarkRoute(response) : response;
+    if (isContinuation(response)) {
+      return route.marked ? unmarkRoute(response) : response;
+    }
+
+    return (await this.pageRefusal({ request, event, response })) ?? response;
+  }
+
+  private async pageRefusal({
+    request,
+    event,
+    response,
+  }: TextAnswer): Promise<Response | undefined> {
+    // Order: only now is there text to deliver, so the customer middleware runs a second time for no other request.
+    const page =
+      this.deps.middleware !== undefined && isPageText(request, response)
+        ? pageRequestOf(request)
+        : undefined;
+
+    if (page === undefined) {
+      return undefined;
+    }
+
+    // Constraint: a gate may name the page's exact path, so a `.md` twin goes out only if the page itself would.
+    const answer = await this.customerAnswer(page, event);
+
+    return letsThrough(page, answer) ? undefined : answer;
   }
 
   private async continueTo(site: Request, route: Response): Promise<Response> {

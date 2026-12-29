@@ -19,8 +19,18 @@ This section describes what the code in this package does on Cloudflare. The sha
 
 - **Entry point.** The Worker module's default export, `fetch(request, env, ctx)` (`src/worker.ts`). Cloudflare calls it for every request whose URL matches a route you give the Worker in `wrangler.toml` (`routes`) or in the dashboard (Workers Routes). `workers_dev = false` keeps it off `*.workers.dev`.
 - **Which requests.** Every method and every path matching the route reaches the Worker. It answers only `GET` and `HEAD`, and `POST`/`GET`/`DELETE` of exactly `/mcp` when the manifest has an MCP server (relayed only when your site has no `/mcp`: it answers `404`, or refuses the `POST` with `405` and answers `HEAD /mcp` with `404`; see the [core README](../core/README.md#how-it-works), step 5); every other method goes straight to the origin (see the request flow). Use a route that covers the whole host (`www.example.com/*`): the discovery files (`/llms.txt`, `/agents.md`, `/.well-known/*`) and the probe (`/_axgrade/probe/*`) are served only on paths the route covers. A narrower route, such as `www.example.com/docs/*`, leaves them to your origin.
-- **Order.** The Worker runs in front of the zone cache and your origin. Its call to the origin, `fetch(request)`, is a subrequest to the same URL: Cloudflare sends it on through the zone (cache, rules, origin) and does not run this Worker again. Only one Worker runs for a given route, so do not attach a route of another Worker of yours to the same pattern.
+- **Order.** The Worker runs in front of the zone cache and your origin. Its call to the origin, `fetch(request)`, is a subrequest to the same URL: Cloudflare sends it on through the zone (cache, rules, origin) and does not run this Worker again. Only one Worker runs for a given route, so do not attach a route of another Worker of yours to the same pattern. Access rules belong in front of the Worker, in Cloudflare Access or a WAF custom rule ([Access rules](#access-rules)).
 - **One handler per isolate.** On the first request an isolate builds one core handler from the bindings and keeps it, so the manifest, the telemetry buffer and the open cache live as long as the isolate. If that setup fails, the request passes through and the next request tries again.
+
+### Access rules
+
+The Worker answers markdown without asking your origin, so a login that only your origin checks does not apply to it. Every approved page also answers at its address with `.md`: `/account` at `/account.md`, and the home at `/index.md`. Let your access rule cover the prefix, or both addresses. This WAF expression covers `/account`, `/account.md` and `/account/orders`:
+
+```txt
+starts_with(http.request.uri.path, "/account")
+```
+
+Approve only public pages in AxGrade.
 
 ### Request flow on Cloudflare
 

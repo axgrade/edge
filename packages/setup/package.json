@@ -1,0 +1,43 @@
+{
+  "name": "@axgrade/setup",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Plans the installation of an AxGrade edge host in a customer's repository: files in, file changes or a refusal out; no network, no disk.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/axgrade/edge.git",
+    "directory": "packages/setup"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "@axgrade/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "dependencies": {
+    "@babel/parser": "^7.29.21",
+    "@babel/types": "^7.29.20",
+    "semver": "^7.8.6"
+  },
+  "devDependencies": {
+    "@types/semver": "^7.8.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node ../../tools/build/stamp-setup.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

@@ -23,6 +23,15 @@ koaApp.use(axgradeKoa()); // Koa
 - Express and Koa: `app.use(...)` order decides. Put your auth and rate-limit middleware before `axgrade()` / `axgradeKoa()`.
 - Fastify: the plugin uses an `onRequest` hook, which runs before `preParsing`, `preValidation` and `preHandler`. Auth done in `preHandler` (or in a route) runs after the markdown has already been sent. Enforce access in an `onRequest` hook registered before `axgradeFastify()`, or approve only public paths.
 
+Every approved page also answers at its address with `.md`: `/account` at `/account.md`, and the home at `/index.md`. Let your access rule cover the prefix, or both addresses. In Express, `app.use('/account', requireLogin)` matches `/account` and the paths below it, not `/account.md`, so name both:
+
+```ts
+expressApp.use(['/account', '/account.md'], requireLogin);
+expressApp.use(axgrade());
+```
+
+Approve only public pages in AxGrade.
+
 ## Configuration
 
 Set one variable, the edge key shown once when the installation is registered:
