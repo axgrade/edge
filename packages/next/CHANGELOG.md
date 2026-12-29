@@ -1,5 +1,23 @@
 # @axgrade/edge-next
 
+## 0.2.1
+
+### Patch Changes
+
+- accept the middleware of next-auth and Auth.js in withAxgrade
+  
+  withAxgrade(withAuth(...)) and withAxgrade(auth(...)) failed the type
+  check of next build, because these libraries type the parameters of their
+  middleware in their own way. They now need no type assertion. Nothing
+  changes when the site runs, and there is nothing to do on a site that
+  already builds.
+- respect the site's middleware on rewrites and .md twins
+  
+  The answer of your middleware now also decides when it rewrites to
+  another page, and a .md address follows the answer your middleware gives
+  for the page itself. A rewrite to the same page under a prefix, such as
+  a language, works as before. There is nothing to change in your site.
+
 ## 0.2.0
 
 ### Minor Changes
