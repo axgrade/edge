@@ -147,9 +147,14 @@ The shared behaviour is described in [`packages/core/README.md`, "How it works"]
 On each request it does two things, in this order:
 
 1. It calls your middleware with the same `NextRequest` and `NextFetchEvent`. Without one, it uses `NextResponse.next()`.
-2. If your middleware's answer continues to a route (it carries `x-middleware-next`, as `NextResponse.next()` does, or `x-middleware-rewrite`, as `NextResponse.rewrite()` does), it hands the request to the core with that answer as the origin. Any other answer (a redirect, a 401, a response body) is returned unchanged and the core is not called.
+2. If your middleware's answer continues to a route (it carries `x-middleware-next`, as `NextResponse.next()` does, or `x-middleware-rewrite` to the [same page](#rewrites-and-md-twins)), it hands the request to the core with that answer as the origin. Any other answer (a redirect, a 401, a response body, a rewrite to another page) is returned unchanged and the core is not called.
 
 If your middleware throws, the error propagates exactly as it would without the wrapper.
+
+#### Rewrites and `.md` twins
+
+- **A rewrite** shows the same page when its path is the path asked for, or that path with whole segments before it: `/about` at `/pt/about`, `/a/b` at `/_sites/x/a/b`. The home `/` may only go to `/` or to one language segment (`/pt`, `/pt-BR`). The `.md` of both paths, the site's `basePath` and its `i18n` locale are left out of the comparison. A rewrite to any other path, or one that cannot be read, is your answer: no markdown and no `Link`.
+- **A `.md` twin** (`/account.md`, and `/index.md` for the home) goes out only if the page does too. Once there is markdown to deliver, the host calls your middleware a second time with the page's URL and the same headers and cookies. If it does not let the page through, the visitor gets that answer. If it throws, no markdown goes out and the request continues as your first answer said. Your middleware therefore runs twice on a `.md` request that has markdown, which counts twice in a rate limit.
 
 Only requests that match `config.matcher` reach it. The core answers only `GET` and `HEAD`; every other method gets your middleware's answer untouched.
 
@@ -239,7 +244,8 @@ AxGrade never answers with an error page or a 503 of its own. To turn it off, se
 - The middleware runs before your route, so it cannot see the route's status or content type. An approved page that answers 404 or a non-HTML body still gets the `Link` alternate header (the body is untouched), and telemetry counts it as status 200. AxGrade only approves HTML pages.
 - `Link` headers are not merged. Next applies `next.config.js` `headers()` first and the middleware's headers over them, so on an approved HTML page the AxGrade `Link` alternate replaces a `Link` you declare there. A `Link` that the route itself sets (in `getServerSideProps`, a route handler response or any other route code) is applied last and replaces the AxGrade one, so that page loses the alternate.
 - On `next start`, a path your site proxies to an external origin with a `next.config.js` rewrite does not get your middleware's response headers, so it loses the `Link` alternate. A rewrite to a page of the same Next app keeps it.
-- A redirect or any other non-continuation answer from your middleware wins: no `Link` and no markdown. A rewrite (`NextResponse.rewrite()`, used by i18n and multi-tenant sites) still renders a page, so it gets the `Link` alternate for the URL the visitor asked for.
+- A redirect or any other non-continuation answer from your middleware wins: no `Link` and no markdown. A rewrite to the same page under a prefix, as i18n and multi-tenant sites do, keeps both, for the URL the visitor asked for.
+- A rewrite to a path that does not end with the one asked for gets no markdown, even when it shows the same content: a translated path (`/ueber-uns` at `/de/about`) or the home of a tenant (`/` at `/_sites/x`). A page hidden by a rewrite that keeps the path (`/account` at `/denied/account`) reads as the same page; answer with a redirect, a 401 or another path to close it.
 - App Router navigations and prefetches (`RSC: 1`) and Pages Router data requests (`x-nextjs-data: 1`) never get the `Link` alternate. If one asks for markdown with `Accept`, it gets the markdown like any other request.
 - The markdown answer replaces your continuation, so headers and cookies your middleware set on `NextResponse.next()` are not on it.
 - Discovery files cost a second request: the middleware cannot see your route's answer, so for `/llms.txt`, `/agents.md` and `/.well-known/*` it sends one `HEAD` to your site (timeout 1.5 s). On `next start` behind a reverse proxy, that request goes to the public host (see [Site host](#site-host)).

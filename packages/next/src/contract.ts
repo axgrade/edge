@@ -41,10 +41,22 @@ export const ORIGIN_CHECK_REDIRECT: NonNullable<RequestInit['redirect']> =
 export const ORIGIN_CHECK_TIMEOUT_MS = 1500;
 
 // Constraint: Next.js marks a middleware answer that continues to a route (next or rewrite) with one of these headers.
+export const MIDDLEWARE_NEXT_HEADER = 'x-middleware-next';
+export const MIDDLEWARE_REWRITE_HEADER = 'x-middleware-rewrite';
 export const CONTINUATION_HEADERS = [
-  'x-middleware-next',
-  'x-middleware-rewrite',
+  MIDDLEWARE_NEXT_HEADER,
+  MIDDLEWARE_REWRITE_HEADER,
 ];
+
+// Constraint: the core's `.md` twins: `/guide.md` of `/guide`, and `/index.md` of the home.
+export const MARKDOWN_TWIN = { suffix: /(?<=..)\.md$/, root: '/index.md' };
+// Constraint: the core sends it on the markdown of a page, never on a discovery file.
+export const GENERATION_HEADER = 'x-axgrade-generation';
+export const NEXT_URL = 'nextUrl';
+export const PATH_SEPARATOR = '/';
+export const TRAILING_SLASHES = /(?<!\/)\/+$/;
+// Constraint: two letters and an optional region, as in `/pt`, `/pt-BR` or `/es-419`.
+export const LANGUAGE_SEGMENT = /^[a-z]{2}(?:[-_](?:[a-z]{2}|\d{3}))?$/i;
 
 // Constraint: App Router navigations and prefetches (RSC: 1) receive text/x-component, and Pages Router
 // data requests (x-nextjs-data: 1, normalised to the page path) receive JSON; neither is HTML.
