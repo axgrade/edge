@@ -7,6 +7,7 @@
 
 namespace AxGrade\Edge\Tests;
 
+use AxGrade\Edge\Automatic_Mode;
 use AxGrade\Edge\Cache_Compatibility;
 use AxGrade\Edge\Key_Vault;
 use AxGrade\Edge\Manifest_Store;
@@ -135,6 +136,7 @@ final class KeyVaultTest extends TestCase {
 
 	public function test_never_prints_a_saved_key(): void {
 		( new Key_Vault() )->save( self::KEY );
+		Automatic_Mode::choose( Automatic_Mode::OFF );
 
 		ob_start();
 		$this->page()->render();
