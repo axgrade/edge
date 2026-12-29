@@ -59,12 +59,13 @@ function reportingGateway(reportStatus = 204): FakeGateway {
 
 interface McpVisit {
   originStatus: number;
+  headStatus?: number;
   method?: string;
 }
 
 async function visitMcp(
   harness: Harness,
-  { originStatus, method = 'POST' }: McpVisit,
+  { originStatus, headStatus = originStatus, method = 'POST' }: McpVisit,
 ): Promise<void> {
   const response = await harness.handler.handle(
     siteRequest('/mcp', {
@@ -78,8 +79,12 @@ async function visitMcp(
     }),
     {
       ...harness.context,
-      next: () =>
-        Promise.resolve(new Response(ORIGIN_HTML, { status: originStatus })),
+      next: (asked) =>
+        Promise.resolve(
+          new Response(ORIGIN_HTML, {
+            status: asked.method === 'HEAD' ? headStatus : originStatus,
+          }),
+        ),
     },
   );
 
@@ -131,6 +136,29 @@ describe('reporting who answers /mcp to the backend', () => {
 
     expect(report?.body).toEqual(OWNED);
   });
+
+  it('reports served when a static site refuses the POST and has nothing at /mcp', async () => {
+    const gateway = reportingGateway();
+    const harness = createHarness(gateway);
+
+    await visitMcp(harness, { originStatus: 405, headStatus: 404 });
+
+    const [report] = await reportsTo(gateway);
+
+    expect(report?.body).toEqual(SERVED);
+  });
+
+  it.each(['GET', 'DELETE'])(
+    'reports nothing on a refused %s, which does not tell who owns /mcp',
+    async (method) => {
+      const gateway = reportingGateway();
+      const harness = createHarness(gateway);
+
+      await visitMcp(harness, { originStatus: 405, headStatus: 404, method });
+
+      expect(await reportsTo(gateway)).toEqual([]);
+    },
+  );
 
   it('reports on HEAD /mcp without relaying it', async () => {
     const gateway = reportingGateway();
