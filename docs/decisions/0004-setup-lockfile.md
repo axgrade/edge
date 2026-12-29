@@ -1,0 +1,21 @@
+# 0004: how `@axgrade/setup` makes a lockfile
+
+Status: accepted for development; the package stays private until a maintainer releases it (2026-12-29)
+
+## Context
+
+A pull request that changes `package.json` and not the lockfile fails in every platform that installs with a frozen lockfile. The new lockfile has to come from the package manager itself, and in AxGrade's backend that means running it on files a stranger wrote.
+
+## Decision
+
+- **A separate entry**, `@axgrade/setup/lockfile`: `planSetup` stays pure, and a test walks its imports to keep it so.
+- **Our releases of the managers, by exact version**, downloaded without install scripts. The version a repository names only chooses the order in which ours are tried, so a repository cannot choose the code that runs, `yarnPath` included.
+- **Settings are copied by a short list, not filtered by a block list.** A setting outside the list is dropped; if it changes the lockfile, the comparison refuses. Hooks, plugins, private registries and sources outside the registry are refused before anything runs.
+- **The comparison is ours, without a YAML dependency.** Each manager writes one entry per line and nests by indentation, so one small reader serves the four formats. What it cannot read differs, and a difference is refused.
+- **The waiting period of a site is respected.** pnpm would accept a recent release and write an exception in the site's settings; the strict mode refuses instead, with a code that says to retry.
+
+## Consequences
+
+- No new dependency.
+- The pinned releases need an update when a manager changes its lockfile format; until then the new format is refused as unsupported.
+- Sites with git, patched or local dependencies install by hand or with the command, which uses their own manager.

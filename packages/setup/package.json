@@ -2,7 +2,7 @@
   "name": "@axgrade/setup",
   "version": "0.0.0",
   "private": true,
-  "description": "Plans the installation of an AxGrade edge host in a customer's repository: files in, file changes or a refusal out; no network, no disk.",
+  "description": "Installs an AxGrade edge host in a site's repository: a pure plan of the file changes, the lockfile that goes with it, and the command that applies both after you confirm.",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
@@ -19,6 +19,11 @@
       "@axgrade/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./lockfile": {
+      "@axgrade/source": "./src/lockfile.ts",
+      "types": "./dist/lockfile.d.ts",
+      "default": "./dist/lockfile.js"
     }
   },
   "files": [

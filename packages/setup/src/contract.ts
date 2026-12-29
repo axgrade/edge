@@ -37,6 +37,8 @@ export const PACKAGE_JSON = 'package.json';
 export const TSCONFIG = 'tsconfig.json';
 export const VERCEL_JSON = 'vercel.json';
 export const INDEX_HTML = 'index.html';
+// Constraint: the name git gives to a file that does not exist, on Windows too.
+export const NO_FILE = '/dev/null';
 export const NODE_MODULES = 'node_modules';
 export const SOURCE_DIRECTORY = 'src';
 export const ROUTE_DIRECTORIES: readonly string[] = ['app', 'pages'];
