@@ -19,9 +19,20 @@ import {
 } from './route-marker.js';
 import { siteRequest } from './site-request.js';
 
+// Constraint: next-auth types its answer as a promise of a promise.
+export type CustomerAnswer =
+  ReturnType<NextMiddleware> | Promise<ReturnType<NextMiddleware>>;
+
+interface CustomerSite {
+  // Constraint: a method, because TypeScript compares its parameters loosely, so the type of any library fits without an assertion.
+  answer(request: NextRequest, event: NextFetchEvent): CustomerAnswer;
+}
+
+export type CustomerMiddleware = CustomerSite['answer'];
+
 export interface AxgradeMiddlewareDeps {
   edge: EdgeHandler;
-  middleware: NextMiddleware | undefined;
+  middleware: CustomerMiddleware | undefined;
   hosts: readonly string[];
   fetchOrigin: FetchOrigin;
 }
