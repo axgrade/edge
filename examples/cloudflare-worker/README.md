@@ -6,7 +6,7 @@ A small static store (the fictional Northwind Outfitters) on Cloudflare with [`@
 | --------------- | -------------------------------------------------------------------------------------------- |
 | `src/worker.js` | the integration: one line that re-exports the package's Worker                               |
 | `wrangler.toml` | the AxGrade Worker and the route that puts it in front of the site                           |
-| `site/`         | the site: static pages served by a second Worker on a Custom Domain, unaware of AxGrade      |
+| `site/`         | static pages served by a separate Worker, with its Custom Domain managed in the dashboard    |
 | `test/`         | runs both Workers with a stand-in gateway: markdown for an approved page, the rest unchanged |
 
 ## Your site is already behind Cloudflare
@@ -22,7 +22,7 @@ You need only `src/worker.js` and `wrangler.toml`. It works with any origin behi
    npx wrangler deploy
    ```
 
-Do not give the AxGrade Worker a Custom Domain: there it would be the origin itself, with no site behind it. If your site is a Worker, it must be on a Custom Domain, as in `site/wrangler.toml`: Cloudflare runs one Worker per route, so a site on a route of the same host would not run behind this one.
+Give the site Worker a Custom Domain and put the AxGrade Worker on a route for that host. Cloudflare runs one Worker per route. The AxGrade Worker forwards requests to the site on the Custom Domain.
 
 ## Run it locally
 
@@ -37,9 +37,10 @@ Without a key the Worker passes every request through, so both addresses answer 
 
 ## Deploy the example
 
-1. Replace `shop.example.com` and `example.com` in both `wrangler.toml` files with a host and zone of yours. The host must have no DNS record yet: the Custom Domain creates it.
-2. `pnpm deploy:site`, then `pnpm run wrangler secret put AXGRADE_EDGE_KEY` and `pnpm run deploy`.
-3. Check it:
+1. In Workers Builds, set the site Worker's root directory to `examples/cloudflare-worker` and its deploy command to `pnpm run deploy:site`. Cloudflare supplies the connected Worker name through `WRANGLER_CI_OVERRIDE_NAME`. Outside Workers Builds, set `SITE_WORKER_NAME` before running the command.
+2. In the site Worker's **Domains** tab, add your host as a Custom Domain if it is not already attached. The site deploy leaves domain and route management to the dashboard.
+3. For the separate AxGrade Worker, replace `shop.example.com` and `example.com` in the top-level `wrangler.toml` of this example with your host and zone. Run `pnpm run wrangler secret put AXGRADE_EDGE_KEY` and `pnpm run deploy` for that Worker. Use a different Worker name from the site.
+4. Check it using your host in place of `shop.example.com`.
 
    ```sh
    curl -sI https://shop.example.com/about                                                    # the site, unchanged
