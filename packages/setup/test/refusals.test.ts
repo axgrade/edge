@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   PlanKind,
   planSetup,
+  PlanWarning,
   REFUSAL_MESSAGES,
   RefusalReason,
+  WARNING_MESSAGES,
 } from '../src/index.js';
 import {
   type FileContents,
@@ -156,16 +158,10 @@ describe('refusals of an existing middleware', () => {
       RefusalReason.MiddlewareReexported,
       withMiddleware("import guard from './guard';\nexport default guard;"),
     ],
-    [
-      RefusalReason.MiddlewareAlreadyWrapped,
-      withMiddleware(
-        "import { withAuth } from 'auth';\nexport default withAuth(() => {});",
-      ),
-    ],
     [RefusalReason.MatcherNotLiteral, middlewareWith('PATHS')],
     [RefusalReason.MatcherNotLiteral, middlewareWith('[`/${"a"}`]')],
     [RefusalReason.MatcherTooNarrow, middlewareWith("'/account/:path*'")],
-    [RefusalReason.MatcherTooNarrow, middlewareWith("['/((?!api).*)']")],
+    [RefusalReason.MatcherTooNarrow, middlewareWith("'/((?!apis|trpc).*)'")],
     [
       RefusalReason.MatcherTooNarrow,
       middlewareWith(String.raw`'/((?!.*\\.(?:png|mdx?)$).*)'`),
@@ -176,6 +172,35 @@ describe('refusals of an existing middleware', () => {
     ],
   ])(ANSWERS_REASON, (reason, site) => {
     expect(reasonOf(site)).toBe(reason);
+  });
+});
+
+describe('refusals of a middleware built by a call', () => {
+  it('refuses a call that already holds the wrapper', () => {
+    const site = withMiddleware(
+      "import { withAxgrade } from '@axgrade/edge-next';\nimport { wrap } from 'library';\nexport default wrap(withAxgrade());\n",
+    );
+
+    expect(reasonOf(site)).toBe(RefusalReason.MiddlewareExportUnclear);
+  });
+});
+
+describe('refusals of a file filter', () => {
+  it.each([
+    [String.raw`.*\\.js`],
+    [String.raw`[^?]*\\.(?:css|js)`],
+    [String.raw`[^?]*\\.(?:css|m)`],
+    [String.raw`.*\\.(?:png|m?dx?)$`],
+    [String.raw`.*\\.(?:png|txt)$`],
+    [String.raw`.*\\.(?:png|xml)$`],
+    [String.raw`.*\\.(?:png|js(?!x))$`],
+    [String.raw`.*\\.(?:png|[a-z]+)$`],
+    [String.raw`.*\\..*`],
+    [String.raw`[\\w-]+\\.\\w+`],
+  ])('refuses %s, which may skip a file for agents', (exclusion) => {
+    const site = middlewareWith(`'/((?!_next|${exclusion}).*)'`);
+
+    expect(reasonOf(site)).toBe(RefusalReason.MatcherTooNarrow);
   });
 });
 
@@ -211,6 +236,12 @@ describe('refusals of a static site', () => {
 });
 
 describe('security', () => {
+  it('explains every warning', () => {
+    expect(Object.keys(WARNING_MESSAGES).sort()).toEqual(
+      Object.values<string>(PlanWarning).sort(),
+    );
+  });
+
   it('never asks for the key in a file, and explains every reason', () => {
     const refusal = planSetup({ files: [], hosts: [HOST] });
 

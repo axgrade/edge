@@ -3,6 +3,7 @@ import { NEXT_HOST } from '../src/contract.js';
 import {
   type AddedDependency,
   FileChangeKind,
+  PlanWarning,
   type RequiredVariable,
   SetupRuntime,
 } from '../src/index.js';
@@ -10,6 +11,7 @@ import {
   afterApplying,
   contentIn,
   HOST,
+  middlewareWith,
   nextPackage,
   nextSite,
   planOf,
@@ -178,6 +180,74 @@ ${WRAPPED}
   });
 });
 
+describe('the matchers of the documentations', () => {
+  const clerk = String.raw`['/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)', '/(api|trpc)(.*)']`;
+
+  it.each([
+    ["'/((?!api|_next/static|_next/image|favicon.ico).*)'"],
+    [String.raw`['/((?!api|_next/static|_next/image|.*\\.png$).*)']`],
+  ])('warns that %s skips the pages under /api', (matcher) => {
+    const plan = planOf(middlewareWith(matcher));
+
+    expect(contentIn(plan, MIDDLEWARE)).toContain(WRAPPED);
+    expect(plan.warnings).toEqual([PlanWarning.ApiPagesSkipped]);
+  });
+
+  it.each([[clerk], ["['/((?!api).*)', '/(.*)']"]])(
+    'accepts %s without a warning',
+    (matcher) => {
+      const plan = planOf(middlewareWith(matcher));
+
+      expect(contentIn(plan, MIDDLEWARE)).toContain(WRAPPED);
+      expect(plan.warnings).toEqual([]);
+    },
+  );
+});
+
+describe('a middleware built by a call', () => {
+  it.each([
+    ['no argument', 'build()'],
+    ['imported options', 'build(routing)'],
+    [
+      'a callback that only reads what the library adds',
+      'build({ callbacks: { authorized: ({ token }) => !!token && token.role === "admin" } })',
+    ],
+    [
+      'a callback that passes the request on',
+      'build((req) => { const { nextUrl } = req; return nextUrl.pathname === "/" ? undefined : intl(req); })',
+    ],
+    [
+      'a callback that uses a helper of the library',
+      'build(async (auth) => { await auth.protect(); })',
+    ],
+    [
+      'a callback that rewrites',
+      'build((req) => Response.rewrite(new URL("/denied", req.url)))',
+    ],
+  ])('is wrapped with %s, and warned about', (_, call) => {
+    const imports = "import { build, intl, routing } from 'library';\n";
+    const source = `${imports}export default ${call};\n`;
+
+    const plan = planOf(nextSite({ [MIDDLEWARE]: source }));
+
+    expect(contentIn(plan, MIDDLEWARE)).toBe(
+      `${imports}import { withAxgrade } from '@axgrade/edge-next';\nexport default withAxgrade(${call}, { hosts: ['${HOST}'] });\n`,
+    );
+
+    expect(plan.warnings).toEqual([PlanWarning.LibraryMiddleware]);
+  });
+
+  it('is wrapped under its name in JavaScript', () => {
+    const plan = planOf(
+      nextSite({ 'middleware.js': 'export const middleware = build();\n' }),
+    );
+
+    expect(contentIn(plan, 'middleware.js')).toBe(
+      `import { withAxgrade } from '@axgrade/edge-next';\n\nconst middleware = build();\n\n${WRAPPED}\n`,
+    );
+  });
+});
+
 describe(PACKAGE_JSON, () => {
   it('gets one line in order and keeps its own format', () => {
     const plan = planOf(nextSite());
@@ -198,6 +268,7 @@ describe('a repository that is already installed', () => {
       'a wrapped file',
       nextSite({ [MIDDLEWARE]: 'export function middleware() {}\n' }),
     ],
+    ['a wrapped call', nextSite({ [MIDDLEWARE]: 'export default build();\n' })],
   ])('does not change after %s', (_, site) => {
     const installed = afterApplying(site, planOf(site));
 

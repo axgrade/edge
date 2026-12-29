@@ -19,7 +19,6 @@ export enum RefusalReason {
   MiddlewareCommonJs = 'middleware_commonjs',
   MiddlewareExportUnclear = 'middleware_export_unclear',
   MiddlewareReexported = 'middleware_reexported',
-  MiddlewareAlreadyWrapped = 'middleware_already_wrapped',
   MatcherNotLiteral = 'matcher_not_literal',
   MatcherTooNarrow = 'matcher_too_narrow',
   VercelNotConfirmed = 'vercel_not_confirmed',

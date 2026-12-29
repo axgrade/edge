@@ -54,6 +54,7 @@ export function planVercel({
       { name: VERCEL_HOST.name, range: VERCEL_HOST.range },
       { name: VERCEL_FUNCTIONS.name, range: VERCEL_FUNCTIONS.range },
     ],
+    warnings: [],
   };
 }
 

@@ -92,6 +92,7 @@ function setupPlan({
     ),
     dependencies,
     variables: [{ name: EDGE_KEY_VARIABLE, isSecret: true }],
+    warnings: installation.warnings,
   };
 }
 

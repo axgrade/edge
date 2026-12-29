@@ -1,5 +1,6 @@
 import { type FileChangeKind } from './enums/file-change-kind.enum.js';
 import { type PlanKind } from './enums/plan-kind.enum.js';
+import { type PlanWarning } from './enums/plan-warning.enum.js';
 import { type RefusalReason } from './enums/refusal-reason.enum.js';
 import { type SetupRuntime } from './enums/setup-runtime.enum.js';
 
@@ -35,6 +36,7 @@ export interface SetupPlan {
   files: readonly FileChange[];
   dependencies: readonly AddedDependency[];
   variables: readonly RequiredVariable[];
+  warnings: readonly PlanWarning[];
 }
 
 export interface SetupRefusal {

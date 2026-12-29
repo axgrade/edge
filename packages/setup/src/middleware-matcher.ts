@@ -9,12 +9,15 @@ import {
   type Program,
 } from '@babel/types';
 import { CONFIG_EXPORT, MATCHER_SETTING } from './contract.js';
+import { type PlanWarning } from './enums/plan-warning.enum.js';
 import { RefusalReason } from './enums/refusal-reason.enum.js';
 import { definitionsIn } from './local-definition.js';
-import { coversSite } from './matcher-scope.js';
+import { siteCoverage } from './matcher-scope.js';
 import { literalText, nameOf, propertyOf, withoutTypes } from './syntax.js';
 
-export function matcherRefusal({ body }: Program): RefusalReason | undefined {
+export type MatcherCheck = RefusalReason | readonly PlanWarning[];
+
+export function checkMatcher({ body }: Program): MatcherCheck {
   const exports = body.filter((statement) =>
     isExportNamedDeclaration(statement),
   );
@@ -36,10 +39,10 @@ export function matcherRefusal({ body }: Program): RefusalReason | undefined {
   }
 
   // Constraint: without a matcher the platform runs the middleware on every request.
-  return config === undefined ? undefined : configRefusal(config);
+  return config === undefined ? [] : checkConfig(config);
 }
 
-function configRefusal(config: Node): RefusalReason | undefined {
+function checkConfig(config: Node): MatcherCheck {
   if (!isObjectExpression(config) || !hasOnlyPlainKeys(config)) {
     return RefusalReason.MatcherNotLiteral;
   }
@@ -47,7 +50,7 @@ function configRefusal(config: Node): RefusalReason | undefined {
   const matcher = propertyOf(config, MATCHER_SETTING);
 
   if (matcher === undefined) {
-    return undefined;
+    return [];
   }
 
   const entries = entriesOf(withoutTypes(matcher));
@@ -56,7 +59,7 @@ function configRefusal(config: Node): RefusalReason | undefined {
     return RefusalReason.MatcherNotLiteral;
   }
 
-  return coversSite(entries) ? undefined : RefusalReason.MatcherTooNarrow;
+  return siteCoverage(entries) ?? RefusalReason.MatcherTooNarrow;
 }
 
 function hasOnlyPlainKeys({ properties }: ObjectExpression): boolean {

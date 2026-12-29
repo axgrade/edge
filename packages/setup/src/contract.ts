@@ -111,7 +111,7 @@ export const WHOLE_SITE_MATCHERS: ReadonlySet<string> = new Set([
 ]);
 export const EXCLUSION_OPENING = '/((?!';
 export const EXCLUSION_CLOSING = ').*)';
-// Constraint: what the recommended matcher skips too, or a path the framework or platform reserves; `api` without a slash also skips /api-docs.
+// Constraint: what the recommended matcher skips too, or a path the framework or platform reserves.
 export const HARMLESS_EXCLUSIONS: ReadonlySet<string> = new Set([
   '_next',
   '_next/',
@@ -128,12 +128,12 @@ export const HARMLESS_EXCLUSIONS: ReadonlySet<string> = new Set([
   'favicon\\.ico',
 ]);
 export const DOTTED_FILE_EXCLUSION = '.*\\.(?!md$)[^/]+$';
-export const AGENT_FILE_EXTENSIONS: ReadonlySet<string> = new Set([
-  'md',
-  'txt',
-  'json',
-  'xml',
-]);
+// Constraint: `api` without a slash also skips pages such as /api-docs; the plan accepts it with a warning.
+export const API_EXCLUSION = 'api';
+// Constraint: what follows a dot in the paths AxGrade answers; the last one is the /.well-known/ directory.
+export const AFTER_DOT_TEXTS = ['md', 'txt', 'json', 'xml', 'well-known'];
+// Constraint: the filter of the Clerk docs spells .js this way, so .json still reaches the middleware.
+export const SCRIPT_NOT_JSON = 'js(?!on)';
 
 const JAVASCRIPT_PLUGINS: ParserPlugin[] = ['jsx'];
 const TYPESCRIPT_PLUGINS: ParserPlugin[] = ['typescript'];
@@ -166,4 +166,3 @@ export const LIST_SEPARATOR = ', ';
 export const ALTERNATIVE = '|';
 export const GROUP_OPENING = '(';
 export const GROUP_CLOSING = ')';
-export const OPTIONAL_MARK = '?';

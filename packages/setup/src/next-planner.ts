@@ -1,4 +1,5 @@
 import { NEXT_CONFIG_FILES, NEXT_HOST, NEXT_PACKAGE } from './contract.js';
+import { type PlanWarning } from './enums/plan-warning.enum.js';
 import { type RefusalReason } from './enums/refusal-reason.enum.js';
 import { type MiddlewarePlace, middlewarePlaceOf } from './middleware-place.js';
 import { nextMiddlewareSource } from './middleware-source.js';
@@ -19,6 +20,7 @@ export interface SiteInput {
 export interface HostInstallation {
   middleware: SourceFile;
   dependencies: readonly AddedDependency[];
+  warnings: readonly PlanWarning[];
 }
 
 export function planNext({
@@ -51,6 +53,7 @@ export function planNext({
     : {
         middleware: { path: place.path, content: content.content },
         dependencies: [{ name: NEXT_HOST.name, range: NEXT_HOST.range }],
+        warnings: content.warnings,
       };
 }
 
@@ -87,6 +90,6 @@ function middlewareContent(
   const source = repository.text(place.path);
 
   return source === undefined
-    ? { content: nextMiddlewareSource(hosts) }
+    ? { content: nextMiddlewareSource(hosts), warnings: [] }
     : wrapMiddleware({ ...place, source, hosts });
 }

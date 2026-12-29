@@ -1,3 +1,4 @@
+import { PlanWarning } from './enums/plan-warning.enum.js';
 import { RefusalReason } from './enums/refusal-reason.enum.js';
 import { SetupRuntime } from './enums/setup-runtime.enum.js';
 
@@ -39,8 +40,6 @@ export const REFUSAL_MESSAGES: Readonly<Record<RefusalReason, string>> = {
     'The middleware file does not export exactly one function we can identify.',
   [RefusalReason.MiddlewareReexported]:
     'The middleware is defined in another file and only exported here.',
-  [RefusalReason.MiddlewareAlreadyWrapped]:
-    'The middleware is built by a function call, for example of another library.',
   [RefusalReason.MatcherNotLiteral]:
     'The matcher is not a literal, so its reach is unknown.',
   [RefusalReason.MatcherTooNarrow]:
@@ -54,6 +53,13 @@ export const REFUSAL_MESSAGES: Readonly<Record<RefusalReason, string>> = {
     'The package.json does not set "type": "module", which the AxGrade middleware needs on Vercel.',
   [RefusalReason.VercelMiddlewareExists]:
     'The site already has a middleware file, and Vercel runs only one.',
+};
+
+export const WARNING_MESSAGES: Readonly<Record<PlanWarning, string>> = {
+  [PlanWarning.ApiPagesSkipped]:
+    'The matcher skips every path that starts with /api, so pages such as /api-docs have no version for agents.',
+  [PlanWarning.LibraryMiddleware]:
+    'The middleware is built by a call whose code we do not see. Its redirects, its refusals and its rewrites to another page also hold for agents; check a closed page after the installation.',
 };
 
 const KEY_STEP =

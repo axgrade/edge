@@ -1,6 +1,6 @@
 import {
-  AGENT_FILE_EXTENSIONS,
   ALTERNATIVE,
+  API_EXCLUSION,
   DOTTED_FILE_EXCLUSION,
   EMPTY,
   EXCLUSION_CLOSING,
@@ -9,16 +9,28 @@ import {
   GROUP_CLOSING,
   GROUP_OPENING,
   HARMLESS_EXCLUSIONS,
-  OPTIONAL_MARK,
   WHOLE_SITE_MATCHERS,
 } from './contract.js';
+import { PlanWarning } from './enums/plan-warning.enum.js';
+import { skipsOnlyAssets } from './file-exclusion.js';
 
-export function coversSite(entries: readonly string[]): boolean {
-  return entries.some((entry) => {
-    const exclusions = exclusionsOf(entry);
+export function siteCoverage(
+  entries: readonly string[],
+): readonly PlanWarning[] | undefined {
+  const covering = entries
+    .map((entry) => exclusionsOf(entry))
+    .filter((exclusions) => exclusions !== undefined)
+    .filter((exclusions) =>
+      exclusions.every((exclusion) => isHarmless(exclusion, entries)),
+    );
 
-    return exclusions?.every((exclusion) => isHarmless(exclusion, entries));
-  });
+  if (covering.length === 0) {
+    return undefined;
+  }
+
+  return covering.every((exclusions) => exclusions.includes(API_EXCLUSION))
+    ? [PlanWarning.ApiPagesSkipped]
+    : [];
 }
 
 function exclusionsOf(entry: string): string[] | undefined {
@@ -59,20 +71,9 @@ function isHarmless(exclusion: string, entries: readonly string[]): boolean {
     return FILE_MATCHERS.every((file) => entries.includes(file));
   }
 
-  return HARMLESS_EXCLUSIONS.has(exclusion) || skipsOnlyAssets(exclusion);
-}
-
-function skipsOnlyAssets(exclusion: string): boolean {
-  const extensions = /^\.\*\\\.\((?:\?:)?([a-z0-9?|]+)\)\$$/
-    .exec(exclusion)?.[1]
-    ?.split(ALTERNATIVE)
-    .flatMap((extension) => [
-      extension.replaceAll(OPTIONAL_MARK, EMPTY),
-      extension.replaceAll(/.\?/g, EMPTY),
-    ]);
-
   return (
-    extensions?.every((extension) => !AGENT_FILE_EXTENSIONS.has(extension)) ??
-    false
+    exclusion === API_EXCLUSION ||
+    HARMLESS_EXCLUSIONS.has(exclusion) ||
+    skipsOnlyAssets(exclusion)
   );
 }
