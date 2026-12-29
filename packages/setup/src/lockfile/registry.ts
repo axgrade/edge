@@ -20,18 +20,19 @@ export function isPublicRegistry(address: string): boolean {
 }
 
 // Constraint: a range, a tag, an alias or a package of the same workspace; git, tarballs, patches and local folders need files or hosts this step does not reach.
-const REGISTRY_RANGE = /^(?:(?:npm|workspace|catalog):.*|[^:/]*)$/;
+const REGISTRY_RANGE = /^(?:npm:[^:]*|(?:workspace|catalog):.*|[^:/]*)$/;
 
 export function isRegistryRange(range: string): boolean {
   return REGISTRY_RANGE.test(range);
 }
 
 const LOCKED_SOURCES: Readonly<Record<PackageManager, RegExp>> = {
-  [PackageManager.Npm]: /"resolved": "([^"]*:[^"]*)"/g,
+  [PackageManager.Npm]:
+    /"resolved": "(?![^":]*",\n *"link": true)([^"]*)"|"(?:version|name)": "(?!file:)([^"]*:[^"]*)"/g,
   [PackageManager.Pnpm]: /resolution: \{[^\n]*?\b(?:tarball|repo): ([^,}\s]+)/g,
   [PackageManager.YarnClassic]: /^ +resolved "([^"]*)"/gm,
   [PackageManager.YarnBerry]:
-    /^ +resolution: "@?[^@"]+@(?!npm:[^:"]*"|workspace:|patch:[^"]*builtin<)([^"]*)"/gm,
+    /^ +resolution: "@?[^@"]+@(?!npm:[\w.+-]*"|workspace:[^:"]*"|patch:[^:"#@]+@(?:npm%3A)?[\w.+-]+#[\w~!]*builtin<compat\/\w+>(?:::version=[\w.%+-]+&hash=\w+)?")([^"]*)"/gm,
 };
 
 const YARN_ARCHIVE = '::__archiveUrl=';
@@ -41,7 +42,7 @@ export function lockedSourceProblem(
   lockfile: string,
 ): LockfileRefusalReason | undefined {
   const problems = [...lockfile.matchAll(LOCKED_SOURCES[manager])]
-    .map(([, source]) => source)
+    .map(([, address, version]) => address ?? version)
     .filter((source) => source !== undefined)
     .filter((source) => !isPublicRegistry(source))
     .map((source) =>

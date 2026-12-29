@@ -11,6 +11,7 @@ A pull request that changes `package.json` and not the lockfile fails in every p
 - **A separate entry**, `@axgrade/setup/lockfile`: `planSetup` stays pure, and a test walks its imports to keep it so.
 - **Our releases of the managers, by exact version**, downloaded without install scripts. The version a repository names only chooses the order in which ours are tried, so a repository cannot choose the code that runs, `yarnPath` included.
 - **Settings are copied by a short list, not filtered by a block list.** A setting outside the list is dropped; if it changes the lockfile, the comparison refuses. Hooks, plugins, private registries and sources outside the registry are refused before anything runs.
+- **Only the forms a manager writes are read.** The parsers of npm, pnpm and Yarn accept quoted keys, escapes, blocks, anchors and more, and an address in any of them is downloaded. A line in another form refuses the lockfile or the setting, instead of being understood. This is the first barrier; the second is required of whoever runs it: an outbound network limited to the two public registries.
 - **The comparison is ours, without a YAML dependency.** Each manager writes one entry per line and nests by indentation, so one small reader serves the four formats. What it cannot read differs, and a difference is refused.
 - **The waiting period of a site is respected.** pnpm would accept a recent release and write an exception in the site's settings; the strict mode refuses instead, with a code that says to retry.
 

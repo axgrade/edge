@@ -106,7 +106,7 @@ export const LOCKFILE_REFUSAL_MESSAGES: Readonly<
   [LockfileRefusalReason.PrivateRegistry]:
     'The repository uses a private registry or a registry credential.',
   [LockfileRefusalReason.DependencySourceUnsupported]:
-    'A dependency comes from git, a URL, a patch or a local folder outside the workspace.',
+    'A dependency comes from git, a URL, a patch or a local folder outside the workspace, or is written in a form that could hide one.',
   [LockfileRefusalReason.SettingsUnsupported]:
     'The package manager settings run code of the repository or could not be read.',
   [LockfileRefusalReason.ReleaseTooRecent]:

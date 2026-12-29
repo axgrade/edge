@@ -3,6 +3,7 @@ import { type ManagerRelease } from '../defaults.js';
 import { LockfileRefusalReason } from '../enums/lockfile-refusal-reason.enum.js';
 import { Repository } from '../repository.js';
 import { type SetupPlan, type SourceFile } from '../setup-plan.js';
+import { lockedProblem } from './locked-problem.js';
 import { isOnlyAddition } from './lockfile-addition.js';
 import {
   findLockfileProject,
@@ -13,7 +14,6 @@ import { type LockfileInput } from './lockfile-update.js';
 import { type LockfileView } from './lockfile-view.js';
 import { copyProjectFiles } from './project-files.js';
 import { readLockfile } from './read-lockfile.js';
-import { lockedSourceProblem } from './registry.js';
 
 export interface LockfileRequest {
   project: LockfileProject;
@@ -60,7 +60,7 @@ function projectRequest({
   const problem =
     releases.length === 0
       ? LockfileRefusalReason.LockfileVersionUnsupported
-      : (lockedSourceProblem(project.manager, readable) ?? copies.problem);
+      : (lockedProblem(project.manager, readable) ?? copies.problem);
 
   return (
     problem ?? {

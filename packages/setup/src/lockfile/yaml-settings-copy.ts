@@ -7,7 +7,8 @@ import { YarnKeptSetting } from '../enums/yarn-kept-setting.enum.js';
 import { YarnPrivateSetting } from '../enums/yarn-private-setting.enum.js';
 import { YarnRegistrySetting } from '../enums/yarn-registry-setting.enum.js';
 import { captured } from './captured.js';
-import { isRegistryRange } from './registry.js';
+import { hidesBreak } from './line-breaks.js';
+import { holdsOnlyRegistryRanges } from './range-lines.js';
 import {
   contentLinesOf,
   copyOf,
@@ -56,7 +57,7 @@ interface YamlRules {
 }
 
 function copyYaml(source: string, rules: YamlRules): SettingsCopy {
-  const settings = yamlSettingsOf(source);
+  const settings = hidesBreak(source) ? undefined : yamlSettingsOf(source);
 
   if (settings === undefined || settings.some(rules.isRefused)) {
     return refused(LockfileRefusalReason.SettingsUnsupported);
@@ -111,14 +112,6 @@ const RANGE_SETTINGS: ReadonlySet<string> = new Set([
   PnpmKeptSetting.PackageExtensions,
 ]);
 
-const YAML_VALUE = /:\s+["']?([^"'#]*[^"'#\s])/;
-
 function hasOtherSource({ name, text }: Setting): boolean {
-  return (
-    RANGE_SETTINGS.has(name) &&
-    text
-      .split(LINE_FEED)
-      .map((line) => captured(YAML_VALUE, line))
-      .some((range) => range !== undefined && !isRegistryRange(range))
-  );
+  return RANGE_SETTINGS.has(name) && !holdsOnlyRegistryRanges(text);
 }

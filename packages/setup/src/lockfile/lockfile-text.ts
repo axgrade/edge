@@ -10,13 +10,14 @@ export interface LockfileDocuments {
   lockfile: string;
 }
 
-const LEADING_DOCUMENTS = /^[\s\S]*^---\r?\n/m;
+const DOCUMENT_START = /^---\r?\n/gm;
 
 export function documentsOf(text: string): LockfileDocuments {
   // Constraint: pnpm 12 writes a first document about pnpm itself; it is kept as it is and the last one is the lockfile.
-  const leading = LEADING_DOCUMENTS.exec(text)?.[0] ?? EMPTY;
+  const start = [...text.matchAll(DOCUMENT_START)].at(-1);
+  const length = start === undefined ? 0 : start.index + start[0].length;
 
-  return { leading, lockfile: text.slice(leading.length) };
+  return { leading: text.slice(0, length), lockfile: text.slice(length) };
 }
 
 export function readableLockfile(

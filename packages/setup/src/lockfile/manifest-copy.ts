@@ -28,6 +28,7 @@ const RANGE_FIELDS = [
   PackageField.PeerDependencies,
   PackageField.Overrides,
   PackageField.Resolutions,
+  PnpmKeptSetting.PackageExtensions,
 ];
 
 const PNPM_KEPT: ReadonlySet<string> = new Set(Object.values(PnpmKeptSetting));

@@ -73,23 +73,23 @@ It copies only the `package.json` files of the workspace, the lockfile and a sho
 
 `LockfileKind.Unchanged` means that the plan adds no dependency. A refusal carries a stable code of `LockfileRefusalReason`, with an English text in `LOCKFILE_REFUSAL_MESSAGES`:
 
-| Code                            | When                                                                                                                      |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `lockfile_missing`              | no lockfile next to the site or above it; there is nothing to keep in step, so the plan can go alone                      |
-| `manager_unclear`               | Bun or another manager, two lockfiles in one directory, or a `packageManager` field that names another manager            |
-| `lockfile_version_unsupported`  | a format outside the table, or a lockfile that cannot be read                                                             |
-| `package_json_invalid`          | a `package.json` of the workspace is not valid JSON                                                                       |
-| `private_registry`              | a registry other than npm's or Yarn's public one, or a registry credential, in the settings or in the lockfile            |
-| `dependency_source_unsupported` | a dependency from git, a URL, a patch, or a `file:` or `link:` folder                                                     |
-| `settings_unsupported`          | `.pnpmfile`, `configDependencies`, `patchedDependencies`, a Yarn plugin of a third party, or settings that cannot be read |
-| `release_too_recent`            | the site's waiting period for new releases has not passed; retry later                                                    |
-| `other_dependency_changed`      | the new lockfile would change anything else, such as a lockfile that was already out of step                              |
-| `manager_failed`, `timed_out`   | the manager ended with an error, or the whole step passed 5 minutes                                                       |
+| Code                            | When                                                                                                                                                                                                                                                                            |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lockfile_missing`              | no lockfile next to the site or above it; there is nothing to keep in step, so the plan can go alone                                                                                                                                                                            |
+| `manager_unclear`               | Bun or another manager, two lockfiles in one directory, or a `packageManager` field that names another manager                                                                                                                                                                  |
+| `lockfile_version_unsupported`  | a format outside the table, or a lockfile that cannot be read                                                                                                                                                                                                                   |
+| `package_json_invalid`          | a `package.json` of the workspace is not valid JSON                                                                                                                                                                                                                             |
+| `private_registry`              | a registry other than npm's or Yarn's public one, or a registry credential, in the settings or in the lockfile                                                                                                                                                                  |
+| `dependency_source_unsupported` | a dependency from git, a URL, a patch, or a `file:` or `link:` folder, also when a locked package asks for it; or a form that the manager does not write in its lockfile, or that is not a key with a plain value in `catalog`, `catalogs`, `overrides` and `packageExtensions` |
+| `settings_unsupported`          | `.pnpmfile`, `configDependencies`, `patchedDependencies`, a Yarn plugin of a third party, or settings that cannot be read                                                                                                                                                       |
+| `release_too_recent`            | the site's waiting period for new releases has not passed; retry later                                                                                                                                                                                                          |
+| `other_dependency_changed`      | the new lockfile would change anything else, such as a lockfile that was already out of step                                                                                                                                                                                    |
+| `manager_failed`, `timed_out`   | the manager ended with an error, or the whole step passed 5 minutes                                                                                                                                                                                                             |
 
 ### Running it in a worker
 
 - **Installed**: Linux or macOS, Node.js 22.9 or later (or 20.17 or later in 20), and `npm` in the `PATH`. Nothing else: the exact release of the manager is downloaded for each run, without install scripts.
-- **Network**: `registry.npmjs.org` for every manager, and `registry.yarnpkg.com` for both Yarns. Allow only these two from the worker; the refusals above keep other addresses out, and the network rule holds if one is missed.
+- **Network, required**: the worker must limit the outbound network of this process to `registry.npmjs.org` (every manager) and `registry.yarnpkg.com` (both Yarns). Do not run it on a stranger's repository without that limit: the check of the text is the first barrier and the network is the second, and a package manager reads more forms of an address than any check of the text can promise to know.
 - **Disk**: a directory `axgrade-lockfile-*` in the system's temporary directory, with its own home and caches. Classic Yarn has no lockfile-only mode and Yarn 3 fills in checksums, so both can download every dependency of the site.
 - **Environment**: the manager gets `PATH` and fixed settings only. No variable of the worker reaches it, proxies included.
 - **Not limited here**: memory and processor time. An error that is not about the repository, such as `npm` missing, is thrown.
