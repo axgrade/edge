@@ -5,8 +5,8 @@ import { DecisionKind } from './enums/decision-kind.enum.js';
 import { OriginStatus } from './enums/origin-report.enum.js';
 import { type EdgeConfig } from './options.js';
 import { type OriginReporter } from './origin-reporter.js';
-import { type EdgeContext } from './ports.js';
 import { cappedBody } from './web/capped-body.js';
+import { mcpOwnerOf, type McpVisit } from './web/mcp-owner.js';
 import {
   isMcpMethod,
   isOutsideMcp,
@@ -40,39 +40,37 @@ export class McpProxy {
 
     // Order: copy the body before the origin may read it, so the relay still has it.
     const copy = request.clone();
-    const origin = await this.askOrigin(request, context);
+    const origin = await context.next(request);
+    const status = await this.reportOwner(origin, { request, context });
 
-    // Constraint: the origin's own /mcp wins; ours only replaces its 404, and any failure keeps the origin answer.
+    // Constraint: the origin's own /mcp wins; ours only answers where the site has none, and any failure keeps the origin answer.
     const relayed =
-      origin.status === 404 && isMcpMethod(request.method)
+      status === OriginStatus.Served && isMcpMethod(request.method)
         ? await this.relay({ request: copy, mcpUrl, installationId })
         : undefined;
 
-    if (relayed === undefined) {
-      return { kind: DecisionKind.Respond, response: origin };
+    if (relayed !== undefined) {
+      await origin.body?.cancel();
     }
 
-    await origin.body?.cancel();
-
-    return { kind: DecisionKind.Respond, response: relayed };
+    return { kind: DecisionKind.Respond, response: relayed ?? origin };
   }
 
-  private async askOrigin(
-    request: Request,
-    context: EdgeContext,
-  ): Promise<Response> {
-    const origin = await context.next(request);
-
-    const status =
-      origin.status === 404 ? OriginStatus.Served : OriginStatus.OriginOwned;
+  private async reportOwner(
+    origin: Response,
+    visit: McpVisit,
+  ): Promise<OriginStatus | undefined> {
+    const status = await mcpOwnerOf(origin, visit);
 
     // Constraint: a HEAD /mcp only reports; the backend may send one to learn who answers /mcp.
-    this.deps.origins.report(
-      JSON.stringify({ host: new URL(request.url).hostname, status }),
-      context,
-    );
+    if (status !== undefined) {
+      this.deps.origins.report(
+        JSON.stringify({ host: new URL(visit.request.url).hostname, status }),
+        visit.context,
+      );
+    }
 
-    return origin;
+    return status;
   }
 
   private async relay({

@@ -1,5 +1,5 @@
 // Runs the two Workers as the README says (wrangler dev) with a stand-in for the AxGrade gateway, and checks that the
-// edge Worker answers markdown for an approved page and leaves everything else as the site sent it.
+// edge Worker answers markdown for an approved page and MCP, and leaves everything else as the site sent it.
 // Run with `pnpm test` in this folder, after building the workspace packages. Local only, not in CI.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -21,6 +21,7 @@ const PAGE = '/products/summit-down-jacket';
 const MARKDOWN = '# Summit Down Jacket\n\nUSD 249.00\n';
 const INSTALLATION = 'example-installation';
 const GENERATION = 'example-generation';
+const MCP_ANSWER = '{"jsonrpc":"2.0","id":1,"result":{}}';
 const pageHash = createHash('sha256').update(PAGE).digest('hex');
 
 const MANIFEST = {
@@ -34,6 +35,7 @@ const MANIFEST = {
   classifiedAgentOptIn: [],
   operatorDirectoryVersion: 'none',
   files: [],
+  mcpUrl: `http://127.0.0.1:${String(GATEWAY_PORT)}/mcp/example`,
   stepAside: { quotaExhausted: false, renewsAt: null },
 };
 
@@ -48,6 +50,9 @@ const gateway = createServer((request, response) => {
     response.setHeader('x-axgrade-installation', INSTALLATION);
     response.setHeader('x-axgrade-generation', GENERATION);
     response.end(MARKDOWN);
+  } else if (pathname === '/mcp/example') {
+    response.setHeader('content-type', 'application/json');
+    response.end(MCP_ANSWER);
   } else {
     response.writeHead(404).end();
   }
@@ -128,6 +133,20 @@ describe('the example Worker', () => {
 
     assert.match(response.headers.get('link'), /summit-down-jacket\.md/);
     assert.match(await response.text(), /<h1>Summit Down Jacket<\/h1>/);
+  });
+
+  it('answers MCP on the site, which refuses every POST itself', async () => {
+    const init = {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"jsonrpc":"2.0","id":1,"method":"ping"}',
+    };
+
+    assert.equal((await read(`${SITE}/mcp`, init)).status, 405);
+    assert.deepEqual(await read(`${EDGE}/mcp`, init), {
+      status: 200,
+      body: MCP_ANSWER,
+    });
   });
 
   for (const path of ['/', '/about', '/no-such-page']) {

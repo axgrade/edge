@@ -235,6 +235,50 @@ describe('MCP on the customer origin', () => {
     expect(received).toEqual([]);
   });
 
+  it('relays a POST that a static site refuses with 405 where it has nothing', async () => {
+    const received: ReceivedRelay[] = [];
+    const harness = createHarness(relayingGateway(received));
+
+    const response = await harness.handler.handle(mcpPost(), {
+      next: ({ method }) => originAnswering(method === 'HEAD' ? 404 : 405)(),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(EVENT);
+    expect(received.map(({ body }) => body)).toEqual([INITIALIZE]);
+  });
+
+  it.each([200, 401, 405, 503])(
+    'lets the site keep /mcp when it refuses the POST and answers HEAD with %i',
+    async (headStatus) => {
+      const received: ReceivedRelay[] = [];
+      const harness = createHarness(relayingGateway(received));
+
+      const response = await harness.handler.handle(mcpPost(), {
+        next: ({ method }) =>
+          originAnswering(method === 'HEAD' ? headStatus : 405)(),
+      });
+
+      expect(response.status).toBe(405);
+      expect(received).toEqual([]);
+    },
+  );
+
+  it('keeps the refusal of the site when its HEAD check fails', async () => {
+    const received: ReceivedRelay[] = [];
+    const harness = createHarness(relayingGateway(received));
+
+    const response = await harness.handler.handle(mcpPost(), {
+      next: ({ method }) =>
+        method === 'HEAD'
+          ? Promise.reject(new TypeError('fetch failed'))
+          : originAnswering(405)(),
+    });
+
+    expect(response.status).toBe(405);
+    expect(received).toEqual([]);
+  });
+
   it('passes /mcp through when the manifest has no MCP server', async () => {
     const gateway = servingGateway(manifestFixture({ mcpUrl: undefined }));
     const harness = createHarness(gateway);
