@@ -32,3 +32,11 @@ export function normalisedRoot(siteRoot: string): string {
 export function isInstalledCode(path: string): boolean {
   return path.split(PATH_SEPARATOR).includes(NODE_MODULES);
 }
+
+export function isInside(directory: string, root: string): boolean {
+  return (
+    root === EMPTY ||
+    directory === root ||
+    directory.startsWith(`${root}${PATH_SEPARATOR}`)
+  );
+}

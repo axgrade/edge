@@ -1,0 +1,20 @@
+// Constraint: only settings that change what a lockfile holds are copied; any other is left out, and a difference it causes is refused by the comparison.
+export enum NpmrcKeptSetting {
+  AutoInstallPeers = 'auto-install-peers',
+  DedupeDirectDeps = 'dedupe-direct-deps',
+  DedupePeerDependents = 'dedupe-peer-dependents',
+  ExcludeLinksFromLockfile = 'exclude-links-from-lockfile',
+  InjectWorkspacePackages = 'inject-workspace-packages',
+  InstallLinks = 'install-links',
+  InstallStrategy = 'install-strategy',
+  LegacyBundling = 'legacy-bundling',
+  LegacyPeerDeps = 'legacy-peer-deps',
+  LinkWorkspacePackages = 'link-workspace-packages',
+  MinReleaseAge = 'min-release-age',
+  MinimumReleaseAge = 'minimum-release-age',
+  PreferWorkspacePackages = 'prefer-workspace-packages',
+  ResolutionMode = 'resolution-mode',
+  ResolvePeersFromWorkspaceRoot = 'resolve-peers-from-workspace-root',
+  StrictPeerDependencies = 'strict-peer-dependencies',
+  StrictPeerDeps = 'strict-peer-deps',
+}

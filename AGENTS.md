@@ -8,7 +8,7 @@ Public repository of the edge adapters that serve the AxGrade agent-ready versio
 | --- | --- |
 | `packages/core` | `@axgrade/edge-core`: every decision (manifest, negotiation, fallback, cache port, classification, telemetry) on the Fetch API only; zero dependencies |
 | `packages/<host>` | thin hosts that translate a runtime to and from the core: `cloudflare`, `node`, `next`, `vercel`, `netlify`; `conformance` is the shared test kit (private). Each README states its scope, entry criterion and issue; create the package with `pnpm new:package` |
-| `packages/setup` | `@axgrade/setup`: plans an installation in a customer's repository (files in, changes or a refusal out); no network, no disk, not a host |
+| `packages/setup` | `@axgrade/setup`, not a host: `planSetup` plans an installation in a customer's repository (files in, changes or a refusal out; no process, network or disk); `src/lockfile/` runs a pinned package manager in a temporary directory; `src/command/` is the `npx` command |
 | `plugins/wordpress` | PHP plugin with its own toolchain (Composer, PHPCS, PHPUnit in `vendor/`); passes the same conformance suite over HTTP |
 | `contracts/` | the backend's published manifest JSON Schema, pinned by SHA-256; changed only by `pnpm contract:pull` (human) |
 | `tools/eslint` | lint policy (`edge-policy.mjs`), custom rules (`edge-guardrails.mjs`, `convention-guardrails.mjs` ported from the backend) and their fixtures |

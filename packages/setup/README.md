@@ -1,9 +1,15 @@
 # @axgrade/setup
 
-Plans the installation of an AxGrade edge host in a site's repository: it receives the repository's files and answers with the changes, or with the reason to change nothing and the steps to do it by hand. It never reaches the network or the disk, never runs the site's code and never sees the edge key.
+Installs an AxGrade edge host in a site's repository. It has three parts, and none of them runs the site's code to decide or sees the edge key:
+
+| Part                                         | What it does                                                                                      | Reaches                                       |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `planSetup` (`@axgrade/setup`)               | the repository's files in; the changes out, or the reason to change nothing and the steps by hand | nothing: no process, disk or network          |
+| `updateLockfile` (`@axgrade/setup/lockfile`) | the same files and the plan in; the new lockfile out, or a refusal                                | processes, a temporary directory, the network |
+| `npx @axgrade/setup` ([below](#the-command)) | shows the difference, asks, writes and runs your own package manager                              | your repository and your package manager      |
 
 - Entry criterion: a Next.js app (`@axgrade/edge-next`), or a static site or SPA on Vercel (`@axgrade/edge-vercel`).
-- Out of scope: Express, Fastify and Koa (where the middleware goes relative to the login decides whether a closed page leaks), lockfiles, and writing the changes; the caller does that.
+- Out of scope: Express, Fastify and Koa (where the middleware goes relative to the login decides whether a closed page leaks).
 
 ## Use
 
@@ -26,7 +32,67 @@ if (outcome.kind === PlanKind.Refused) {
 
 `files` are `{ path, content }` with `/` paths from the repository root. Pass every file `listNeededFiles` names: a missing one reads as a file the repository does not have. `tsconfig.json`, `index.html` and one file of each `app` or `pages` directory only prove that they exist. `siteRoot` is needed only when the repository holds more than one site. `hosts` are the site's verified domains; on Next.js they are written into the code, and a host left out is not served.
 
-A plan holds the whole new content of each file, the dependencies it added to `package.json`, the variables to set in the hosting platform, and `warnings`: stable codes of `PlanWarning` for what the owner should know before accepting, with an English text for each in `WARNING_MESSAGES`. On a repository that is already installed `files` and `warnings` are empty: an installed file is left as it is, even when its hosts or matcher differ. The lockfile is not in the plan, so update it before a frozen install.
+A plan holds the whole new content of each file, the dependencies it added to `package.json`, the variables to set in the hosting platform, and `warnings`: stable codes of `PlanWarning` for what the owner should know before accepting, with an English text for each in `WARNING_MESSAGES`. On a repository that is already installed `files` and `warnings` are empty: an installed file is left as it is, even when its hosts or matcher differ. The lockfile is not in the plan; `updateLockfile` makes it.
+
+## The command
+
+```sh
+npx @axgrade/setup shop.example www.shop.example --site apps/shop
+```
+
+The names are the site's verified domains. `--site` is the site's directory from the repository root; without it the command uses the directory you are in, or finds the site from the root.
+
+It shows the difference and the install command, and writes only after you type `y`; without a terminal the answer is no. Then it runs `npm install`, `pnpm install` or `yarn install` with your own version and settings, so private registries work here. It refuses outside a git repository, and when a file it would touch, the lockfile included, has changes that are not committed. It never reads, prints or writes the key: it names the variable and where to set it.
+
+## The lockfile
+
+```ts
+import {
+  LockfileKind,
+  listLockfileFiles,
+  updateLockfile,
+} from '@axgrade/setup/lockfile';
+
+const paths = [...listNeededFiles(tree), ...listLockfileFiles(tree)];
+const lockfile = await updateLockfile({ files, plan });
+
+if (lockfile.kind === LockfileKind.Updated) {
+  // lockfile.file: { path, content, change }, to commit with plan.files
+}
+```
+
+It copies only the `package.json` files of the workspace, the lockfile and a short list of settings that change what a lockfile holds into a new temporary directory, runs one package manager there in lockfile-only mode, and deletes the directory. It then compares both lockfiles: the only difference it accepts is our packages, what they depend on, and their lines in the site's own dependencies.
+
+| Manager      | Lockfile format | Release that runs                                                                                        |
+| ------------ | --------------- | -------------------------------------------------------------------------------------------------------- |
+| npm          | 2, 3            | 11.21.3                                                                                                  |
+| pnpm         | 9.0             | 10.34.10, 9.15.9 or 12.31.0: the declared major first, then the others while the difference is not clean |
+| pnpm         | 6.0             | 8.15.9                                                                                                   |
+| Yarn classic | 1               | 1.22.22                                                                                                  |
+| Yarn         | 6, 8, 9, 10     | 3.8.7, 4.13.0 or 4.0.2, 4.14.1, 4.19.0                                                                   |
+
+`LockfileKind.Unchanged` means that the plan adds no dependency. A refusal carries a stable code of `LockfileRefusalReason`, with an English text in `LOCKFILE_REFUSAL_MESSAGES`:
+
+| Code                            | When                                                                                                                                                                                                                                                                            |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lockfile_missing`              | no lockfile next to the site or above it; there is nothing to keep in step, so the plan can go alone                                                                                                                                                                            |
+| `manager_unclear`               | Bun or another manager, two lockfiles in one directory, or a `packageManager` field that names another manager                                                                                                                                                                  |
+| `lockfile_version_unsupported`  | a format outside the table, or a lockfile that cannot be read                                                                                                                                                                                                                   |
+| `package_json_invalid`          | a `package.json` of the workspace is not valid JSON                                                                                                                                                                                                                             |
+| `private_registry`              | a registry other than npm's or Yarn's public one, or a registry credential, in the settings or in the lockfile                                                                                                                                                                  |
+| `dependency_source_unsupported` | a dependency from git, a URL, a patch, or a `file:` or `link:` folder, also when a locked package asks for it; or a form that the manager does not write in its lockfile, or that is not a key with a plain value in `catalog`, `catalogs`, `overrides` and `packageExtensions` |
+| `settings_unsupported`          | `.pnpmfile`, `configDependencies`, `patchedDependencies`, a Yarn plugin of a third party, or settings that cannot be read                                                                                                                                                       |
+| `release_too_recent`            | the site's waiting period for new releases has not passed; retry later                                                                                                                                                                                                          |
+| `other_dependency_changed`      | the new lockfile would change anything else, such as a lockfile that was already out of step                                                                                                                                                                                    |
+| `manager_failed`, `timed_out`   | the manager ended with an error, or the whole step passed 5 minutes                                                                                                                                                                                                             |
+
+### Running it in a worker
+
+- **Installed**: Linux or macOS, Node.js 22.9 or later (or 20.17 or later in 20), and `npm` in the `PATH`. Nothing else: the exact release of the manager is downloaded for each run, without install scripts.
+- **Network, required**: the worker must limit the outbound network of this process to `registry.npmjs.org` (every manager) and `registry.yarnpkg.com` (both Yarns). Do not run it on a stranger's repository without that limit: the check of the text is the first barrier and the network is the second, and a package manager reads more forms of an address than any check of the text can promise to know.
+- **Disk**: a directory `axgrade-lockfile-*` in the system's temporary directory, with its own home and caches. Classic Yarn has no lockfile-only mode and Yarn 3 fills in checksums, so both can download every dependency of the site.
+- **Environment**: the manager gets `PATH` and fixed settings only. No variable of the worker reaches it, proxies included.
+- **Not limited here**: memory and processor time. An error that is not about the repository, such as `npm` missing, is thrown.
 
 ## What it accepts
 
@@ -47,6 +113,9 @@ Everything else is refused with a stable code of `RefusalReason`; `REFUSAL_MESSA
 The library's middleware still runs first on every request, and `@axgrade/edge-next` returns its redirect, its 401 or its rewrite to another page unchanged, for the page and for its `.md` twin. The plan does not read what the library does, so check a closed page after the installation.
 
 ## Known limits
+
+- `updateLockfile` does not know which pnpm a site runs when `package.json` does not declare it. pnpm 11 and later also check the waiting period when they install, so such a site can refuse a release of ours in its first day.
+- With classic Yarn every `package.json` under the lockfile is read, because its lockfile does not name the packages of the workspace.
 
 - An extension filter without `$`, as in the Clerk docs, also skips a page with that text after any dot, such as `/blog/node.js-tips`; it has no version for agents.
 - Next.js settings are read in the config file only: `output`, `basePath` or `pageExtensions` set by an imported file or a plugin are not seen.

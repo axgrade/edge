@@ -14,7 +14,11 @@ beforeEach(() => {
 describeConformance(({ originUrl, gatewayUrl, key }) => {
   const worker = new AxGradeWorker({
     fetch: (input, init) =>
-      forwardToOrigin(new Request(input, init), originUrl),
+      forwardToOrigin({
+        request: new Request(input, init),
+        originUrl,
+        signal: init?.signal,
+      }),
     cache: () => Promise.resolve(zoneCache),
     // Constraint: Node has no HTMLRewriter; the head tags are checked on workerd (e2e/cloudflare, html-rewriter profile).
     injectHead: undefined,
