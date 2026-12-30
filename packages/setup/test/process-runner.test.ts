@@ -41,6 +41,16 @@ describe('a process', () => {
   });
 });
 
+describe('the check of a lockfile', () => {
+  it('reaches no process, disk or network module', async () => {
+    const reached = await modulesFrom('lockfile/check-lockfile.ts', new Set());
+
+    expect([...reached].filter((name) => name.startsWith('node:'))).toEqual(
+      [] satisfies string[],
+    );
+  });
+});
+
 describe('the planner', () => {
   it('reaches no process, disk or network module', async () => {
     const reached = await modulesFrom('index.ts', new Set());

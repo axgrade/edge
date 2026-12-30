@@ -83,6 +83,7 @@ export function isAddition(
 
   return (
     readable !== undefined &&
+    lockedProblem(project.manager, readable) === undefined &&
     isOnlyAddition({
       before,
       after: readLockfile(project.manager, readable),

@@ -86,6 +86,18 @@ It copies only the `package.json` files of the workspace, the lockfile and a sho
 | `other_dependency_changed`      | the new lockfile would change anything else, such as a lockfile that was already out of step                                                                                                                                                                                    |
 | `manager_failed`, `timed_out`   | the manager ended with an error, or the whole step passed 5 minutes                                                                                                                                                                                                             |
 
+### Checking a lockfile made elsewhere
+
+```ts
+import { checkLockfile } from '@axgrade/setup/lockfile';
+
+const checked = checkLockfile({ files, plan, lockfile: received.file.content });
+```
+
+When `updateLockfile` runs in another process, `checkLockfile` repeats its comparison on what came back: pure, without a process, disk or network, and with the same code. `files` and `plan` are the ones the other process got; `lockfile` is the whole text of the new lockfile. It returns the same `LockfileOutcome`: write `checked.file` when the kind is `Updated`, whose path comes from your files and not from the other process. A lockfile that does not pass is `other_dependency_changed`.
+
+It proves that only our packages and what they depend on were added, from the public registries. It does not prove that a version, its tarball's address inside a registry or its `integrity` is what the registry publishes, because that needs the network.
+
 ### Running it in a worker
 
 - **Installed**: Linux or macOS, Node.js 22.9 or later (or 20.17 or later in 20), and `npm` in the `PATH`. Nothing else: the exact release of the manager is downloaded for each run, without install scripts.
