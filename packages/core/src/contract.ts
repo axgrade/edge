@@ -104,6 +104,10 @@ export const GATEWAY_PATH = {
 // Constraint: the collector accepts at most 500 events per batch (edge-agent-visit-batch.schema.ts).
 export const MAX_BATCH_EVENTS = 500;
 
+// Constraint: AxGrade reads the domain proof here before the installation is connected.
+export const DOMAIN_PROOF_PATH = '/.well-known/axgrade-domain-verification.txt';
+export const DOMAIN_PROOF_CACHE_CONTROL = 'no-store';
+
 export const PROBE_PATH = /^\/_axgrade\/probe\/(?<nonce>[\w-]{1,128})$/;
 
 export const MARKDOWN_TWIN = { suffix: '.md', root: '/index.md' } as const;

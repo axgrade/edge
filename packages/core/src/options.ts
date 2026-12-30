@@ -1,11 +1,17 @@
 import { DEFAULT_GATEWAY_URL } from './contract.js';
 import { DEFAULTS } from './defaults.js';
-import type { Clock, RepresentationCache } from './ports.js';
+import type {
+  Clock,
+  InstallationIdentity,
+  RepresentationCache,
+} from './ports.js';
 import { trustedUrlOf } from './web/gateway-input.js';
 import { withoutTrailingSlashes } from './web/request-path.js';
 
 export interface EdgeHandlerOptions {
-  key: string;
+  key?: string | undefined;
+  // Constraint: used only without a key.
+  identity?: InstallationIdentity | undefined;
   gatewayUrl?: string | undefined;
   runtime: string;
   version: string;
@@ -19,7 +25,7 @@ export interface EdgeHandlerOptions {
 
 export interface EdgeConfig extends Readonly<typeof DEFAULTS> {
   gatewayUrl: string;
-  key: string;
+  key: string | undefined;
   edgeHeader: string;
   clock: Clock;
   fetch: typeof fetch;

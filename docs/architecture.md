@@ -137,6 +137,8 @@ Agent answers count on the site's monthly quota (ADR-380). The manifest's `stepA
 
 Every call carries `Authorization: Bearer <edge key>` and `X-AxGrade-Edge: <runtime>/<semver>+<sha256>`, so AxGrade knows the exact build running and can turn representation off for versions below a supported minimum. Nothing from the visitor's request is forwarded. Timeouts are short; any error, timeout or non-2xx answer means pass-through. A `401` on the manifest or a representation means the key was revoked; a `401` on the probe does not, because any visitor can call the probe path.
 
+On Vercel a site can be installed without a key (`@axgrade/edge-next` and `@axgrade/edge-vercel`). The code then carries the public id of the installation, and the calls carry a short-lived token in place of the key, with `x-axgrade-installation: <id>`. The host gets that token by exchanging the deployment's own identity token at Vercel, its issuer, for one whose only audience is `https://axgrade.info`; the original token never reaches AxGrade. Previews, local runs, other platforms and failed exchanges make no call and the site stays as it is. A configured key always wins.
+
 In the JavaScript host packages, the build id is the SHA-256 of the JSON array of
 `[path, source]` pairs for the shipped JavaScript modules, ordered by path relative
 to `dist`. Compute it with the package version in place and the build id set to
@@ -156,6 +158,8 @@ Where code runs, the adapter verifies [Web Bot Auth](https://datatracker.ietf.or
 ## Installation verification
 
 AxGrade requests `https://<your-host>/_axgrade/probe/<nonce>` on your production hostname. The adapter forwards it to the gateway with its edge key; representation is turned on only after the gateway receives that nonce, from that key, for that host, within 10 seconds.
+
+An installation without a key is verified the same way, with its token in place of the key. Until then the gateway refuses the manifest, so the adapter forwards the probe even after that refusal and asks for the manifest again once a probe was answered. The site can also prove its domain with a text set in its code, answered at `/.well-known/axgrade-domain-verification.txt` on its configured hosts only.
 
 WordPress decides which pages are public by itself ([automatic mode](../plugins/wordpress/README.md#automatic-mode)), unless the site registers its own [origin integration](../plugins/wordpress/README.md#1-connect-the-origin-response). A successful probe verifies the hostname and credential for that request. With an integration, representation readiness also requires the site's final response hook and anonymous access decision. The origin must confirm that its twin URL is free or that a listed discovery path ends in a final 404, as applicable. The site's emission code calls the integration before writing any body, so it can keep streaming the original response whenever AxGrade does not replace it.
 

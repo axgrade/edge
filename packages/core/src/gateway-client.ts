@@ -6,6 +6,7 @@ import {
   MEDIA_TYPE,
 } from './contract.js';
 import { GatewayAccess } from './enums/gateway-access.enum.js';
+import type { InstallationToken } from './installation-token.js';
 import type { EdgeConfig } from './options.js';
 import { cappedBody } from './web/capped-body.js';
 import { isInternalHost, isLoopbackHost } from './web/gateway-input.js';
@@ -31,19 +32,27 @@ export interface GatewayReply {
 export class GatewayClient {
   private revoked = false;
 
-  constructor(private readonly config: EdgeConfig) {}
+  constructor(
+    private readonly config: EdgeConfig,
+    private readonly token?: InstallationToken,
+  ) {}
 
   async call(call: GatewayCall): Promise<GatewayReply | undefined> {
-    const url = this.urlFor(call);
-
-    if (this.isForbidden(url, call.access)) {
-      return undefined;
-    }
-
     try {
+      // Order: only a site without a key waits here; every other call starts at once.
+      const bearer = this.isTokenNeeded(call.access)
+        ? await this.token?.read()
+        : this.config.key;
+
+      const request = this.requestFor(call, bearer);
+
+      if (request === undefined) {
+        return undefined;
+      }
+
       // Constraint: the timeout goes to fetch itself; Node's Request holds its signal weakly, so once garbage-collected
       // a timeout set on the Request never fires and the visitor waits on a silent gateway.
-      const response = await this.config.fetch(this.requestFor(call, url), {
+      const response = await this.config.fetch(request, {
         signal: AbortSignal.timeout(call.timeoutMs),
       });
 
@@ -53,9 +62,12 @@ export class GatewayClient {
       this.revoked ||=
         status === 401 && call.access === GatewayAccess.Revocable;
 
-      const ok = response.ok || status === 304;
-
-      return { status, ok, headers, text: await this.textOf(response, call) };
+      return {
+        status,
+        ok: response.ok || status === 304,
+        headers,
+        text: await this.textOf(response, call),
+      };
     } catch {
       return undefined;
     }
@@ -96,14 +108,29 @@ export class GatewayClient {
     );
   }
 
-  private requestFor(call: GatewayCall, url: URL): Request {
-    const { body } = call;
+  private isTokenNeeded(access: GatewayAccess): boolean {
+    return access !== GatewayAccess.Public && this.config.key === undefined;
+  }
+
+  private requestFor(
+    call: GatewayCall,
+    bearer: string | undefined,
+  ): Request | undefined {
+    const { body, access } = call;
+
+    const url = this.urlFor(call);
+    const isPublic = access === GatewayAccess.Public;
+
+    // Constraint: with no credential the gateway is not called at all.
+    if (this.isForbidden(url, access) || (!isPublic && bearer === undefined)) {
+      return undefined;
+    }
 
     const sent = body === undefined ? HTTP_METHOD.get : HTTP_METHOD.post;
 
     return new Request(url, {
       method: call.method ?? sent,
-      headers: this.headersFor(call),
+      headers: this.headersFor(call, bearer),
       body: body ?? null,
       redirect: GATEWAY_REDIRECT,
     });
@@ -118,12 +145,18 @@ export class GatewayClient {
       : response.text();
   }
 
-  private headersFor({ body, etag, access }: GatewayCall): Headers {
-    const { key, edgeHeader } = this.config;
-    const headers = new Headers({ [HEADER.edge]: edgeHeader });
+  private headersFor(
+    { body, etag, access }: GatewayCall,
+    bearer: string | undefined,
+  ): Headers {
+    const headers = new Headers({ [HEADER.edge]: this.config.edgeHeader });
 
     if (access !== GatewayAccess.Public) {
-      headers.set(HEADER.authorization, `${AUTH_SCHEME} ${key}`);
+      headers.set(HEADER.authorization, `${AUTH_SCHEME} ${String(bearer)}`);
+    }
+
+    if (this.token && this.isTokenNeeded(access)) {
+      headers.set(HEADER.installation, this.token.installation);
     }
 
     if (etag !== undefined) {

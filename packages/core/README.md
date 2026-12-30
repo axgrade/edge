@@ -92,19 +92,24 @@ The batch is `{ "adapterVersion": "<runtime>/<version>+<build>", "events": [{ "e
 
 Nothing from the visitor's request is forwarded: no cookie, no `Authorization`, no IP and no User-Agent. The buffer holds at most 1000 aggregates. A batch lost to a network error, a timeout, a `429` or a `5xx` is resent once, with the same `eventId`s, in the next flush and not before `Retry-After`; another `4xx` or a second failure drops it.
 
+Without a key, a host may pass an `identity`. The core asks it for a token when a call needs one, keeps the token in memory until one minute before it expires, shares one request between concurrent calls and waits 10 s after a failure. With no token it calls nothing and the request goes to the origin. The probe is forwarded even after a `401`, because the gateway refuses the manifest until the installation is verified; once a probe is answered, the next request asks for the manifest again.
+
+`domainProofResponse({ method, url, domainProof, hosts })` answers `GET`/`HEAD` of `/.well-known/axgrade-domain-verification.txt` on one of `hosts` with the text of the proof; hosts call it before the handler, so it needs no key and no manifest.
+
 ### Failure policy
 
 Gateway down, slow, invalid manifest, unknown contract major, wrong tenant or generation, any thrown error: the request goes to `next(request)` unchanged. A `401` on the manifest or a representation marks the key as revoked, and everything passes through until a manifest refresh succeeds. The core never answers with an error of its own.
 
 ## Options and ports
 
-| Option                        | Meaning                                                                                                                                             |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `key`                         | the edge key (`AXGRADE_EDGE_KEY`), sent as `Authorization: Bearer`; opaque, never logged                                                            |
-| `gatewayUrl`                  | optional (`AXGRADE_EDGE_GATEWAY_URL`); default `https://edge.axgrade.info`; must be `https` or a loopback `http` URL, otherwise the default is used |
-| `runtime`, `version`, `build` | for `X-AxGrade-Edge: <runtime>/<version>+<build>`                                                                                                   |
-| `cache`                       | optional `RepresentationCache` port; default `MemoryRepresentationCache` (LRU bounded at 8 MiB)                                                     |
-| `clock`, `fetch`              | optional ports for tests or runtimes without a global `fetch`                                                                                       |
+| Option                        | Meaning                                                                                                                                                                                                                                                     |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`                         | the edge key (`AXGRADE_EDGE_KEY`), sent as `Authorization: Bearer`; opaque, never logged                                                                                                                                                                    |
+| `identity`                    | optional, used only without a `key`: an `InstallationIdentity`, the public `installation` id and `issueToken()`, which gives a short-lived token and when it expires. Sent as `Authorization: Bearer <token>` with `x-axgrade-installation: <installation>` |
+| `gatewayUrl`                  | optional (`AXGRADE_EDGE_GATEWAY_URL`); default `https://edge.axgrade.info`; must be `https` or a loopback `http` URL, otherwise the default is used                                                                                                         |
+| `runtime`, `version`, `build` | for `X-AxGrade-Edge: <runtime>/<version>+<build>`                                                                                                                                                                                                           |
+| `cache`                       | optional `RepresentationCache` port; default `MemoryRepresentationCache` (LRU bounded at 8 MiB)                                                                                                                                                             |
+| `clock`, `fetch`              | optional ports for tests or runtimes without a global `fetch`                                                                                                                                                                                               |
 
 The `EdgeContext` a host passes with each request may carry `injectHead(response, head)`: for a 2xx `text/html` answer without `Cache-Control: no-transform` on a page with an announced markdown twin, the core calls it with the `<link>` tags for the page's `<head>` (the twin, `/llms.txt` as `describedby` and the MCP server card as `mcp` when the manifest serves them), and on any approved page with the WebMCP `<script>` (`{ src }`, told apart by `isHeadScript`) while WebMCP is on. `headHtmlOf(head)` writes them as HTML with escaped attributes. A host without it announces by `Link` header only.
 

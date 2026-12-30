@@ -8,6 +8,17 @@ export interface EdgeContext {
   clientIp?: string | undefined;
 }
 
+export interface IssuedToken {
+  token: string;
+  expiresAt: number;
+}
+
+// Constraint: a host whose platform vouches for the site gives this instead of an edge key; undefined means no token right now.
+export interface InstallationIdentity {
+  installation: string;
+  issueToken: () => Promise<IssuedToken | undefined>;
+}
+
 export interface Clock {
   now: () => number;
   // Constraint: a host or test may supply its own timer; without one the core uses setTimeout.
