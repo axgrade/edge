@@ -3,16 +3,17 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LOCKFILE_TIMEOUT_MS, type ManagerRelease } from '../defaults.js';
-import { FileChangeKind } from '../enums/file-change-kind.enum.js';
 import { LockfileKind } from '../enums/lockfile-kind.enum.js';
 import { LockfileRefusalReason } from '../enums/lockfile-refusal-reason.enum.js';
-import { isAddition, type LockfileRequest } from './lockfile-request.js';
+import { comparedOutcome } from './check-lockfile.js';
+import { type LockfileRequest } from './lockfile-request.js';
 import { type LockfileOutcome } from './lockfile-update.js';
 import { ManagerRun } from './manager-run.js';
 import { type ProcessPort } from './process-runner.js';
 
 export interface LockfileGeneratorDeps {
   runner: ProcessPort;
+  proxy?: string | undefined;
 }
 
 interface Attempts {
@@ -60,10 +61,11 @@ export class LockfileGenerator {
       };
     }
 
-    const { runner } = this.deps;
+    const { runner, proxy } = this.deps;
 
     const run = new ManagerRun({
       runner,
+      proxy,
       release,
       signal,
       directory: join(directory, release.version),
@@ -75,15 +77,13 @@ export class LockfileGenerator {
       return { kind: LockfileKind.Refused, reason: relocked.reason };
     }
 
-    return isAddition(request, relocked.lockfile)
-      ? {
-          kind: LockfileKind.Updated,
-          file: {
-            path: request.project.path,
-            content: `${request.leading}${relocked.lockfile}`,
-            change: FileChangeKind.Updated,
-          },
-        }
+    const outcome = comparedOutcome(
+      request,
+      `${request.leading}${relocked.lockfile}`,
+    );
+
+    return outcome.kind === LockfileKind.Updated
+      ? outcome
       : this.firstAddition(request, { releases: others, directory, signal });
   }
 }

@@ -1,19 +1,24 @@
-import { LockfileKind } from '../enums/lockfile-kind.enum.js';
+import { requestOrOutcomeOf } from './check-lockfile.js';
 import { LockfileGenerator } from './lockfile-generator.js';
-import { lockfileRequestOf } from './lockfile-request.js';
-import { type LockfileInput, type LockfileOutcome } from './lockfile-update.js';
+import {
+  type LockfileOutcome,
+  type LockfileUpdateInput,
+} from './lockfile-update.js';
 import { ProcessRunner } from './process-runner.js';
+import { proxyAddressOf } from './proxy-address.js';
 
-export async function updateLockfile(
-  input: LockfileInput,
-): Promise<LockfileOutcome> {
-  if (input.plan.dependencies.length === 0) {
-    return { kind: LockfileKind.Unchanged };
-  }
+export async function updateLockfile({
+  files,
+  plan,
+  proxy,
+}: LockfileUpdateInput): Promise<LockfileOutcome> {
+  const proxyAddress = proxy === undefined ? undefined : proxyAddressOf(proxy);
+  const request = requestOrOutcomeOf({ files, plan });
 
-  const request = lockfileRequestOf(input);
-
-  return typeof request === 'string'
-    ? { kind: LockfileKind.Refused, reason: request }
-    : new LockfileGenerator({ runner: new ProcessRunner() }).generate(request);
+  return 'kind' in request
+    ? request
+    : new LockfileGenerator({
+        runner: new ProcessRunner(),
+        proxy: proxyAddress,
+      }).generate(request);
 }

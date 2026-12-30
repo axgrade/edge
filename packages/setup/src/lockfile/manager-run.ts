@@ -15,6 +15,7 @@ import { type ProcessOutcome, type ProcessPort } from './process-runner.js';
 
 export interface ManagerRunDeps {
   runner: ProcessPort;
+  proxy: string | undefined;
   release: ManagerRelease;
   directory: string;
   signal: AbortSignal;
@@ -119,12 +120,16 @@ export class ManagerRun {
     command: string,
     place: ManagerPlace,
   ): Promise<ProcessOutcome> {
-    const { runner, signal } = this.deps;
+    const { runner, proxy, signal } = this.deps;
 
     const outcome = await runner.run({
       command,
       ...place,
-      environment: managerEnvironment(this.home, SEARCH_PATH),
+      environment: managerEnvironment({
+        home: this.home,
+        path: SEARCH_PATH,
+        proxy,
+      }),
       signal,
     });
 

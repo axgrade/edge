@@ -1,11 +1,15 @@
 import { homedir } from 'node:os';
-import { describe, expect, it } from 'vitest';
-import { LockfileGenerator } from '../src/lockfile/lockfile-generator.js';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  LockfileGenerator,
+  type LockfileGeneratorDeps,
+} from '../src/lockfile/lockfile-generator.js';
 import { lockfileRequestOf } from '../src/lockfile/lockfile-request.js';
 import {
   LockfileKind,
   type LockfileOutcome,
   LockfileRefusalReason,
+  updateLockfile,
 } from '../src/lockfile.js';
 import { FakeManager } from './support/fake-manager.js';
 import {
@@ -18,9 +22,25 @@ import {
 } from './support/lockfiles.js';
 import { type FileContents } from './support/repositories.js';
 
-async function generate(
+const PROXY = 'http://worker:secret@proxy.example:3128/';
+
+const PROXY_VARIABLES = [
+  'HTTP_PROXY',
+  'HTTPS_PROXY',
+  'YARN_HTTP_PROXY',
+  'YARN_HTTPS_PROXY',
+];
+
+function generate(
   contents: FileContents,
   runner: FakeManager,
+): Promise<LockfileOutcome> {
+  return generateWith(contents, { runner });
+}
+
+async function generateWith(
+  contents: FileContents,
+  deps: LockfileGeneratorDeps,
 ): Promise<LockfileOutcome> {
   const request = lockfileRequestOf(lockfileInput(contents));
 
@@ -28,7 +48,7 @@ async function generate(
     throw new Error(`Refused: ${request}`);
   }
 
-  return new LockfileGenerator({ runner }).generate(request);
+  return new LockfileGenerator(deps).generate(request);
 }
 
 function refusedFor(reason: LockfileRefusalReason): LockfileOutcome {
@@ -168,4 +188,77 @@ describe('security', () => {
 
     expect(manager.requests[0]?.arguments.at(-1)).toBe('pnpm@9.15.9');
   });
+});
+
+describe('the proxy', () => {
+  it('reaches the download of the manager and the manager', async () => {
+    const manager = FakeManager.writing(NPM, NPM.after);
+
+    await generateWith(siteWith(NPM), {
+      runner: manager,
+      proxy: PROXY,
+    });
+
+    const given = manager.requests.map(({ environment }) =>
+      PROXY_VARIABLES.map((name) => environment[name]),
+    );
+
+    const everywhere = PROXY_VARIABLES.map(() => PROXY);
+
+    expect(given).toEqual([everywhere, everywhere]);
+  });
+
+  it('is never in the arguments, which other users of the machine can read', async () => {
+    const manager = FakeManager.writing(NPM, NPM.after);
+
+    await generateWith(siteWith(NPM), {
+      runner: manager,
+      proxy: PROXY,
+    });
+
+    const given = manager.requests.flatMap((request) => request.arguments);
+
+    expect(given.join()).not.toContain('proxy.example');
+  });
+
+  it('is not taken from the environment of the caller', async () => {
+    const manager = FakeManager.writing(NPM, NPM.after);
+
+    PROXY_VARIABLES.forEach((name) => vi.stubEnv(name, PROXY));
+    await generate(siteWith(NPM), manager);
+    vi.unstubAllEnvs();
+
+    const given = manager.requests.map(({ environment }) => environment);
+
+    expect(given).toHaveLength(2);
+    expect(JSON.stringify(given)).not.toContain('proxy.example');
+  });
+
+  it('stays out of a refusal when the manager prints it', async () => {
+    const manager = FakeManager.writing(NPM);
+
+    manager.failWith(`connect ECONNREFUSED ${PROXY}`);
+
+    const outcome = await generateWith(siteWith(NPM), {
+      runner: manager,
+      proxy: PROXY,
+    });
+
+    expect(outcome).toEqual(refusedFor(LockfileRefusalReason.ManagerFailed));
+  });
+
+  it.each(['', 'worker:secret@proxy.example:3128', 'socks5://worker:secret@h'])(
+    'is an error of the caller, without the address, when it is not a web URL: %s',
+    async (proxy) => {
+      const input = lockfileInput(siteWith(NPM));
+
+      const failure = updateLockfile({ ...input, proxy });
+
+      await expect(failure).rejects.toThrow(
+        new TypeError(
+          'The proxy given to updateLockfile is not a valid http or https URL.',
+        ),
+      );
+    },
+  );
 });

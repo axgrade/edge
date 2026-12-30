@@ -11,6 +11,14 @@ export interface LockfileInput {
   plan: SetupPlan;
 }
 
+export interface LockfileUpdateInput extends LockfileInput {
+  proxy?: string | undefined;
+}
+
+export interface LockfileCheckInput extends LockfileInput {
+  lockfile: string;
+}
+
 export interface LockfileUpdated {
   kind: LockfileKind.Updated;
   file: FileChange;
