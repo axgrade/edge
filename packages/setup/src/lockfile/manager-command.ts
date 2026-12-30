@@ -42,16 +42,28 @@ export function toolArgumentsOf(specifier: string): string[] {
 const GLOBAL_CONFIG = 'npmrc';
 const PNPM_IGNORE = 'ignore';
 
-export function managerEnvironment(
-  home: string,
-  path: string | undefined,
-): Record<string, string | undefined> {
+export interface ManagerSurroundings {
+  home: string;
+  path: string | undefined;
+  proxy: string | undefined;
+}
+
+export function managerEnvironment({
+  home,
+  path,
+  proxy,
+}: ManagerSurroundings): Record<string, string | undefined> {
   // Constraint: nothing of the caller's environment reaches the manager except PATH, so no secret does.
   return {
     PATH: path,
     HOME: home,
     TMPDIR: home,
     CI: String(true),
+    // Constraint: npm, pnpm and classic Yarn read the first two, later Yarns only their own settings; undefined sets nothing.
+    HTTP_PROXY: proxy,
+    HTTPS_PROXY: proxy,
+    YARN_HTTP_PROXY: proxy,
+    YARN_HTTPS_PROXY: proxy,
     npm_config_globalconfig: pathIn(home, GLOBAL_CONFIG),
     npm_config_ignore_scripts: String(true),
     npm_config_update_notifier: String(false),

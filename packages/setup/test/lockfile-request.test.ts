@@ -259,3 +259,37 @@ describe('the files to read', () => {
     ] satisfies string[]);
   });
 });
+
+describe('a proxy in the settings of the repository', () => {
+  it.each<SettingsCase>([
+    {
+      title: 'npm',
+      fixture: NPM,
+      path: NPMRC,
+      content: 'proxy=http://proxy.example\nhttps-proxy=http://proxy.example\n',
+    },
+    {
+      title: 'pnpm',
+      fixture: PNPM,
+      path: PNPM_WORKSPACE,
+      content: 'packages:\n  - .\nhttpsProxy: http://proxy.example\n',
+    },
+    {
+      title: 'classic Yarn',
+      fixture: YARN_CLASSIC,
+      path: '.yarnrc',
+      content: 'https-proxy "http://proxy.example"\n',
+    },
+    {
+      title: 'Yarn',
+      fixture: YARN_BERRY,
+      path: YARNRC,
+      content: 'httpsProxy: "http://proxy.example"\n',
+    },
+  ])('does not reach the manager: $title', ({ fixture, path, content }) => {
+    const copied = copiedText(siteWith(fixture, { [path]: content }), path);
+
+    expect(copied).toBeDefined();
+    expect(copied).not.toContain('proxy.example');
+  });
+});

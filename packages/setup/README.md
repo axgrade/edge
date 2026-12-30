@@ -102,8 +102,9 @@ It proves that only our packages and what they depend on were added, from the pu
 
 - **Installed**: Linux or macOS, Node.js 22.9 or later (or 20.17 or later in 20), and `npm` in the `PATH`. Nothing else: the exact release of the manager is downloaded for each run, without install scripts.
 - **Network, required**: the worker must limit the outbound network of this process to `registry.npmjs.org` (every manager) and `registry.yarnpkg.com` (both Yarns). Do not run it on a stranger's repository without that limit: the check of the text is the first barrier and the network is the second, and a package manager reads more forms of an address than any check of the text can promise to know.
+- **Proxy, optional**: when the only way out is a proxy, pass it: `updateLockfile({ files, plan, proxy: 'http://user:password@proxy.example:3128' })`. npm, which downloads the manager, and the manager itself both use it. Only this value counts: a proxy in the environment or in the repository's settings is ignored. Anything but an `http` or `https` URL throws a `TypeError`, not a refusal. The address, which may hold a credential, is never in an error, a refusal, a lockfile or an argument of a process; it is in the environment of the manager's process. Yarn 3.8.7 and 4.0.2 do not decode a credential, so use one that needs no percent-encoding.
 - **Disk**: a directory `axgrade-lockfile-*` in the system's temporary directory, with its own home and caches. Classic Yarn has no lockfile-only mode and Yarn 3 fills in checksums, so both can download every dependency of the site.
-- **Environment**: the manager gets `PATH` and fixed settings only. No variable of the worker reaches it, proxies included.
+- **Environment**: the manager gets `PATH` and fixed settings only. No other variable of the worker reaches it, so a proxy has to be passed as above.
 - **Not limited here**: memory and processor time. An error that is not about the repository, such as `npm` missing, is thrown.
 
 ## What it accepts
@@ -127,6 +128,7 @@ The library's middleware still runs first on every request, and `@axgrade/edge-n
 ## Known limits
 
 - `updateLockfile` does not know which pnpm a site runs when `package.json` does not declare it. pnpm 11 and later also check the waiting period when they install, so such a site can refuse a release of ours in its first day.
+- `updateLockfile` was tried with a proxy reached over `http`; one reached over `https` is accepted but not yet proven.
 - With classic Yarn every `package.json` under the lockfile is read, because its lockfile does not name the packages of the workspace.
 
 - An extension filter without `$`, as in the Clerk docs, also skips a page with that text after any dot, such as `/blog/node.js-tips`; it has no version for agents.

@@ -8,5 +8,6 @@ export {
   type LockfileInput,
   type LockfileOutcome,
   type LockfileRefusal,
+  type LockfileUpdateInput,
 } from './lockfile/lockfile-update.js';
 export { updateLockfile } from './lockfile/update-lockfile.js';

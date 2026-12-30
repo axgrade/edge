@@ -13,6 +13,7 @@ import { type ProcessPort } from './process-runner.js';
 
 export interface LockfileGeneratorDeps {
   runner: ProcessPort;
+  proxy?: string | undefined;
 }
 
 interface Attempts {
@@ -60,10 +61,11 @@ export class LockfileGenerator {
       };
     }
 
-    const { runner } = this.deps;
+    const { runner, proxy } = this.deps;
 
     const run = new ManagerRun({
       runner,
+      proxy,
       release,
       signal,
       directory: join(directory, release.version),
