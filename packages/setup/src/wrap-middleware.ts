@@ -10,6 +10,7 @@ import { RefusalReason } from './enums/refusal-reason.enum.js';
 import { isHostCall, mentions, namesImportedFrom } from './host-call.js';
 import { findMiddlewareExport } from './middleware-export.js';
 import { checkMatcher } from './middleware-matcher.js';
+import { type HostOptions } from './setup-plan.js';
 import { applyEdits } from './source-edits.js';
 import { parseModule } from './syntax.js';
 import { type WrapInput, wrapEdits } from './wrap-edits.js';
@@ -18,7 +19,7 @@ export interface ExistingMiddleware {
   path: string;
   source: string;
   exportName: string;
-  hosts: readonly string[];
+  options: HostOptions;
 }
 
 export interface WrappedMiddleware {
@@ -30,7 +31,7 @@ export function wrapMiddleware({
   path,
   source,
   exportName,
-  hosts,
+  options,
 }: ExistingMiddleware): WrappedMiddleware | RefusalReason {
   const program = parseModule(path, source)?.program;
 
@@ -52,7 +53,7 @@ export function wrapMiddleware({
 
   return (
     definitionRefusal(definition, program) ??
-    wrapExport({ program, source, exported, hosts })
+    wrapExport({ program, source, exported, options })
   );
 }
 

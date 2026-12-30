@@ -1,4 +1,9 @@
-import { BACKSLASH, LINE_FEED, WINDOWS_LINE_BREAK } from './contract.js';
+import {
+  BACKSLASH,
+  CARRIAGE_RETURN,
+  LINE_FEED,
+  WINDOWS_LINE_BREAK,
+} from './contract.js';
 
 export interface SourceEdit {
   start: number;
@@ -29,7 +34,9 @@ export function lineBreakOf(source: string): string {
 export function quoted(text: string, quote: string): string {
   const escaped = text
     .replaceAll(BACKSLASH, BACKSLASH.repeat(2))
-    .replaceAll(quote, `\\${quote}`);
+    .replaceAll(quote, `\\${quote}`)
+    .replaceAll(CARRIAGE_RETURN, String.raw`\r`)
+    .replaceAll(LINE_FEED, String.raw`\n`);
 
   return quote + escaped + quote;
 }

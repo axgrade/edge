@@ -1,4 +1,5 @@
 import { LockfileRefusalReason } from './enums/lockfile-refusal-reason.enum.js';
+import { ManualStep } from './enums/manual-step.enum.js';
 import { PackageManager } from './enums/package-manager.enum.js';
 import { PlanWarning } from './enums/plan-warning.enum.js';
 import { RefusalReason } from './enums/refusal-reason.enum.js';
@@ -64,32 +65,31 @@ export const WARNING_MESSAGES: Readonly<Record<PlanWarning, string>> = {
     'The middleware is built by a call whose code we do not see. Its redirects, its refusals and its rewrites to another page also hold for agents; check a closed page after the installation.',
 };
 
-const KEY_STEP =
-  'Set AXGRADE_EDGE_KEY as a secret variable in the settings of your hosting platform, never in a file of the repository.';
-
-const DEPLOY_STEP =
-  'Deploy. Until the variable is set, the installed code does nothing.';
+export const KEYLESS_STEPS: ReadonlyMap<string, string> = new Map([
+  [ManualStep.SetKey, ManualStep.PassInstallation],
+  [ManualStep.Deploy, ManualStep.DeployKeyless],
+]);
 
 export const MANUAL_STEPS: Readonly<Record<SetupRuntime, readonly string[]>> = {
   [SetupRuntime.Next]: [
     'Use a supported Next.js version and add @axgrade/edge-next with your package manager.',
     'Export withAxgrade(yourMiddleware) from the middleware file (proxy file on Next.js 16) next to your app or pages directory.',
     'Add the recommended matcher; if your code was written for some paths only, guard it by path first: https://github.com/axgrade/edge/tree/main/packages/next#matcher',
-    KEY_STEP,
-    DEPLOY_STEP,
+    ManualStep.SetKey,
+    ManualStep.Deploy,
   ],
   [SetupRuntime.Vercel]: [
     'Add @axgrade/edge-vercel and @vercel/functions with your package manager.',
     'Create or extend middleware.ts at the project root: https://github.com/axgrade/edge/tree/main/packages/vercel#install',
-    KEY_STEP,
-    DEPLOY_STEP,
+    ManualStep.SetKey,
+    ManualStep.Deploy,
   ],
 };
 
 export const GENERAL_STEPS: readonly string[] = [
   'Choose the guide of your runtime and follow it: https://github.com/axgrade/edge#readme',
-  KEY_STEP,
-  DEPLOY_STEP,
+  ManualStep.SetKey,
+  ManualStep.Deploy,
 ];
 
 export const LOCKFILE_REFUSAL_MESSAGES: Readonly<

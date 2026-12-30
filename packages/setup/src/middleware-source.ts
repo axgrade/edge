@@ -7,26 +7,50 @@ import {
   SINGLE_QUOTE,
   VERCEL_HOST,
 } from './contract.js';
+import { type HostOptions } from './setup-plan.js';
 import { quoted } from './source-edits.js';
 
 export interface WrapperCall {
   middleware: string;
-  hosts: readonly string[];
+  options: HostOptions;
   quote: string;
 }
 
-export function wrapperCall({ middleware, hosts, quote }: WrapperCall): string {
-  if (hosts.length === 0) {
-    return `${NEXT_HOST.wrapper}(${middleware})`;
-  }
+export function wrapperCall({
+  middleware,
+  options,
+  quote,
+}: WrapperCall): string {
+  const written = optionsSource(options, quote);
 
-  const list = hosts.map((host) => quoted(host, quote)).join(LIST_SEPARATOR);
-
-  return `${NEXT_HOST.wrapper}(${middleware || String(undefined)}, { hosts: [${list}] })`;
+  return written === undefined
+    ? `${NEXT_HOST.wrapper}(${middleware})`
+    : `${NEXT_HOST.wrapper}(${middleware || String(undefined)}, ${written})`;
 }
 
-export function nextMiddlewareSource(hosts: readonly string[]): string {
-  const call = wrapperCall({ middleware: EMPTY, hosts, quote: SINGLE_QUOTE });
+function optionsSource(
+  { hosts, installation, domainProof }: HostOptions,
+  quote: string,
+): string | undefined {
+  const list = hosts.map((host) => quoted(host, quote)).join(LIST_SEPARATOR);
+
+  const entries = [
+    hosts.length > 0 && `hosts: [${list}]`,
+    installation && `installation: ${quoted(installation, quote)}`,
+    domainProof && `domainProof: ${quoted(domainProof, quote)}`,
+  ].filter(Boolean);
+
+  return entries.length === 0
+    ? undefined
+    : `{ ${entries.join(LIST_SEPARATOR)} }`;
+}
+
+export function nextMiddlewareSource(options: HostOptions): string {
+  const call = wrapperCall({
+    middleware: EMPTY,
+    options,
+    quote: SINGLE_QUOTE,
+  });
 
   return `import { ${NEXT_HOST.wrapper} } from '${NEXT_HOST.name}';
 
@@ -35,11 +59,16 @@ export default ${call};
 ${matcherSource()}`;
 }
 
-export function vercelMiddlewareSource(): string {
+export function vercelMiddlewareSource(options: HostOptions): string {
+  // Constraint: with a key alone the host needs no option, so the file stays as it always was.
+  const isKeyOnly = !options.installation && !options.domainProof;
+  const written = isKeyOnly ? undefined : optionsSource(options, SINGLE_QUOTE);
+  const second = written === undefined ? EMPTY : LIST_SEPARATOR + written;
+
   return `import { ${VERCEL_HOST.factory} } from '${VERCEL_HOST.name}';
 
 ${matcherSource()}
-export default ${VERCEL_HOST.factory}(process.env);
+export default ${VERCEL_HOST.factory}(process.env${second});
 `;
 }
 

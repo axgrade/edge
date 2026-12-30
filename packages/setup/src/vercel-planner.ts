@@ -22,6 +22,7 @@ import { parseJsonObject, parseModule, propertyOf } from './syntax.js';
 export function planVercel({
   repository,
   site,
+  options,
 }: SiteInput): HostInstallation | RefusalReason {
   const { root, manifest } = site;
 
@@ -44,7 +45,7 @@ export function planVercel({
   const [
     middleware = {
       path: pathIn(root, NEW_MIDDLEWARE_FILE),
-      content: vercelMiddlewareSource(),
+      content: vercelMiddlewareSource(options),
     },
   ] = existing;
 

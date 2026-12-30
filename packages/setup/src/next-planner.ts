@@ -6,7 +6,11 @@ import { nextMiddlewareSource } from './middleware-source.js';
 import { nextConfigRefusal } from './next-config.js';
 import { nextConventionOf } from './next-version.js';
 import { type Repository } from './repository.js';
-import { type AddedDependency, type SourceFile } from './setup-plan.js';
+import {
+  type AddedDependency,
+  type HostOptions,
+  type SourceFile,
+} from './setup-plan.js';
 import { type Site } from './site-finder.js';
 import { extensionOf } from './site-path.js';
 import { wrapMiddleware } from './wrap-middleware.js';
@@ -14,7 +18,7 @@ import { wrapMiddleware } from './wrap-middleware.js';
 export interface SiteInput {
   repository: Repository;
   site: Site;
-  hosts: readonly string[];
+  options: HostOptions;
 }
 
 export interface HostInstallation {
@@ -26,7 +30,7 @@ export interface HostInstallation {
 export function planNext({
   repository,
   site,
-  hosts,
+  options,
 }: SiteInput): HostInstallation | RefusalReason {
   const { root, manifest } = site;
 
@@ -46,7 +50,7 @@ export function planNext({
 
   const content =
     configRefusal(repository, { root, place }) ??
-    middlewareContent(repository, { place, hosts });
+    middlewareContent(repository, { place, options });
 
   return typeof content === 'string'
     ? content
@@ -80,16 +84,16 @@ function configRefusal(
 
 interface MiddlewareRequest {
   place: MiddlewarePlace;
-  hosts: readonly string[];
+  options: HostOptions;
 }
 
 function middlewareContent(
   repository: Repository,
-  { place, hosts }: MiddlewareRequest,
+  { place, options }: MiddlewareRequest,
 ): ReturnType<typeof wrapMiddleware> {
   const source = repository.text(place.path);
 
   return source === undefined
-    ? { content: nextMiddlewareSource(hosts), warnings: [] }
-    : wrapMiddleware({ ...place, source, hosts });
+    ? { content: nextMiddlewareSource(options), warnings: [] }
+    : wrapMiddleware({ ...place, source, options });
 }

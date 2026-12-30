@@ -1,4 +1,4 @@
-import { GENERAL_STEPS, MANUAL_STEPS } from './defaults.js';
+import { GENERAL_STEPS, KEYLESS_STEPS, MANUAL_STEPS } from './defaults.js';
 import { PlanKind } from './enums/plan-kind.enum.js';
 import { type RefusalReason } from './enums/refusal-reason.enum.js';
 import { type SetupRuntime } from './enums/setup-runtime.enum.js';
@@ -18,5 +18,14 @@ export function refuse(
     reason,
     manualSteps: runtime === undefined ? GENERAL_STEPS : MANUAL_STEPS[runtime],
     candidates,
+  };
+}
+
+export function withoutKeySteps(refusal: SetupRefusal): SetupRefusal {
+  return {
+    ...refusal,
+    manualSteps: refusal.manualSteps.map(
+      (step) => KEYLESS_STEPS.get(step) ?? step,
+    ),
   };
 }

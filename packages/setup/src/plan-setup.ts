@@ -11,10 +11,11 @@ import {
   planNext,
   type SiteInput,
 } from './next-planner.js';
-import { refuse } from './refusal.js';
+import { refuse, withoutKeySteps } from './refusal.js';
 import { Repository } from './repository.js';
 import {
   type FileChange,
+  type HostOptions,
   type SetupInput,
   type SetupPlan,
   type SetupRefusal,
@@ -28,6 +29,27 @@ export function planSetup({
   files,
   siteRoot,
   hosts,
+  installation,
+  domainProof,
+}: SetupInput): SetupPlan | SetupRefusal {
+  const outcome = planFiles({
+    files,
+    siteRoot,
+    hosts,
+    installation,
+    domainProof,
+  });
+
+  return outcome.kind === PlanKind.Refused && installation
+    ? withoutKeySteps(outcome)
+    : outcome;
+}
+
+function planFiles({
+  files,
+  siteRoot,
+  hosts,
+  ...credentials
 }: SetupInput): SetupPlan | SetupRefusal {
   const hostnames = hostnamesOf(hosts);
 
@@ -42,11 +64,15 @@ export function planSetup({
     return site;
   }
 
-  return planSite({ repository, site, hosts: hostnames });
+  return planSite({
+    repository,
+    site,
+    options: { ...credentials, hosts: hostnames },
+  });
 }
 
 function planSite(input: SiteInput): SetupPlan | SetupRefusal {
-  const { repository, site } = input;
+  const { repository, site, options } = input;
 
   if (site.kind === SiteKind.Unsupported) {
     return refuse(RefusalReason.FrameworkUnsupported);
@@ -58,7 +84,7 @@ function planSite(input: SiteInput): SetupPlan | SetupRefusal {
 
   return typeof installation === 'string'
     ? refuse(installation, { runtime })
-    : setupPlan({ repository, site, runtime, installation });
+    : setupPlan({ repository, site, runtime, installation, options });
 }
 
 interface PlanParts {
@@ -66,6 +92,7 @@ interface PlanParts {
   site: Site;
   runtime: SetupRuntime;
   installation: HostInstallation;
+  options: HostOptions;
 }
 
 function setupPlan({
@@ -73,6 +100,7 @@ function setupPlan({
   site,
   runtime,
   installation,
+  options,
 }: PlanParts): SetupPlan {
   const dependencies = installation.dependencies.filter(
     ({ name }) => !site.manifest.installed.has(name),
@@ -83,6 +111,11 @@ function setupPlan({
     content: dependencies.reduce(addDependency, site.packageJson),
   };
 
+  // Constraint: an installed file is left as it is, so one written for a key still needs the key.
+  const isKeyless =
+    options.installation &&
+    installation.middleware.content.includes(options.installation);
+
   return {
     kind: PlanKind.Planned,
     runtime,
@@ -91,7 +124,7 @@ function setupPlan({
       changeOf(repository, file),
     ),
     dependencies,
-    variables: [{ name: EDGE_KEY_VARIABLE, isSecret: true }],
+    variables: isKeyless ? [] : [{ name: EDGE_KEY_VARIABLE, isSecret: true }],
     warnings: installation.warnings,
   };
 }

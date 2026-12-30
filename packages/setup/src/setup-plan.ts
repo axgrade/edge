@@ -9,10 +9,15 @@ export interface SourceFile {
   content: string;
 }
 
-export interface SetupInput {
+export interface HostOptions {
+  hosts: readonly string[];
+  installation?: string | undefined;
+  domainProof?: string | undefined;
+}
+
+export interface SetupInput extends HostOptions {
   files: readonly SourceFile[];
   siteRoot?: string | undefined;
-  hosts: readonly string[];
 }
 
 export interface FileChange extends SourceFile {
