@@ -14,6 +14,7 @@ import {
 import { WrapKind } from './enums/wrap-kind.enum.js';
 import { type MiddlewareExport } from './middleware-export.js';
 import { wrapperCall } from './middleware-source.js';
+import { type HostOptions } from './setup-plan.js';
 import { lineBreakOf, quoted, type SourceEdit } from './source-edits.js';
 import { endOf, startOf } from './syntax.js';
 
@@ -21,7 +22,7 @@ export interface WrapInput {
   program: Program;
   source: string;
   exported: MiddlewareExport;
-  hosts: readonly string[];
+  options: HostOptions;
 }
 
 export function wrapEdits(input: WrapInput): SourceEdit[] {
@@ -89,7 +90,7 @@ function beforeCode({ program, source, importLine }: CodeStart): SourceEdit {
 }
 
 function aroundEdit(
-  { source, exported, hosts }: WrapInput,
+  { source, exported, options }: WrapInput,
   quote: string,
 ): SourceEdit {
   const { target } = exported;
@@ -98,7 +99,7 @@ function aroundEdit(
 
   const call = wrapperCall({
     middleware: source.slice(start, end),
-    hosts,
+    options,
     quote,
   });
 
@@ -116,13 +117,13 @@ interface CodeStyle {
 }
 
 function detachEdits(
-  { source, exported, hosts }: WrapInput,
+  { source, exported, options }: WrapInput,
   { quote, terminator }: CodeStyle,
 ): SourceEdit[] {
   const { statement, target, name } = exported;
   const lineBreak = lineBreakOf(source);
   const gap = source.endsWith(LINE_FEED) ? lineBreak : lineBreak.repeat(2);
-  const call = wrapperCall({ middleware: name, hosts, quote });
+  const call = wrapperCall({ middleware: name, options, quote });
 
   return [
     { start: startOf(statement), end: startOf(target), text: EMPTY },

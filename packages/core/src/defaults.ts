@@ -15,6 +15,10 @@ export const DEFAULTS = {
   reportRetryMs: 60_000,
   // Constraint: a down gateway is asked for the manifest at most this often, so it adds no latency.
   manifestRetryMs: 30_000,
+  // Constraint: an installation token is replaced this long before it expires, so none expires on its way to the gateway.
+  tokenMarginMs: 60_000,
+  // Constraint: a failed exchange is not repeated before this, so a request that needs a token does not wait each time.
+  tokenRetryMs: 10_000,
   // Constraint: a cold start delays a request by this much at most; the refresh continues in the background.
   manifestWaitMs: 300,
   // Constraint: a published operator directory version never changes; the backend lets caches keep it a day (ADR-384 §6).

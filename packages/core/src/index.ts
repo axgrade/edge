@@ -13,7 +13,15 @@ export { createEdgeHandler } from './create-edge-handler.js';
 export type { EdgeHandler } from './edge-handler.js';
 export { MemoryRepresentationCache } from './memory-cache.js';
 export type { EdgeHandlerOptions } from './options.js';
-export type { Clock, EdgeContext, RepresentationCache } from './ports.js';
+export type {
+  Clock,
+  EdgeContext,
+  InstallationIdentity,
+  IssuedToken,
+  RepresentationCache,
+} from './ports.js';
+export { domainProofResponse } from './web/domain-proof.js';
+export { parseIssuedToken } from './web/issued-token.js';
 export { HeadLinkRelation } from './enums/head-link-relation.enum.js';
 export {
   headHtmlOf,

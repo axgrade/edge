@@ -32,6 +32,8 @@ if (outcome.kind === PlanKind.Refused) {
 
 `files` are `{ path, content }` with `/` paths from the repository root. Pass every file `listNeededFiles` names: a missing one reads as a file the repository does not have. `tsconfig.json`, `index.html` and one file of each `app` or `pages` directory only prove that they exist. `siteRoot` is needed only when the repository holds more than one site. `hosts` are the site's verified domains; on Next.js they are written into the code, and a host left out is not served.
 
+On Vercel, pass `installation` (the public id of the installation) and `domainProof` (the text that proves the domain) to install [without a key](../next/README.md#without-a-key). The plan writes them into the code next to `hosts`, and `outcome.variables` is empty. With `domainProof` alone the key is still asked for, and so it is when the repository already has an installed file without that `installation`, since an installed file is left as it is. Without the two the plan is the same as before. The command does not take them.
+
 A plan holds the whole new content of each file, the dependencies it added to `package.json`, the variables to set in the hosting platform, and `warnings`: stable codes of `PlanWarning` for what the owner should know before accepting, with an English text for each in `WARNING_MESSAGES`. On a repository that is already installed `files` and `warnings` are empty: an installed file is left as it is, even when its hosts or matcher differ. The lockfile is not in the plan; `updateLockfile` makes it.
 
 ## The command

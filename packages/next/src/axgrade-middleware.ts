@@ -20,6 +20,7 @@ import {
 } from './route-marker.js';
 import { letsThrough } from './same-page.js';
 import { siteRequest } from './site-request.js';
+import { type VercelIdentity } from './vercel-identity.js';
 
 // Constraint: next-auth types its answer as a promise of a promise.
 export type CustomerAnswer =
@@ -34,6 +35,8 @@ export type CustomerMiddleware = CustomerSite['answer'];
 
 export interface AxgradeMiddlewareDeps {
   edge: EdgeHandler;
+  // Constraint: set only on a site without a key.
+  identity?: VercelIdentity | undefined;
   middleware: CustomerMiddleware | undefined;
   hosts: readonly string[];
   fetchOrigin: FetchOrigin;
@@ -88,6 +91,8 @@ export class AxgradeMiddleware {
     site,
     customer,
   }: CoreCall): Promise<Response> {
+    this.deps.identity?.observe(request);
+
     const route = markRouteAsHtml(customer, site);
 
     const response = await this.deps.edge.handle(site, {

@@ -10,10 +10,10 @@ import {
 } from './contract.js';
 import { isVercel } from './options.js';
 
-export function siteRequest(
+export function siteUrl(
   request: Request,
   hosts: readonly string[],
-): Request | undefined {
+): URL | undefined {
   const url = new URL(request.url);
 
   // Constraint: Vercel builds request.url from the visitor's real host; `next start` builds it from its own
@@ -35,6 +35,19 @@ export function siteRequest(
   site.protocol = origin.protocol;
   site.hostname = origin.hostname;
   site.port = origin.port;
+
+  return site;
+}
+
+export function siteRequest(
+  request: Request,
+  hosts: readonly string[],
+): Request | undefined {
+  const site = siteUrl(request, hosts);
+
+  if (site === undefined) {
+    return undefined;
+  }
 
   // Constraint: the body only reaches the core for /mcp, which relays it; Next renders a route from the untouched original request.
   return site.href === request.url

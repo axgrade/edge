@@ -80,6 +80,13 @@ export class ManifestStore {
     return manifest?.generationId === generationId ? undefined : manifest;
   }
 
+  forget(): void {
+    this.manifest = undefined;
+    this.etag = undefined;
+    this.retryAt = 0;
+    this.deps.gateway.restore();
+  }
+
   private waitForRefresh(
     context: EdgeContext,
     waitMs: number,

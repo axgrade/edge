@@ -11,9 +11,12 @@ import {
   isDiscoveryPath,
   isOriginCheck,
 } from './origin-check.js';
+import { type VercelIdentity } from './vercel-identity.js';
 
 export interface VercelMiddlewareDeps {
   handler: EdgeHandler;
+  // Constraint: set only on a site without a key.
+  identity?: VercelIdentity | undefined;
   origin: EdgeContext['next'];
   fetchOrigin: FetchOrigin;
 }
@@ -25,7 +28,7 @@ export class VercelMiddleware {
     request: Request,
     context: VercelRequestContext,
   ): Promise<Response> {
-    const { handler, origin } = this.deps;
+    const { handler, identity, origin } = this.deps;
 
     // Constraint: our own origin check re-enters the middleware; it goes straight on, or it would loop.
     if (isOriginCheck(request)) {
@@ -33,6 +36,8 @@ export class VercelMiddleware {
     }
 
     try {
+      identity?.observe(request);
+
       const response = await handler.handle(request, {
         clientIp: request.headers.get(CLIENT_IP_HEADER) ?? undefined,
         next: (forwarded) => this.continueTo(forwarded),

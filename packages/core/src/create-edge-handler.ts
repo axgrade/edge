@@ -5,6 +5,7 @@ import { DiscoveryResponder } from './discovery-responder.js';
 import { EdgeHandler } from './edge-handler.js';
 import { OriginReportRoute } from './enums/origin-report.enum.js';
 import { GatewayClient } from './gateway-client.js';
+import { InstallationToken } from './installation-token.js';
 import { ManifestStore } from './manifest-store.js';
 import { MarkdownResponder } from './markdown-responder.js';
 import { McpProxy } from './mcp-proxy.js';
@@ -20,7 +21,13 @@ import { VisitTelemetry } from './visit-telemetry.js';
 
 export function createEdgeHandler(options: EdgeHandlerOptions): EdgeHandler {
   const config = resolveConfig(options);
-  const gateway = new GatewayClient(config);
+  const { identity } = options;
+
+  const gateway = new GatewayClient(
+    config,
+    identity && new InstallationToken({ config, identity }),
+  );
+
   const stepAside = new StepAside({ clock: config.clock });
 
   const cache =
@@ -33,9 +40,11 @@ export function createEdgeHandler(options: EdgeHandlerOptions): EdgeHandler {
     directories: new OperatorDirectoryStore({ config, gateway, cache }),
   });
 
+  const manifests = new ManifestStore({ config, gateway, stepAside });
+
   return new EdgeHandler({
-    manifests: new ManifestStore({ config, gateway, stepAside }),
-    probe: new ProbeResponder({ config, gateway }),
+    manifests,
+    probe: new ProbeResponder({ config, gateway, manifests }),
     discovery: new DiscoveryResponder({
       config,
       files: new DiscoveryFiles({ config, gateway }),

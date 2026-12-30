@@ -9,6 +9,7 @@ export { planSetup } from './plan-setup.js';
 export {
   type AddedDependency,
   type FileChange,
+  type HostOptions,
   type RequiredVariable,
   type SetupInput,
   type SetupPlan,

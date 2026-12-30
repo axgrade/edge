@@ -160,6 +160,7 @@ export const PATH_SEPARATOR = '/';
 export const CURRENT_DIRECTORY = '.';
 export const EXTENSION_SEPARATOR = '.';
 export const LINE_FEED = '\n';
+export const CARRIAGE_RETURN = '\r';
 export const WINDOWS_LINE_BREAK = '\r\n';
 export const BACKSLASH = '\\';
 export const STATEMENT_END = ';';

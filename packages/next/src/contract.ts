@@ -19,6 +19,11 @@ export const ENV = {
 
 // Constraint: Vercel sets VERCEL=1 on its platform and sets x-real-ip itself on every request.
 export const VERCEL_ENV = { name: 'VERCEL', value: '1' } as const;
+// Constraint: Vercel sets it to production, preview or development; a site without a key connects in production only.
+export const DEPLOYMENT_ENV = {
+  name: 'VERCEL_ENV',
+  production: 'production',
+} as const;
 export const REAL_IP_HEADER = 'x-real-ip';
 
 // Constraint: the core serves a discovery file only on the origin's 404 (contract §7); the middleware runs before
@@ -85,3 +90,23 @@ export const STREAMED_BODY = { duplex: 'half' } as const;
 export const HEAD_SITE = 'http://site.invalid/';
 export const HEAD_LINK_ELEMENT = 'link';
 export const HEAD_SCRIPT_ELEMENT = 'script';
+
+// Constraint: Vercel gives each deployment a token of its own in this header, set by Vercel on every request.
+export const PLATFORM_TOKEN_HEADER = 'x-vercel-oidc-token';
+// Constraint: where Vercel's runtime keeps the current request's headers; `getContext` of @vercel/oidc reads the same symbol.
+export const REQUEST_CONTEXT = Symbol.for('@vercel/request-context');
+
+// Constraint: Vercel's own exchange, the one call of @vercel/oidc this package needs; the package itself also ships CLI and
+// file helpers that do not belong in a middleware.
+export const TOKEN_EXCHANGE_URL = 'https://oidc.vercel.com/~token';
+export const TOKEN_EXCHANGE_METHOD = 'POST';
+export const TOKEN_EXCHANGE_HEADERS = {
+  accept: 'application/json',
+  'content-type': 'application/json',
+};
+// Constraint: the deployment's token goes to its issuer and nowhere else, so a redirect is never followed.
+export const TOKEN_EXCHANGE_REDIRECT: NonNullable<RequestInit['redirect']> =
+  'manual';
+export const TOKEN_EXCHANGE_TIMEOUT_MS = 1000;
+// Constraint: the only audience AxGrade accepts; a token for it opens nothing else.
+export const TOKEN_AUDIENCE = 'https://axgrade.info';
