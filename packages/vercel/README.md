@@ -36,13 +36,33 @@ The `matcher` must be a literal; `['/:path*']` runs the middleware on every requ
 
 ## Variables
 
-Set one variable in the project's environment variables, as a sensitive variable:
+Set one variable in the project's environment variables, as a sensitive variable, or [install without a key](#without-a-key):
 
 | Variable           | Value                                       |
 | ------------------ | ------------------------------------------- |
 | `AXGRADE_EDGE_KEY` | the edge key shown in the AxGrade dashboard |
 
-`AXGRADE_EDGE_GATEWAY_URL` is optional and only for testing against another gateway; without it the core uses `https://edge.axgrade.info`. The middleware reads no other variable from `process.env`. Without `AXGRADE_EDGE_KEY` (unset or empty) every request gets `next()` and nothing is sent anywhere.
+`AXGRADE_EDGE_GATEWAY_URL` is optional and only for testing against another gateway; without it the core uses `https://edge.axgrade.info`. Besides these, the middleware reads only `VERCEL_ENV`, which Vercel sets. Without `AXGRADE_EDGE_KEY` (unset or empty) and without an `installation`, every request gets `next()` and nothing is sent anywhere.
+
+### Without a key
+
+On Vercel, a site can prove who it is with the identity Vercel gives each deployment, so there is no secret to store. AxGrade gives you the values; none of them is secret:
+
+```ts
+export default createVercelMiddleware(process.env, {
+  hosts: ['shop.example'],
+  installation: 'YOUR_INSTALLATION_ID',
+  domainProof: 'YOUR_DOMAIN_PROOF',
+});
+```
+
+| Option         | Meaning                                                                                                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hosts`        | the site's verified hosts; a request for any other host is left to your site                                                                                                    |
+| `installation` | the public id of the installation. Used only when `AXGRADE_EDGE_KEY` is not set, and only in the production deployment (`VERCEL_ENV`)                                           |
+| `domainProof`  | the text that proves the domain is yours, answered as `text/plain` at `/.well-known/axgrade-domain-verification.txt` on the `hosts` above, with or without a key; needs `hosts` |
+
+The project needs OIDC federation (Project → Settings → Security), which Vercel turns on for new projects. With `AXGRADE_EDGE_KEY` set, the key is used and `installation` is ignored. Until AxGrade verifies the site it refuses the manifest and your pages do not change; once the check answers, the next request to that instance asks for the manifest again, and other instances ask within 30 s.
 
 ## How it works
 
@@ -111,6 +131,7 @@ Nothing specific to Vercel: the core reads the request's `Accept` header, the pa
 The calls, their timeouts and the telemetry batch are the core's; they are listed in [`packages/core/README.md`, "What leaves the site, and where"](../core/README.md#what-leaves-the-site-and-where). On Vercel:
 
 - Keyed calls (manifest, representations, probe, agent visits) go from the middleware to `https://edge.axgrade.info`, or to `AXGRADE_EDGE_GATEWAY_URL` when it is set and is `https` (or loopback `http`). They carry `Authorization: Bearer <AXGRADE_EDGE_KEY>` and `X-AxGrade-Edge: vercel/<version>+<build>`.
+- **Without a key**, on Vercel in production, the same calls carry `Authorization: Bearer <exchanged token>` and `x-axgrade-installation: <installation>` instead. Vercel gives each deployment a token that names your team and project (the `x-vercel-oidc-token` header). The middleware sends it to its issuer, `POST https://oidc.vercel.com/~token` (timeout 1 s, redirects not followed), and gets a token that is valid only for the audience `https://axgrade.info`. The original token goes to Vercel and nowhere else: never to AxGrade, a response, a cache or telemetry. The exchanged one is kept in the memory of the instance until one minute before it expires, and requests that arrive together share one exchange.
 - For a discovery path, a `HEAD` request for the same URL goes to your own deployment, with only the header `x-axgrade-origin-check: 1` and no visitor header. If your site answers `404`, the file is downloaded, without the key, from the public URL the manifest lists.
 - The agent-visit batch is handed to Vercel's `waitUntil`, so it is sent after the response. The cold-start manifest download is handed to it too.
 
@@ -126,17 +147,18 @@ The calls, their timeouts and the telemetry batch are the core's; they are liste
 
 ### 6. Failure behaviour
 
-| Situation                                                      | What happens                                                                                                                                                        |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| gateway down, or answers non-200 or garbage                    | `next()`; the manifest is asked for again at most every 30 s                                                                                                        |
-| gateway slow                                                   | the request waits up to 2 s (manifest) or 1.5 s (markdown), then `next()`                                                                                           |
-| `AXGRADE_EDGE_KEY` unset or empty                              | every request gets `next()`; no gateway call                                                                                                                        |
-| `401` (key revoked or wrong)                                   | everything gets `next()` until a manifest refresh succeeds                                                                                                          |
-| invalid manifest or unknown contract major                     | `next()`                                                                                                                                                            |
-| an error thrown in the middleware                              | a fresh `next()` with no added header. Vercel has no setting to skip a failing middleware, and `next()` never calls your site, so returning it again is always safe |
-| the middleware instance itself fails (platform timeout, crash) | Vercel answers with its own error; this is outside the package                                                                                                      |
+| Situation                                                                                      | What happens                                                                                                                                                        |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| gateway down, or answers non-200 or garbage                                                    | `next()`; the manifest is asked for again at most every 30 s                                                                                                        |
+| gateway slow                                                                                   | the request waits up to 2 s (manifest) or 1.5 s (markdown), then `next()`                                                                                           |
+| `AXGRADE_EDGE_KEY` unset or empty, no `installation`                                           | every request gets `next()`; no gateway call                                                                                                                        |
+| without a key: a preview, a local run, another platform, no Vercel token, or a failed exchange | `next()`; AxGrade is not called. A failed exchange is tried again after 10 s at the earliest                                                                        |
+| `401` (key revoked or wrong)                                                                   | everything gets `next()` until a manifest refresh succeeds                                                                                                          |
+| invalid manifest or unknown contract major                                                     | `next()`                                                                                                                                                            |
+| an error thrown in the middleware                                                              | a fresh `next()` with no added header. Vercel has no setting to skip a failing middleware, and `next()` never calls your site, so returning it again is always safe |
+| the middleware instance itself fails (platform timeout, crash)                                 | Vercel answers with its own error; this is outside the package                                                                                                      |
 
-**Turn off:** remove `AXGRADE_EDGE_KEY` and redeploy (every request then gets `next()`, with no gateway call), or delete `middleware.ts` and redeploy.
+**Turn off:** remove `AXGRADE_EDGE_KEY` (or `installation`) and redeploy (every request then gets `next()`, with no gateway call), or delete `middleware.ts` and redeploy.
 
 ### 7. Known limits on Vercel
 
@@ -152,4 +174,4 @@ The calls, their timeouts and the telemetry batch are the core's; they are liste
 
 ## Deploy
 
-No one-click template: a deploy needs your edge key, which the template cannot carry.
+No one-click template: a deploy needs your edge key or your installation's values, which the template cannot carry.
