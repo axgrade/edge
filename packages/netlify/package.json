@@ -40,7 +40,7 @@
   },
   "devDependencies": {
     "@axgrade/edge-conformance": "workspace:^",
-    "@netlify/edge-functions": "5.0.0"
+    "@netlify/edge-functions": "5.1.1"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node ../../tools/build/stamp-package.mjs",
