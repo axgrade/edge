@@ -8,6 +8,6 @@
   "devDependencies": {
     "@axgrade/edge-conformance": "workspace:^",
     "@axgrade/edge-netlify": "workspace:^",
-    "deno": "2.9.9"
+    "deno": "2.9.10"
   }
 }
