@@ -1,6 +1,6 @@
 # 0004: how `@axgrade/setup` makes a lockfile
 
-Status: accepted for development; the package stays private until a maintainer releases it (2026-12-29)
+Status: accepted; released to npm from version 0.1.0 (2026-12-29)
 
 ## Context
 

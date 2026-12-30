@@ -31,7 +31,7 @@ Settings that live in GitHub and npm, not in files. A maintainer applies them on
 ## npm
 
 - Organization `axgrade` with 2FA required for publishing.
-- For each `@axgrade/edge-*` package, configure [trusted publishing](https://docs.npmjs.com/trusted-publishers) for repository `axgrade/edge`, workflow `release.yml`; no long-lived npm token exists anywhere.
+- For `@axgrade/setup` and each `@axgrade/edge-*` package, configure [trusted publishing](https://docs.npmjs.com/trusted-publishers) for repository `axgrade/edge`, workflow `release.yml`; no long-lived npm token exists anywhere.
 - After the first publish, set "Require two-factor authentication and disallow tokens" on each package.
 
 ## wordpress.org
