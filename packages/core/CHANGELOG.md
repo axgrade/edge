@@ -1,5 +1,17 @@
 # @axgrade/edge-core
 
+## 0.3.0
+
+### Minor Changes
+
+- identify an installation without an edge key
+  
+  A host can now pass an identity instead of a key: the public id of the installation and a
+  function that gives a short-lived token. The token is kept in memory until shortly before it
+  expires, and requests that arrive together share one exchange. With no token AxGrade is not
+  called and the site answers as usual. The core also exports domainProofResponse, which answers
+  the domain verification file. With a key nothing changes, and you do not need to act.
+
 ## 0.2.0
 
 ### Minor Changes

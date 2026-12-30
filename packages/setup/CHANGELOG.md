@@ -1,5 +1,15 @@
 # @axgrade/setup
 
+## 0.2.0
+
+### Minor Changes
+
+- plan an installation without a key
+  
+  planSetup accepts installation and domainProof, writes them into the middleware and then asks for
+  no variable. A repository whose installed file was written for a key still needs the key, because
+  an installed file is left as it is. Without these two values the plan is the same as before.
+
 ## 0.1.0
 
 ### Minor Changes
