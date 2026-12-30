@@ -13,7 +13,7 @@ interface IndentedLine {
 }
 
 const CLOSING = /^[}\]]+,?$/;
-const LINE_ENDING = /\s*(?:[[{]|,)$/;
+const LINE_ENDING = /[[{,]$/;
 const QUOTED_NAME = /^(["'])(.*?)\1(?::|\s|$)/;
 const BARE_NAME = /^(.*?)(?::\s|:$|\s|$)/;
 const OPENING = '{';
@@ -30,7 +30,7 @@ export function parseBlocks(text: string): TextBlock[] {
     .filter(({ line }) => !isNoise(line))
     .map(({ indent, line }) => ({
       indent,
-      line: line.replace(LINE_ENDING, EMPTY),
+      line: line.replace(LINE_ENDING, EMPTY).trimEnd(),
     }));
 
   return blocksOf(lines);
