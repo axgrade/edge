@@ -1,5 +1,22 @@
 # @axgrade/edge-vercel
 
+## 0.2.0
+
+### Minor Changes
+
+- install without a key
+  
+  createVercelMiddleware accepts a second argument with hosts, installation and domainProof. With
+  installation, the public id AxGrade gives you, it uses the identity Vercel gives your production
+  deployment, so there is no secret to store. Previews and local runs call nothing and stay as they
+  are. With domainProof it answers the domain verification file on your hosts. If you already set
+  AXGRADE_EDGE_KEY nothing changes, and you do not need to act.
+
+### Patch Changes
+
+- Updated dependencies
+  - @axgrade/edge-core@0.3.0
+
 ## 0.1.2
 
 ### Patch Changes

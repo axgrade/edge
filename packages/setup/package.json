@@ -1,6 +1,6 @@
 {
   "name": "@axgrade/setup",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Installs an AxGrade edge host in a site's repository: a pure plan of the file changes, the lockfile that goes with it, and the command that applies both after you confirm.",
   "license": "Apache-2.0",
   "type": "module",

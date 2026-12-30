@@ -1,5 +1,22 @@
 # @axgrade/edge-next
 
+## 0.3.0
+
+### Minor Changes
+
+- install on Vercel without a key
+  
+  withAxgrade accepts installation, the public id AxGrade gives you, and uses the identity Vercel
+  gives your production deployment, so there is no secret to store. Previews, local runs and other
+  platforms call nothing and stay as they are. It also accepts domainProof, which answers the
+  domain verification file on your hosts before your middleware runs. AxgradeHead still needs the
+  key. If you already set AXGRADE_EDGE_KEY nothing changes, and you do not need to act.
+
+### Patch Changes
+
+- Updated dependencies
+  - @axgrade/edge-core@0.3.0
+
 ## 0.2.1
 
 ### Patch Changes
